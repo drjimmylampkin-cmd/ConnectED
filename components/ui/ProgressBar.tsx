@@ -14,19 +14,20 @@ export function ProgressBar({ value, max = 100, color, label, className }: {
   return (
     <div className={className}>
       {label && (
-        <div className="flex items-center justify-between text-xs text-gray-500 mb-1">
+        <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--t-text-secondary)' }}>
           <span>{label}</span>
           <span>{pct}%</span>
         </div>
       )}
       <Progress.Root
-        className="h-2 bg-gray-100 rounded-full overflow-hidden"
+        className="h-2 rounded-full overflow-hidden"
+        style={{ background: 'var(--t-progress-bg)' }}
         value={pct}
         aria-label={label || `${pct}% complete`}
       >
         <Progress.Indicator
-          className={clsx('h-full rounded-full transition-all duration-500')}
-          style={{ width: `${pct}%`, backgroundColor: color || '#003087' }}
+          className={clsx('h-full rounded-full transition-all duration-500 progress-glow')}
+          style={{ width: `${pct}%`, backgroundColor: color || 'var(--accent)' }}
         />
       </Progress.Root>
     </div>

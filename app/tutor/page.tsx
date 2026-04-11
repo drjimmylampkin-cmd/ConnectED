@@ -60,30 +60,30 @@ export default function TutorPage() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
       <section aria-labelledby="tutor-heading">
-        <h1 id="tutor-heading" className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Brain className="w-6 h-6 text-cps-blue" aria-hidden="true" />
+        <h1 id="tutor-heading" className="text-xl md:text-2xl font-bold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+          <Brain className="w-6 h-6" style={{ color: 'var(--accent)' }} aria-hidden="true" />
           AI Tutor
         </h1>
-        <p className="text-gray-500 text-sm mt-0.5">Personalized study plans and practice drills</p>
+        <p className="text-sm mt-0.5" style={{ color: 'var(--t-text-secondary)' }}>Personalized study plans and practice drills</p>
       </section>
 
       <Tabs.Root defaultValue="study-plan" className="space-y-4">
-        <Tabs.List className="flex gap-1 bg-gray-100 rounded-lg p-1" aria-label="Tutor tabs">
-          <Tabs.Trigger value="study-plan" className="flex-1 px-3 py-2 text-sm font-medium rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-cps-blue text-gray-500 transition-all">
+        <Tabs.List className="flex gap-1 rounded-lg p-1" style={{ background: 'var(--t-tab-bg)' }} aria-label="Tutor tabs">
+          <Tabs.Trigger value="study-plan" className="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all data-[state=active]:font-semibold" style={{ color: 'var(--t-text-muted)' }}>
             Study Plan
           </Tabs.Trigger>
-          <Tabs.Trigger value="drills" className="flex-1 px-3 py-2 text-sm font-medium rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-cps-blue text-gray-500 transition-all">
+          <Tabs.Trigger value="drills" className="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all data-[state=active]:font-semibold" style={{ color: 'var(--t-text-muted)' }}>
             Practice Drills
           </Tabs.Trigger>
         </Tabs.List>
 
         <Tabs.Content value="study-plan">
-          <div className="bg-gradient-to-r from-cps-blue to-[#0047bd] rounded-xl p-5 text-white mb-4">
+          <div className="rounded-xl p-5 text-white mb-4 neon-glow" style={{ background: `linear-gradient(135deg, var(--t-gpa-from), var(--t-gpa-to))` }}>
             <div className="flex items-center gap-2 mb-1">
               <Zap className="w-5 h-5 text-cps-gold" aria-hidden="true" />
               <span className="text-sm font-semibold">AI-Recommended Study Plan</span>
             </div>
-            <p className="text-blue-200 text-xs">Based on your recent performance and upcoming deadlines</p>
+            <p className="text-xs" style={{ opacity: 0.7 }}>Based on your recent performance and upcoming deadlines</p>
           </div>
 
           <div className="space-y-3" role="list" aria-label="Study plan items">
@@ -95,13 +95,13 @@ export default function TutorPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h3 className="text-sm font-semibold text-gray-900">{item.topic}</h3>
+                          <h3 className="text-sm font-semibold" style={{ color: 'var(--t-text)' }}>{item.topic}</h3>
                           <Badge variant={priorityColors[item.priority]}>{item.priority}</Badge>
                         </div>
-                        <p className="text-xs text-gray-500 mb-2">{item.subject} · {item.minutes} min · {item.reason}</p>
+                        <p className="text-xs mb-2" style={{ color: 'var(--t-text-secondary)' }}>{item.subject} · {item.minutes} min · {item.reason}</p>
                         <ProgressBar value={item.mastery} label="Mastery" color={item.mastery < 50 ? '#dc2626' : item.mastery < 70 ? '#eab308' : '#16a34a'} />
                       </div>
-                      <button className="shrink-0 px-3 py-1.5 bg-cps-blue text-white text-xs rounded-lg hover:bg-cps-blue-dark transition-colors flex items-center gap-1" onClick={() => setDrillStarted(true)}>
+                      <button className="shrink-0 px-3 py-1.5 text-white text-xs rounded-lg transition-colors flex items-center gap-1" style={{ background: 'var(--accent)' }} onClick={() => setDrillStarted(true)}>
                         Start <ArrowRight className="w-3 h-3" />
                       </button>
                     </div>
@@ -116,12 +116,13 @@ export default function TutorPage() {
           {!drillStarted ? (
             <Card>
               <CardContent className="text-center py-12">
-                <Target className="w-12 h-12 mx-auto text-cps-blue mb-4" aria-hidden="true" />
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">Practice Drills</h2>
-                <p className="text-sm text-gray-500 mb-6">Test your knowledge with AI-generated questions</p>
+                <Target className="w-12 h-12 mx-auto mb-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--t-text)' }}>Practice Drills</h2>
+                <p className="text-sm mb-6" style={{ color: 'var(--t-text-secondary)' }}>Test your knowledge with AI-generated questions</p>
                 <button
                   onClick={() => setDrillStarted(true)}
-                  className="px-6 py-2.5 bg-cps-blue text-white rounded-lg hover:bg-cps-blue-dark transition-colors font-medium"
+                  className="px-6 py-2.5 text-white rounded-lg transition-colors font-medium"
+                  style={{ background: 'var(--accent)' }}
                 >
                   Start Drill ({drillQuestions.length} questions)
                 </button>
@@ -131,10 +132,10 @@ export default function TutorPage() {
             <Card>
               <CardContent className="text-center py-12">
                 <Star className="w-12 h-12 mx-auto text-cps-gold mb-4" aria-hidden="true" />
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">Drill Complete!</h2>
-                <div className="text-3xl font-bold text-cps-blue mb-1">{score}/{drillQuestions.length}</div>
-                <p className="text-sm text-gray-500 mb-6">{Math.round((score / drillQuestions.length) * 100)}% correct</p>
-                <button onClick={resetDrill} className="px-6 py-2.5 bg-cps-blue text-white rounded-lg hover:bg-cps-blue-dark transition-colors font-medium">
+                <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--t-text)' }}>Drill Complete!</h2>
+                <div className="text-3xl font-bold mb-1 neon-text" style={{ color: 'var(--accent)' }}>{score}/{drillQuestions.length}</div>
+                <p className="text-sm mb-6" style={{ color: 'var(--t-text-secondary)' }}>{Math.round((score / drillQuestions.length) * 100)}% correct</p>
+                <button onClick={resetDrill} className="px-6 py-2.5 text-white rounded-lg transition-colors font-medium" style={{ background: 'var(--accent)' }}>
                   Try Again
                 </button>
               </CardContent>
@@ -143,21 +144,22 @@ export default function TutorPage() {
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-500">Question {drillIndex + 1} of {drillQuestions.length}</span>
+                  <span className="text-sm" style={{ color: 'var(--t-text-secondary)' }}>Question {drillIndex + 1} of {drillQuestions.length}</span>
                   <Badge variant="primary">Score: {score}</Badge>
                 </div>
-                <ProgressBar value={drillIndex + 1} max={drillQuestions.length} color="#003087" className="mt-2" />
+                <ProgressBar value={drillIndex + 1} max={drillQuestions.length} className="mt-2" />
               </CardHeader>
               <CardContent>
-                <h2 className="text-lg font-semibold text-gray-900 mb-4">{currentQ.q}</h2>
+                <h2 className="text-lg font-semibold mb-4" style={{ color: 'var(--t-text)' }}>{currentQ.q}</h2>
                 <div className="space-y-2 mb-6" role="radiogroup" aria-label="Answer options">
                   {currentQ.options.map((opt, i) => {
-                    let style = 'border-gray-200 hover:border-gray-300';
+                    let borderColor = 'var(--t-border)';
+                    let bg = 'transparent';
                     if (showResult) {
-                      if (i === currentQ.answer) style = 'border-green-500 bg-green-50';
-                      else if (i === selectedAnswer) style = 'border-red-500 bg-red-50';
+                      if (i === currentQ.answer) { borderColor = '#22c55e'; bg = 'rgba(34,197,94,0.1)'; }
+                      else if (i === selectedAnswer) { borderColor = '#ef4444'; bg = 'rgba(239,68,68,0.1)'; }
                     } else if (i === selectedAnswer) {
-                      style = 'border-cps-blue bg-cps-blue/5';
+                      borderColor = 'var(--accent)'; bg = 'var(--accent-light)';
                     }
                     return (
                       <button
@@ -166,9 +168,10 @@ export default function TutorPage() {
                         role="radio"
                         aria-checked={selectedAnswer === i}
                         disabled={showResult}
-                        className={`w-full text-left p-3 rounded-lg border-2 text-sm transition-all flex items-center gap-3 ${style}`}
+                        className="w-full text-left p-3 rounded-lg text-sm transition-all flex items-center gap-3"
+                        style={{ border: `2px solid ${borderColor}`, background: bg, color: 'var(--t-text)' }}
                       >
-                        <span className="w-6 h-6 rounded-full border-2 border-current flex items-center justify-center text-xs font-bold shrink-0">
+                        <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ border: '2px solid currentColor' }}>
                           {String.fromCharCode(65 + i)}
                         </span>
                         {opt}
@@ -180,11 +183,11 @@ export default function TutorPage() {
                 </div>
                 <div className="flex justify-end gap-2">
                   {!showResult ? (
-                    <button onClick={submitAnswer} disabled={selectedAnswer === null} className="px-4 py-2 bg-cps-blue text-white rounded-lg hover:bg-cps-blue-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm">
+                    <button onClick={submitAnswer} disabled={selectedAnswer === null} className="px-4 py-2 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm" style={{ background: 'var(--accent)' }}>
                       Submit Answer
                     </button>
                   ) : (
-                    <button onClick={nextQuestion} className="px-4 py-2 bg-cps-blue text-white rounded-lg hover:bg-cps-blue-dark transition-colors text-sm flex items-center gap-1">
+                    <button onClick={nextQuestion} className="px-4 py-2 text-white rounded-lg transition-colors text-sm flex items-center gap-1" style={{ background: 'var(--accent)' }}>
                       Next <ArrowRight className="w-3 h-3" />
                     </button>
                   )}

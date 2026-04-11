@@ -1,11 +1,19 @@
 'use client';
 
+export type ThemeName = 'classic' | 'neon' | 'glass';
+export type CardStyle = 'flat' | 'elevated' | 'glass';
+export type AccentColor = 'blue' | 'purple' | 'teal' | 'rose' | 'amber' | 'emerald';
+
 export interface A11ySettings {
   highContrast: boolean;
   fontScale: 'sm' | 'md' | 'lg' | 'xl';
   reducedMotion: boolean;
   screenReaderMode: boolean;
   colorScheme: 'light' | 'dark' | 'system';
+  theme: ThemeName;
+  accentColor: AccentColor;
+  cardStyle: CardStyle;
+  sidebarOpacity: number;
 }
 
 export const defaultA11ySettings: A11ySettings = {
@@ -14,6 +22,10 @@ export const defaultA11ySettings: A11ySettings = {
   reducedMotion: false,
   screenReaderMode: false,
   colorScheme: 'system',
+  theme: 'classic',
+  accentColor: 'blue',
+  cardStyle: 'elevated',
+  sidebarOpacity: 100,
 };
 
 const STORAGE_KEY = 'connected-a11y-settings';
@@ -36,6 +48,15 @@ export function saveA11ySettings(settings: A11ySettings): void {
   } catch {}
 }
 
+const accentMap: Record<AccentColor, { accent: string; accentHover: string; accentLight: string; accentGlow: string }> = {
+  blue:    { accent: '#003087', accentHover: '#001f5c', accentLight: '#e0e7ff', accentGlow: '0 0 20px rgba(0,48,135,0.4)' },
+  purple:  { accent: '#7c3aed', accentHover: '#6d28d9', accentLight: '#ede9fe', accentGlow: '0 0 20px rgba(124,58,237,0.4)' },
+  teal:    { accent: '#0d9488', accentHover: '#0f766e', accentLight: '#ccfbf1', accentGlow: '0 0 20px rgba(13,148,136,0.4)' },
+  rose:    { accent: '#e11d48', accentHover: '#be123c', accentLight: '#ffe4e6', accentGlow: '0 0 20px rgba(225,29,72,0.4)' },
+  amber:   { accent: '#d97706', accentHover: '#b45309', accentLight: '#fef3c7', accentGlow: '0 0 20px rgba(217,119,6,0.4)' },
+  emerald: { accent: '#059669', accentHover: '#047857', accentLight: '#d1fae5', accentGlow: '0 0 20px rgba(5,150,105,0.4)' },
+};
+
 export function applyA11ySettings(settings: A11ySettings): void {
   if (typeof document === 'undefined') return;
   const html = document.documentElement;
@@ -51,9 +72,21 @@ export function applyA11ySettings(settings: A11ySettings): void {
     html.style.removeProperty('--motion-duration');
   }
 
-  if (settings.colorScheme === 'dark') {
-    html.classList.add('dark');
-  } else if (settings.colorScheme === 'light') {
-    html.classList.remove('dark');
-  }
+  const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = settings.colorScheme === 'dark' || (settings.colorScheme === 'system' && prefersDark);
+  html.classList.toggle('dark', isDark);
+
+  html.classList.remove('theme-classic', 'theme-neon', 'theme-glass');
+  html.classList.add(`theme-${settings.theme}`);
+
+  html.classList.remove('card-flat', 'card-elevated', 'card-glass');
+  html.classList.add(`card-${settings.cardStyle}`);
+
+  const colors = accentMap[settings.accentColor];
+  html.style.setProperty('--accent', colors.accent);
+  html.style.setProperty('--accent-hover', colors.accentHover);
+  html.style.setProperty('--accent-light', colors.accentLight);
+  html.style.setProperty('--accent-glow', colors.accentGlow);
+
+  html.style.setProperty('--sidebar-opacity', `${settings.sidebarOpacity / 100}`);
 }

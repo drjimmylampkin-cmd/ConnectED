@@ -22,8 +22,8 @@ function StatCard({ icon: Icon, label, value, color }: {
         <Icon className="w-5 h-5 text-white" />
       </div>
       <div>
-        <div className="text-xl font-bold text-gray-900">{value}</div>
-        <div className="text-xs text-gray-500">{label}</div>
+        <div className="text-xl font-bold" style={{ color: 'var(--t-text)' }}>{value}</div>
+        <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>{label}</div>
       </div>
     </Card>
   );
@@ -68,16 +68,16 @@ export default function StudentDashboard() {
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5">
       <section aria-labelledby="welcome-heading">
-        <h1 id="welcome-heading" className="text-xl md:text-2xl font-bold text-gray-900">
+        <h1 id="welcome-heading" className="text-xl md:text-2xl font-bold" style={{ color: 'var(--t-text)' }}>
           {t('welcome', { name: currentStudent.firstName })}
         </h1>
-        <p className="text-gray-500 text-sm mt-0.5">
+        <p className="text-sm mt-0.5" style={{ color: 'var(--t-text-secondary)' }}>
           Lincoln Park High School · {currentStudent.grade} Grade · Friday, April 11, 2026
         </p>
       </section>
 
       <section aria-label="Quick stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={BookOpen} label={t('activeCourses')} value={courses.length} color="bg-cps-blue" />
+        <StatCard icon={BookOpen} label={t('activeCourses')} value={courses.length} color="bg-[var(--accent)]" />
         <StatCard icon={ClipboardList} label={t('dueThisWeek')} value={pending.length} color="bg-cps-red" />
         <StatCard icon={AlertTriangle} label={t('missingWork')} value={missing.length} color="bg-orange-500" />
         <StatCard icon={TrendingUp} label={t('overallGrade')} value={`${avgGrade}%`} color="bg-green-600" />
@@ -87,24 +87,27 @@ export default function StudentDashboard() {
         <div className="lg:col-span-2 space-y-4">
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-cps-blue" aria-hidden="true" />
+              <h2 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+                <Calendar className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 {t('upcomingAssignments')}
               </h2>
             </CardHeader>
-            <div className="divide-y divide-gray-50" role="list" aria-label="Upcoming assignments">
+            <div className="divide-y" style={{ borderColor: 'var(--t-border)' }} role="list" aria-label="Upcoming assignments">
               {upcoming.map(a => {
                 const dueDate = new Date(a.dueDate);
                 const daysLeft = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
                 return (
-                  <div key={a.id} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50 transition-colors" role="listitem">
+                  <div key={a.id} className="flex items-center gap-3 px-5 py-3 transition-colors" style={{ '--hover-bg': 'var(--t-hover-bg)' } as React.CSSProperties}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-hover-bg)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = '')}
+                    role="listitem">
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-gray-900 truncate">{a.title}</div>
-                      <div className="text-xs text-gray-500">{a.courseName} · {a.type}</div>
+                      <div className="text-sm font-medium truncate" style={{ color: 'var(--t-text)' }}>{a.title}</div>
+                      <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>{a.courseName} · {a.type}</div>
                     </div>
                     <div className="text-right shrink-0 space-y-0.5">
                       <Badge variant={a.status === 'missing' ? 'danger' : a.status === 'pending' ? 'warning' : 'default'}>{a.status}</Badge>
-                      <div className={`text-xs ${daysLeft <= 1 ? 'text-red-500' : 'text-gray-400'}`}>
+                      <div className={`text-xs ${daysLeft <= 1 ? 'text-red-500' : ''}`} style={daysLeft > 1 ? { color: 'var(--t-text-muted)' } : undefined}>
                         {daysLeft === 0 ? 'Due today' : daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`}
                       </div>
                     </div>
@@ -116,20 +119,20 @@ export default function StudentDashboard() {
 
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-cps-blue" aria-hidden="true" />
+              <h2 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+                <BookOpen className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 My Courses
               </h2>
             </CardHeader>
             <div className="grid sm:grid-cols-2 gap-3 p-4" role="list" aria-label="Courses">
               {courses.slice(0, 4).map(c => (
-                <div key={c.id} className="flex items-center gap-3 p-3 rounded-lg border border-gray-100 hover:border-gray-200 transition-all" role="listitem">
+                <div key={c.id} className="flex items-center gap-3 p-3 rounded-lg transition-all" style={{ border: '1px solid var(--t-border)' }} role="listitem">
                   <div className="w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold text-xs shrink-0" style={{ backgroundColor: c.color }} aria-hidden="true">
                     {c.subject.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium text-gray-900 truncate">{c.title}</div>
-                    <div className="text-xs text-gray-500 truncate">{c.teacherName}</div>
+                    <div className="text-sm font-medium truncate" style={{ color: 'var(--t-text)' }}>{c.title}</div>
+                    <div className="text-xs truncate" style={{ color: 'var(--t-text-secondary)' }}>{c.teacherName}</div>
                     <ProgressBar value={c.progress} color={c.color} className="mt-1.5" />
                   </div>
                 </div>
@@ -141,8 +144,8 @@ export default function StudentDashboard() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-cps-blue" aria-hidden="true" />
+              <h2 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+                <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 {t('todoList')}
               </h2>
             </CardHeader>
@@ -154,10 +157,16 @@ export default function StudentDashboard() {
                   onChange={e => setNewTodo(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && addTodo()}
                   placeholder="Add a task..."
-                  className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cps-blue/20 focus:border-cps-blue"
+                  className="themed-input flex-1 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2"
+                  style={{
+                    background: 'var(--t-input-bg)',
+                    border: '1px solid var(--t-input-border)',
+                    color: 'var(--t-text)',
+                    '--tw-ring-color': 'var(--accent)',
+                  } as React.CSSProperties}
                   aria-label="New task"
                 />
-                <button onClick={addTodo} className="p-2 bg-cps-blue text-white rounded-lg hover:bg-cps-blue-dark transition-colors" aria-label="Add task">
+                <button onClick={addTodo} className="p-2 text-white rounded-lg transition-colors" style={{ background: 'var(--accent)' }} aria-label="Add task">
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
@@ -167,14 +176,14 @@ export default function StudentDashboard() {
                     <button onClick={() => toggleTodo(t.id)} className="shrink-0" aria-label={t.completed ? 'Mark incomplete' : 'Mark complete'}>
                       {t.completed
                         ? <CheckCircle className="w-4 h-4 text-green-500" />
-                        : <Circle className="w-4 h-4 text-gray-300" />
+                        : <Circle className="w-4 h-4" style={{ color: 'var(--t-text-muted)' }} />
                       }
                     </button>
-                    <span className={`text-sm flex-1 ${t.completed ? 'line-through text-gray-400' : 'text-gray-700'}`}>
+                    <span className={`text-sm flex-1 ${t.completed ? 'line-through' : ''}`} style={{ color: t.completed ? 'var(--t-text-muted)' : 'var(--t-text-secondary)' }}>
                       {t.text}
                     </span>
                     {t.priority === 'high' && <Badge variant="danger">!</Badge>}
-                    <button onClick={() => removeTodo(t.id)} className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all" aria-label={`Delete task: ${t.text}`}>
+                    <button onClick={() => removeTodo(t.id)} className="opacity-0 group-hover:opacity-100 hover:text-red-500 transition-all" style={{ color: 'var(--t-text-muted)' }} aria-label={`Delete task: ${t.text}`}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </li>
@@ -185,20 +194,20 @@ export default function StudentDashboard() {
 
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <Bell className="w-4 h-4 text-cps-blue" aria-hidden="true" />
+              <h2 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+                <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 {t('announcements')}
               </h2>
             </CardHeader>
-            <div className="divide-y divide-gray-50">
+            <div className="divide-y" style={{ borderColor: 'var(--t-border)' }}>
               {announcements.slice(0, 3).map(a => (
                 <div key={a.id} className="px-5 py-3">
                   <div className="flex items-center gap-2 mb-1">
                     <Badge variant={a.type === 'district' ? 'primary' : a.type === 'school' ? 'success' : 'purple'}>{a.type}</Badge>
                   </div>
-                  <div className="text-sm font-medium text-gray-900">{a.title}</div>
-                  <div className="text-xs text-gray-500 mt-0.5 line-clamp-2">{a.body}</div>
-                  <div className="text-xs text-gray-400 mt-1 flex items-center gap-1">
+                  <div className="text-sm font-medium" style={{ color: 'var(--t-text)' }}>{a.title}</div>
+                  <div className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--t-text-secondary)' }}>{a.body}</div>
+                  <div className="text-xs mt-1 flex items-center gap-1" style={{ color: 'var(--t-text-muted)' }}>
                     <Clock className="w-3 h-3" aria-hidden="true" />{a.date}
                   </div>
                 </div>
@@ -206,10 +215,10 @@ export default function StudentDashboard() {
             </div>
           </Card>
 
-          <div className="bg-gradient-to-br from-cps-blue to-[#0047bd] rounded-xl p-5 text-white">
-            <div className="text-xs font-medium text-blue-200 mb-1">CURRENT GPA</div>
-            <div className="text-4xl font-bold">{avgGrade}%</div>
-            <div className="text-blue-200 text-sm mt-1">B+ Average</div>
+          <div className="rounded-xl p-5 text-white neon-glow" style={{ background: `linear-gradient(135deg, var(--t-gpa-from), var(--t-gpa-to))` }}>
+            <div className="text-xs font-medium mb-1" style={{ opacity: 0.7 }}>CURRENT GPA</div>
+            <div className="text-4xl font-bold neon-text">{avgGrade}%</div>
+            <div className="text-sm mt-1" style={{ opacity: 0.7 }}>B+ Average</div>
           </div>
         </div>
       </div>

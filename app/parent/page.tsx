@@ -47,11 +47,11 @@ export default function ParentPage() {
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <section aria-labelledby="parent-heading">
-          <h1 id="parent-heading" className="text-xl md:text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="w-6 h-6 text-cps-blue" aria-hidden="true" />
+          <h1 id="parent-heading" className="text-xl md:text-2xl font-bold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+            <Users className="w-6 h-6" style={{ color: 'var(--accent)' }} aria-hidden="true" />
             Family View
           </h1>
-          <p className="text-gray-500 text-sm mt-0.5">Monitor your children's academic progress</p>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--t-text-secondary)' }}>Monitor your children's academic progress</p>
         </section>
 
         <div className="flex items-center gap-2" role="radiogroup" aria-label="Select child">
@@ -61,11 +61,14 @@ export default function ParentPage() {
               onClick={() => setSelectedChild(i)}
               role="radio"
               aria-checked={selectedChild === i}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                selectedChild === i ? 'bg-cps-blue text-white border-cps-blue' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'
-              }`}
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              style={{
+                background: selectedChild === i ? 'var(--accent)' : 'var(--t-surface)',
+                color: selectedChild === i ? '#ffffff' : 'var(--t-text-secondary)',
+                border: selectedChild === i ? '1px solid var(--accent)' : '1px solid var(--t-border)',
+              }}
             >
-              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${selectedChild === i ? 'bg-white/20 text-white' : 'bg-cps-blue/10 text-cps-blue'}`} aria-hidden="true">
+              <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: selectedChild === i ? 'rgba(255,255,255,0.2)' : 'var(--accent-light)', color: selectedChild === i ? '#ffffff' : 'var(--accent)' }} aria-hidden="true">
                 {c.avatar}
               </div>
               {c.firstName}
@@ -76,39 +79,35 @@ export default function ParentPage() {
 
       <Card className="p-5">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-full bg-cps-blue flex items-center justify-center text-white font-bold text-lg" aria-hidden="true">
+          <div className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-lg" style={{ background: 'var(--accent)' }} aria-hidden="true">
             {child.avatar}
           </div>
           <div>
-            <h2 className="text-lg font-bold text-gray-900">{child.firstName} {child.lastName}</h2>
-            <p className="text-sm text-gray-500">{child.grade} Grade · Lincoln Park High School</p>
+            <h2 className="text-lg font-bold" style={{ color: 'var(--t-text)' }}>{child.firstName} {child.lastName}</h2>
+            <p className="text-sm" style={{ color: 'var(--t-text-secondary)' }}>{child.grade} Grade · Lincoln Park High School</p>
           </div>
           <div className="ml-auto text-right hidden sm:block">
-            <div className="text-2xl font-bold text-cps-blue">{avgGrade}%</div>
-            <div className="text-xs text-gray-400">Overall Average</div>
+            <div className="text-2xl font-bold" style={{ color: 'var(--accent)' }}>{avgGrade}%</div>
+            <div className="text-xs" style={{ color: 'var(--t-text-muted)' }}>Overall Average</div>
           </div>
         </div>
       </Card>
 
       <Tabs.Root defaultValue="grades" className="space-y-4">
-        <Tabs.List className="flex gap-1 bg-gray-100 rounded-lg p-1 overflow-x-auto" aria-label="Parent view tabs">
-          <Tabs.Trigger value="grades" className="flex-1 min-w-[80px] px-3 py-2 text-sm font-medium rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-cps-blue text-gray-500 transition-all whitespace-nowrap">
-            Grades
-          </Tabs.Trigger>
-          <Tabs.Trigger value="attendance" className="flex-1 min-w-[80px] px-3 py-2 text-sm font-medium rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-cps-blue text-gray-500 transition-all whitespace-nowrap">
-            Attendance
-          </Tabs.Trigger>
-          <Tabs.Trigger value="messages" className="flex-1 min-w-[80px] px-3 py-2 text-sm font-medium rounded-md data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-cps-blue text-gray-500 transition-all whitespace-nowrap">
-            Messages
-          </Tabs.Trigger>
+        <Tabs.List className="flex gap-1 rounded-lg p-1 overflow-x-auto" style={{ background: 'var(--t-tab-bg)' }} aria-label="Parent view tabs">
+          {[{ v: 'grades', l: 'Grades' }, { v: 'attendance', l: 'Attendance' }, { v: 'messages', l: 'Messages' }].map(({ v, l }) => (
+            <Tabs.Trigger key={v} value={v} className="flex-1 min-w-[80px] px-3 py-2 text-sm font-medium rounded-md transition-all whitespace-nowrap data-[state=active]:font-semibold" style={{ color: 'var(--t-text-muted)' }}>
+              {l}
+            </Tabs.Trigger>
+          ))}
         </Tabs.List>
 
         <Tabs.Content value="grades">
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900">Course Grades</h2>
+              <h2 className="font-semibold" style={{ color: 'var(--t-text)' }}>Course Grades</h2>
             </CardHeader>
-            <div className="divide-y divide-gray-50" role="list" aria-label="Course grades">
+            <div className="divide-y" style={{ borderColor: 'var(--t-border)' }} role="list" aria-label="Course grades">
               {childCourses.map(c => {
                 const grade = courseGrades[c.id] || 85;
                 return (
@@ -118,13 +117,13 @@ export default function ParentPage() {
                         {c.subject.slice(0, 2).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-gray-900">{c.title}</div>
-                        <div className="text-xs text-gray-500">{c.teacherName} · Period {c.period}</div>
+                        <div className="text-sm font-medium" style={{ color: 'var(--t-text)' }}>{c.title}</div>
+                        <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>{c.teacherName} · Period {c.period}</div>
                       </div>
                     </div>
                     <div className="text-right">
                       <div className={`text-lg font-bold ${grade >= 90 ? 'text-green-600' : grade >= 80 ? 'text-blue-600' : grade >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>{grade}%</div>
-                      <button className="text-xs text-cps-blue hover:underline flex items-center gap-1">
+                      <button className="text-xs hover:underline flex items-center gap-1" style={{ color: 'var(--accent)' }}>
                         <Mail className="w-3 h-3" aria-hidden="true" />
                         Contact
                       </button>
@@ -141,27 +140,27 @@ export default function ParentPage() {
             <Card className="p-4 text-center">
               <CheckCircle className="w-5 h-5 mx-auto text-green-500 mb-1" aria-hidden="true" />
               <div className="text-2xl font-bold text-green-600">{presentCount}</div>
-              <div className="text-xs text-gray-500">Present</div>
+              <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Present</div>
             </Card>
             <Card className="p-4 text-center">
               <XCircle className="w-5 h-5 mx-auto text-red-500 mb-1" aria-hidden="true" />
               <div className="text-2xl font-bold text-red-600">{absentCount}</div>
-              <div className="text-xs text-gray-500">Absent</div>
+              <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Absent</div>
             </Card>
             <Card className="p-4 text-center">
               <Clock className="w-5 h-5 mx-auto text-yellow-500 mb-1" aria-hidden="true" />
               <div className="text-2xl font-bold text-yellow-600">{tardyCount}</div>
-              <div className="text-xs text-gray-500">Tardy</div>
+              <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Tardy</div>
             </Card>
           </div>
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900">Recent Attendance</h2>
+              <h2 className="font-semibold" style={{ color: 'var(--t-text)' }}>Recent Attendance</h2>
             </CardHeader>
-            <div className="divide-y divide-gray-50" role="list" aria-label="Attendance records">
+            <div className="divide-y" style={{ borderColor: 'var(--t-border)' }} role="list" aria-label="Attendance records">
               {attendanceData.map((a, i) => (
                 <div key={i} className="flex items-center justify-between px-5 py-3" role="listitem">
-                  <span className="text-sm text-gray-700">{new Date(a.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                  <span className="text-sm" style={{ color: 'var(--t-text-secondary)' }}>{new Date(a.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
                   <Badge variant={a.status === 'present' ? 'success' : a.status === 'absent' ? 'danger' : 'warning'}>{a.status}</Badge>
                 </div>
               ))}
@@ -172,29 +171,31 @@ export default function ParentPage() {
         <Tabs.Content value="messages">
           <Card>
             <CardHeader>
-              <h2 className="font-semibold text-gray-900 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-cps-blue" aria-hidden="true" />
+              <h2 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
+                <MessageSquare className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 Message Threads
               </h2>
             </CardHeader>
-            <div className="divide-y divide-gray-50">
+            <div className="divide-y" style={{ borderColor: 'var(--t-border)' }}>
               {mockData.messageThreads.map(thread => (
                 <div key={thread.id} className="p-5">
-                  <div className="text-sm font-semibold text-gray-900 mb-3">{thread.subject}</div>
+                  <div className="text-sm font-semibold mb-3" style={{ color: 'var(--t-text)' }}>{thread.subject}</div>
                   <div className="space-y-3">
                     {thread.messages.map(msg => (
-                      <div key={msg.id} className={`p-3 rounded-lg text-sm ${msg.senderId.startsWith('student') ? 'bg-cps-blue/5 ml-4' : 'bg-gray-50 mr-4'}`}>
+                      <div key={msg.id} className={`p-3 rounded-lg text-sm ${msg.senderId.startsWith('student') ? 'ml-4' : 'mr-4'}`}
+                        style={{ background: msg.senderId.startsWith('student') ? 'var(--accent-light)' : 'var(--t-surface-alt)' }}>
                         <div className="flex items-center justify-between mb-1">
-                          <span className="font-medium text-gray-900 text-xs">{msg.senderName}</span>
-                          <span className="text-xs text-gray-400">{new Date(msg.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+                          <span className="font-medium text-xs" style={{ color: 'var(--t-text)' }}>{msg.senderName}</span>
+                          <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>{new Date(msg.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
                         </div>
-                        <p className="text-gray-700">
+                        <p style={{ color: 'var(--t-text-secondary)' }}>
                           {showOriginal[msg.id] ? msg.content : (msg.translatedContent || msg.content)}
                         </p>
                         {msg.translatedContent && (
                           <button
                             onClick={() => toggleOriginal(msg.id)}
-                            className="text-xs text-cps-blue hover:underline mt-1 flex items-center gap-1"
+                            className="text-xs hover:underline mt-1 flex items-center gap-1"
+                            style={{ color: 'var(--accent)' }}
                             aria-label={showOriginal[msg.id] ? 'Show translated version' : 'Show original version'}
                           >
                             {showOriginal[msg.id] ? 'Show translated' : 'Show original'}

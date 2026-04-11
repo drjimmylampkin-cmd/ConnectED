@@ -27,13 +27,21 @@ export function useA11y() {
 
 export function A11yProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<A11ySettings>(defaultA11ySettings);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const loaded = loadA11ySettings();
     setSettings(loaded);
     applyA11ySettings(loaded);
-    setMounted(true);
+
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = () => {
+      const current = loadA11ySettings();
+      if (current.colorScheme === 'system') {
+        applyA11ySettings(current);
+      }
+    };
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
   }, []);
 
   const updateSettings = useCallback((partial: Partial<A11ySettings>) => {
