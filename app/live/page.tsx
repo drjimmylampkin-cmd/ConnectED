@@ -43,8 +43,8 @@ export default function LivePage() {
           {activeSessions.map(session => (
             <Card key={session.id} className="overflow-hidden" style={{ border: '2px solid rgba(34,197,94,0.3)' }}>
               <div className="px-5 py-2 flex items-center gap-2" style={{ background: 'rgba(34,197,94,0.1)' }}>
-                <Radio className="w-4 h-4 text-green-600 animate-pulse" aria-hidden="true" />
-                <span className="text-sm font-semibold text-green-700">Live Now</span>
+                <Radio className="w-4 h-4 animate-pulse" style={{ color: 'var(--sem-success-text)' }} aria-hidden="true" />
+                <span className="text-sm font-semibold" style={{ color: 'var(--sem-success-text)' }}>Live Now</span>
               </div>
               <CardContent>
                 <div className="flex flex-col md:flex-row gap-4">
@@ -78,7 +78,7 @@ export default function LivePage() {
                       <button onClick={() => setShowTranscript(!showTranscript)} className="p-3 rounded-full transition-colors" style={{ background: showTranscript ? 'var(--accent-light)' : 'var(--t-badge-bg)', color: showTranscript ? 'var(--accent)' : 'var(--t-text-muted)' }} aria-label={showTranscript ? 'Hide transcript' : 'Show transcript'} aria-pressed={showTranscript}>
                         <FileText className="w-5 h-5" />
                       </button>
-                      <button className="p-3 rounded-full bg-red-500 text-white hover:bg-red-600" aria-label="Leave session">
+                      <button className="p-3 rounded-full text-white transition-colors" style={{ background: 'var(--sem-danger-text)' }} aria-label="Leave session">
                         <StopCircle className="w-5 h-5" />
                       </button>
                     </div>
@@ -127,7 +127,7 @@ export default function LivePage() {
           {upcoming.map(s => (
             <Card key={s.id} className="flex items-center justify-between p-4">
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${s.platform === 'teams' ? 'bg-purple-100 text-purple-600' : 'bg-blue-100 text-blue-600'}`} aria-hidden="true">
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: s.platform === 'teams' ? 'var(--sem-purple-bg)' : 'var(--accent-light)', color: s.platform === 'teams' ? 'var(--sem-purple-text)' : 'var(--accent)' }} aria-hidden="true">
                   <Video className="w-5 h-5" />
                 </div>
                 <div>

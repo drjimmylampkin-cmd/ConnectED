@@ -122,7 +122,7 @@ export default function ParentPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className={`text-lg font-bold ${grade >= 90 ? 'text-green-600' : grade >= 80 ? 'text-blue-600' : grade >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>{grade}%</div>
+                      <div className="text-lg font-bold" style={{ color: grade >= 90 ? 'var(--sem-success-text)' : grade >= 80 ? 'var(--accent)' : grade >= 70 ? 'var(--sem-warning-text)' : 'var(--sem-danger-text)' }}>{grade}%</div>
                       <button className="text-xs hover:underline flex items-center gap-1" style={{ color: 'var(--accent)' }}>
                         <Mail className="w-3 h-3" aria-hidden="true" />
                         Contact
@@ -138,18 +138,18 @@ export default function ParentPage() {
         <Tabs.Content value="attendance">
           <div className="grid sm:grid-cols-3 gap-3 mb-4">
             <Card className="p-4 text-center">
-              <CheckCircle className="w-5 h-5 mx-auto text-green-500 mb-1" aria-hidden="true" />
-              <div className="text-2xl font-bold text-green-600">{presentCount}</div>
+              <CheckCircle className="w-5 h-5 mx-auto mb-1" style={{ color: 'var(--sem-success-text)' }} aria-hidden="true" />
+              <div className="text-2xl font-bold" style={{ color: 'var(--sem-success-text)' }}>{presentCount}</div>
               <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Present</div>
             </Card>
             <Card className="p-4 text-center">
-              <XCircle className="w-5 h-5 mx-auto text-red-500 mb-1" aria-hidden="true" />
-              <div className="text-2xl font-bold text-red-600">{absentCount}</div>
+              <XCircle className="w-5 h-5 mx-auto mb-1" style={{ color: 'var(--sem-danger-text)' }} aria-hidden="true" />
+              <div className="text-2xl font-bold" style={{ color: 'var(--sem-danger-text)' }}>{absentCount}</div>
               <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Absent</div>
             </Card>
             <Card className="p-4 text-center">
-              <Clock className="w-5 h-5 mx-auto text-yellow-500 mb-1" aria-hidden="true" />
-              <div className="text-2xl font-bold text-yellow-600">{tardyCount}</div>
+              <Clock className="w-5 h-5 mx-auto mb-1" style={{ color: 'var(--sem-warning-text)' }} aria-hidden="true" />
+              <div className="text-2xl font-bold" style={{ color: 'var(--sem-warning-text)' }}>{tardyCount}</div>
               <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Tardy</div>
             </Card>
           </div>

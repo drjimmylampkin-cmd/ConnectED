@@ -79,8 +79,8 @@ export default function StudentDashboard() {
       <section aria-label="Quick stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={BookOpen} label={t('activeCourses')} value={courses.length} color="bg-[var(--accent)]" />
         <StatCard icon={ClipboardList} label={t('dueThisWeek')} value={pending.length} color="bg-cps-red" />
-        <StatCard icon={AlertTriangle} label={t('missingWork')} value={missing.length} color="bg-orange-500" />
-        <StatCard icon={TrendingUp} label={t('overallGrade')} value={`${avgGrade}%`} color="bg-green-600" />
+        <StatCard icon={AlertTriangle} label={t('missingWork')} value={missing.length} color="bg-[var(--sem-warning-text)]" />
+        <StatCard icon={TrendingUp} label={t('overallGrade')} value={`${avgGrade}%`} color="bg-[var(--sem-success-text)]" />
       </section>
 
       <div className="grid lg:grid-cols-3 gap-4">
@@ -107,7 +107,7 @@ export default function StudentDashboard() {
                     </div>
                     <div className="text-right shrink-0 space-y-0.5">
                       <Badge variant={a.status === 'missing' ? 'danger' : a.status === 'pending' ? 'warning' : 'default'}>{a.status}</Badge>
-                      <div className={`text-xs ${daysLeft <= 1 ? 'text-red-500' : ''}`} style={daysLeft > 1 ? { color: 'var(--t-text-muted)' } : undefined}>
+                      <div className="text-xs" style={{ color: daysLeft <= 1 ? 'var(--sem-danger-text)' : 'var(--t-text-muted)' }}>
                         {daysLeft === 0 ? 'Due today' : daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`}
                       </div>
                     </div>
@@ -175,7 +175,7 @@ export default function StudentDashboard() {
                   <li key={t.id} className="flex items-center gap-2 group">
                     <button onClick={() => toggleTodo(t.id)} className="shrink-0" aria-label={t.completed ? 'Mark incomplete' : 'Mark complete'}>
                       {t.completed
-                        ? <CheckCircle className="w-4 h-4 text-green-500" />
+                        ? <CheckCircle className="w-4 h-4" style={{ color: 'var(--sem-success-text)' }} />
                         : <Circle className="w-4 h-4" style={{ color: 'var(--t-text-muted)' }} />
                       }
                     </button>

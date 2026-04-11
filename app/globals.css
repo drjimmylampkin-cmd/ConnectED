@@ -95,9 +95,43 @@ html {
 
 /* ============================================
    THEME: NEON (PlayStation/gaming aesthetic)
+   Light: cool-toned surfaces with purple/blue accents and subtle glow
+   Dark: deep space backgrounds with full neon glow effects
    ============================================ */
 
 .theme-neon {
+  --t-bg: #eeedf5;
+  --t-surface: rgba(255,255,255,0.85);
+  --t-surface-alt: rgba(240,238,250,0.9);
+  --t-border: rgba(100,80,200,0.15);
+  --t-text: #1a1a2e;
+  --t-text-secondary: #4a4a6a;
+  --t-text-muted: #7a7a9a;
+  --t-sidebar-bg: #1a1a3e;
+  --t-sidebar-text: #e0e0ff;
+  --t-sidebar-active: rgba(100,100,255,0.25);
+  --t-sidebar-hover: rgba(100,100,255,0.12);
+  --t-sidebar-subtle: rgba(200,200,255,0.6);
+  --t-sidebar-border: rgba(100,100,255,0.2);
+  --t-card-shadow: 0 2px 12px rgba(80,60,180,0.1), 0 0 30px rgba(80,60,180,0.04);
+  --t-card-radius: 1rem;
+  --t-card-blur: blur(16px);
+  --t-card-border: 1px solid rgba(100,80,200,0.12);
+  --t-input-bg: rgba(255,255,255,0.7);
+  --t-input-border: rgba(100,80,200,0.2);
+  --t-tab-bg: rgba(100,80,200,0.08);
+  --t-tab-active-bg: rgba(255,255,255,0.9);
+  --t-tab-active-shadow: 0 1px 4px rgba(80,60,180,0.15);
+  --t-badge-bg: rgba(100,80,200,0.08);
+  --t-progress-bg: rgba(100,80,200,0.1);
+  --t-gpa-from: #2d2b55;
+  --t-gpa-to: #4a2d8a;
+  --t-kbd-bg: rgba(100,80,200,0.06);
+  --t-kbd-border: rgba(100,80,200,0.15);
+  --t-hover-bg: rgba(100,80,200,0.04);
+}
+
+.theme-neon.dark {
   --t-bg: #0a0a1a;
   --t-surface: rgba(20,20,40,0.8);
   --t-surface-alt: rgba(15,15,35,0.9);
@@ -112,8 +146,6 @@ html {
   --t-sidebar-subtle: rgba(200,200,255,0.5);
   --t-sidebar-border: rgba(100,100,255,0.15);
   --t-card-shadow: 0 0 20px rgba(80,80,200,0.15), 0 0 60px rgba(80,80,200,0.05);
-  --t-card-radius: 1rem;
-  --t-card-blur: blur(20px);
   --t-card-border: 1px solid rgba(100,100,255,0.2);
   --t-input-bg: rgba(20,20,50,0.6);
   --t-input-border: rgba(100,100,255,0.3);
@@ -127,14 +159,6 @@ html {
   --t-kbd-bg: rgba(40,40,80,0.5);
   --t-kbd-border: rgba(100,100,255,0.2);
   --t-hover-bg: rgba(100,100,255,0.05);
-}
-
-.theme-neon.dark {
-  --t-bg: #050510;
-  --t-surface: rgba(12,12,30,0.9);
-  --t-surface-alt: rgba(8,8,20,0.95);
-  --t-border: rgba(120,120,255,0.12);
-  --t-card-shadow: 0 0 30px rgba(100,80,220,0.2), 0 0 80px rgba(100,80,220,0.08);
 }
 
 
@@ -215,8 +239,8 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* Neon grid background overlay */
-.theme-neon body::before {
+/* Neon grid background overlay (dark mode only) */
+.theme-neon.dark body::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -371,4 +395,34 @@ body {
 
 [role="switch"][data-state="unchecked"] {
   background: var(--t-progress-bg);
+}
+
+/* ============================================
+   SEMANTIC COLOR TOKENS (theme-aware)
+   ============================================ */
+
+:root {
+  --sem-success-bg: #f0fdf4;
+  --sem-success-text: #15803d;
+  --sem-warning-bg: #fefce8;
+  --sem-warning-text: #a16207;
+  --sem-danger-bg: #fef2f2;
+  --sem-danger-text: #b91c1c;
+  --sem-purple-bg: #faf5ff;
+  --sem-purple-text: #7e22ce;
+  --sem-info-bg: #ecfeff;
+  --sem-info-text: #0e7490;
+}
+
+.dark {
+  --sem-success-bg: rgba(34,197,94,0.12);
+  --sem-success-text: #4ade80;
+  --sem-warning-bg: rgba(234,179,8,0.12);
+  --sem-warning-text: #facc15;
+  --sem-danger-bg: rgba(239,68,68,0.12);
+  --sem-danger-text: #f87171;
+  --sem-purple-bg: rgba(168,85,247,0.12);
+  --sem-purple-text: #c084fc;
+  --sem-info-bg: rgba(6,182,212,0.12);
+  --sem-info-text: #22d3ee;
 }

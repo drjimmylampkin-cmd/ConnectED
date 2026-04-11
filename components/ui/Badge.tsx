@@ -5,11 +5,11 @@ import { clsx } from 'clsx';
 const variants = {
   default: 'bg-[var(--t-badge-bg)] text-[var(--t-text-secondary)]',
   primary: 'bg-[var(--accent-light)] text-[var(--accent)]',
-  success: 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  warning: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
-  danger: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-  purple: 'bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  info: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400',
+  success: 'bg-[var(--sem-success-bg)] text-[var(--sem-success-text)]',
+  warning: 'bg-[var(--sem-warning-bg)] text-[var(--sem-warning-text)]',
+  danger: 'bg-[var(--sem-danger-bg)] text-[var(--sem-danger-text)]',
+  purple: 'bg-[var(--sem-purple-bg)] text-[var(--sem-purple-text)]',
+  info: 'bg-[var(--sem-info-bg)] text-[var(--sem-info-text)]',
 };
 
 export function Badge({ children, variant = 'default', className }: {

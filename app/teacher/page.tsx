@@ -55,12 +55,12 @@ export default function TeacherPage() {
           <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Students</div>
         </Card>
         <Card className="p-4 text-center">
-          <AlertCircle className="w-5 h-5 mx-auto text-orange-500 mb-1" aria-hidden="true" />
+          <AlertCircle className="w-5 h-5 mx-auto mb-1" style={{ color: 'var(--sem-warning-text)' }} aria-hidden="true" />
           <div className="text-2xl font-bold" style={{ color: 'var(--t-text)' }}>{pendingReview.length}</div>
           <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Pending Review</div>
         </Card>
         <Card className="p-4 text-center">
-          <CheckCircle className="w-5 h-5 mx-auto text-green-500 mb-1" aria-hidden="true" />
+          <CheckCircle className="w-5 h-5 mx-auto mb-1" style={{ color: 'var(--sem-success-text)' }} aria-hidden="true" />
           <div className="text-2xl font-bold" style={{ color: 'var(--t-text)' }}>{graded.length}</div>
           <div className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>Graded</div>
         </Card>
@@ -109,7 +109,7 @@ export default function TeacherPage() {
                     {a.turnitinScore !== undefined && (
                       <div className="flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" style={{ color: 'var(--t-text-muted)' }} aria-hidden="true" />
-                        <span className={`text-xs font-medium ${a.turnitinScore > 25 ? 'text-red-500' : a.turnitinScore > 15 ? 'text-yellow-500' : 'text-green-500'}`}>
+                        <span className="text-xs font-medium" style={{ color: a.turnitinScore > 25 ? 'var(--sem-danger-text)' : a.turnitinScore > 15 ? 'var(--sem-warning-text)' : 'var(--sem-success-text)' }}>
                           {a.turnitinScore}%
                         </span>
                       </div>
@@ -167,8 +167,8 @@ export default function TeacherPage() {
                       <div>
                         <label className="block text-sm font-medium mb-1" style={{ color: 'var(--t-text-secondary)' }}>Turnitin Score</label>
                         <div className="flex items-center gap-2 py-2">
-                          <ShieldCheck className="w-4 h-4 text-green-500" aria-hidden="true" />
-                          <span className="text-sm text-green-600">12% similarity</span>
+                          <ShieldCheck className="w-4 h-4" style={{ color: 'var(--sem-success-text)' }} aria-hidden="true" />
+                          <span className="text-sm" style={{ color: 'var(--sem-success-text)' }}>12% similarity</span>
                         </div>
                       </div>
                     </div>

@@ -90,7 +90,7 @@ export default function TutorPage() {
             {aiStudyPlan.map(item => (
               <Card key={item.id} className="overflow-hidden" role="listitem">
                 <div className="flex items-stretch">
-                  <div className={`w-1 shrink-0 ${item.priority === 'high' ? 'bg-red-400' : item.priority === 'medium' ? 'bg-yellow-400' : 'bg-gray-300'}`} />
+                  <div className="w-1 shrink-0" style={{ background: item.priority === 'high' ? 'var(--sem-danger-text)' : item.priority === 'medium' ? 'var(--sem-warning-text)' : 'var(--t-border)' }} />
                   <CardContent className="flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
@@ -175,8 +175,8 @@ export default function TutorPage() {
                           {String.fromCharCode(65 + i)}
                         </span>
                         {opt}
-                        {showResult && i === currentQ.answer && <CheckCircle className="w-4 h-4 text-green-500 ml-auto" aria-label="Correct answer" />}
-                        {showResult && i === selectedAnswer && i !== currentQ.answer && <XCircle className="w-4 h-4 text-red-500 ml-auto" aria-label="Incorrect" />}
+                        {showResult && i === currentQ.answer && <CheckCircle className="w-4 h-4 ml-auto" style={{ color: 'var(--sem-success-text)' }} aria-label="Correct answer" />}
+                        {showResult && i === selectedAnswer && i !== currentQ.answer && <XCircle className="w-4 h-4 ml-auto" style={{ color: 'var(--sem-danger-text)' }} aria-label="Incorrect" />}
                       </button>
                     );
                   })}
