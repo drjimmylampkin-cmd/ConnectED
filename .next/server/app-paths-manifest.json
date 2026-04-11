@@ -1,4 +1,8 @@
 {
-  "/page": "app/page.js",
-  "/student/page": "app/student/page.js"
+  "/student/page": "app/student/page.js",
+  "/teacher/page": "app/teacher/page.js",
+  "/parent/page": "app/parent/page.js",
+  "/accessibility-hub/page": "app/accessibility-hub/page.js",
+  "/tutor/page": "app/tutor/page.js",
+  "/live/page": "app/live/page.js"
 }
