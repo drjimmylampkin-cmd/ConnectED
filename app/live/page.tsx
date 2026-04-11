@@ -56,7 +56,7 @@ export default function LivePage() {
                       <span className="flex items-center gap-1">{session.teacherName}</span>
                     </div>
 
-                    <div className="bg-gray-900 rounded-xl aspect-video flex items-center justify-center mb-4 relative neon-border">
+                    <div className="rounded-xl aspect-video flex items-center justify-center mb-4 relative neon-border" style={{ background: '#111' }}>
                       <Play className="w-16 h-16 text-white/50" aria-hidden="true" />
                       {captionsOn && (
                         <div className="absolute bottom-4 left-4 right-4 bg-black/70 text-white text-sm p-2 rounded-lg text-center" role="status" aria-live="polite">
