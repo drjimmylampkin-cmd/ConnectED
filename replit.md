@@ -1,52 +1,37 @@
 # ConnectED — Chicago Public Schools LMS
 
 ## Overview
-
-A Learning Management System (LMS) for Chicago Public Schools built as a React + Vite single-page application.
+Mobile-first PWA Learning Management System for Chicago Public Schools. Built with Next.js App Router, TypeScript, Tailwind CSS v4, and Radix UI.
 
 ## Architecture
+- **Framework**: Next.js 15 (App Router), server components + client components
+- **Styling**: Tailwind CSS v4 via @tailwindcss/postcss
+- **UI Primitives**: Radix UI (Tabs, Switch, Slider, Select, Progress, etc.)
+- **Localization**: next-intl with en/es/ar locales, RTL support for Arabic
+- **Mock Data**: @faker-js/faker (seeded) + MSW handlers
+- **Components**: Storybook 8 with a11y addon
+- **Port**: 5000 (dev server binds to 0.0.0.0)
 
-- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4
-- **Routing**: React Router v7
-- **Icons**: Lucide React
-- **Data**: Mock data in `src/data/mockData.ts` (no backend)
-- **Port**: 5000 (dev server binds to 0.0.0.0:5000)
+## Key Files
+- `app/layout.tsx` — Root layout with NextIntlClientProvider, A11yProvider, Sidebar
+- `app/student/page.tsx` — Student dashboard with to-do list
+- `app/teacher/page.tsx` — Teacher view with grading studio
+- `app/parent/page.tsx` — Parent Family View with student switcher
+- `app/tutor/page.tsx` — AI tutor with study plan and drills
+- `app/live/page.tsx` — Live session viewer with captions/transcript
+- `app/accessibility-hub/page.tsx` — Accessibility settings hub
+- `app/api/mock-ai/route.ts` — Mock AI API (study-plan, drills, translate, transcript, asl)
+- `lib/data/generators.ts` — Faker generators for all mock data
+- `lib/mocks/handlers.ts` — MSW handlers (OneRoster, LTI, Turnitin, Teams, Zoom, etc.)
+- `lib/accessibility.ts` — A11y settings load/save/apply with localStorage
+- `lib/i18n/` — next-intl configuration
+- `messages/en|es|ar.json` — Translation files
 
-## Project Structure
-
-```
-src/
-  data/
-    mockData.ts       # All mock LMS data (users, courses, assignments, grades, announcements)
-  components/
-    Layout.tsx        # Sidebar navigation + top header layout
-  pages/
-    Dashboard.tsx     # Home dashboard with stats, upcoming assignments, announcements
-    Courses.tsx       # Course grid view
-    CourseDetail.tsx  # Individual course detail page
-    Assignments.tsx   # Assignment list with filters
-    Grades.tsx        # Grade summary and detailed grade view
-    Announcements.tsx # District/school/course announcements
-  App.tsx             # BrowserRouter + Routes
-  main.tsx            # React entry point
-  index.css           # Tailwind base styles
-```
-
-## Workflows
-
-- **Start application**: `npm run dev` on port 5000 (webview)
+## Accessibility
+- Skip links, ARIA landmarks, keyboard navigation
+- High contrast mode, font scale (4 levels), reduced motion
+- Screen reader optimized mode
+- All settings persisted in localStorage via Accessibility Hub
 
 ## Deployment
-
-Configured as a **static** deployment:
-- Build: `npm run build`
-- Public dir: `dist`
-
-## Key Features
-
-- Responsive sidebar navigation with CPS blue branding (#003087)
-- Student dashboard with stats, upcoming work, and announcements
-- Course browser with progress bars and grade tracking
-- Assignment management with status filters (pending/submitted/graded/missing)
-- Grade overview with letter grade calculations
-- Announcement feed filtered by type (district/school/course)
+Configured as static deployment: `npm run build` → `dist` output
