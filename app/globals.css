@@ -1,0 +1,428 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-cps-blue: #003087;
+  --color-cps-blue-dark: #001f5c;
+  --color-cps-red: #C8102E;
+  --color-cps-gold: #F5A800;
+  --color-cps-green: #1a7a4a;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f5f6fa;
+  --color-surface-hover: #f0f1f5;
+  --color-border: #e5e7eb;
+  --color-text-primary: #111827;
+  --color-text-secondary: #6b7280;
+  --color-text-muted: #9ca3af;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  --accent: #003087;
+  --accent-hover: #001f5c;
+  --accent-light: #e0e7ff;
+  --accent-glow: 0 0 20px rgba(0,48,135,0.4);
+  --sidebar-opacity: 1;
+}
+
+
+/* ============================================
+   THEME: CLASSIC (default — CPS brand)
+   ============================================ */
+
+.theme-classic {
+  --t-bg: #f5f6fa;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f9fafb;
+  --t-border: #e5e7eb;
+  --t-text: #111827;
+  --t-text-secondary: #6b7280;
+  --t-text-muted: #9ca3af;
+  --t-sidebar-bg: var(--accent);
+  --t-sidebar-text: #ffffff;
+  --t-sidebar-active: rgba(255,255,255,0.2);
+  --t-sidebar-hover: rgba(255,255,255,0.1);
+  --t-sidebar-subtle: rgba(255,255,255,0.7);
+  --t-sidebar-border: rgba(255,255,255,0.2);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid var(--t-border);
+  --t-input-bg: #ffffff;
+  --t-input-border: #e5e7eb;
+  --t-tab-bg: #f3f4f6;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  --t-badge-bg: #f3f4f6;
+  --t-progress-bg: #e5e7eb;
+  --t-gpa-from: #003087;
+  --t-gpa-to: #0047bd;
+  --t-kbd-bg: #f3f4f6;
+  --t-kbd-border: #e5e7eb;
+  --t-hover-bg: #f9fafb;
+}
+
+.theme-classic.dark {
+  --t-bg: #0f172a;
+  --t-surface: #1e293b;
+  --t-surface-alt: #1a2332;
+  --t-border: #334155;
+  --t-text: #f1f5f9;
+  --t-text-secondary: #94a3b8;
+  --t-text-muted: #64748b;
+  --t-sidebar-bg: #0f172a;
+  --t-sidebar-border: rgba(255,255,255,0.1);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --t-input-bg: #1e293b;
+  --t-input-border: #334155;
+  --t-tab-bg: #1e293b;
+  --t-tab-active-bg: #334155;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  --t-badge-bg: #334155;
+  --t-progress-bg: #334155;
+  --t-gpa-from: #1e293b;
+  --t-gpa-to: #0f172a;
+  --t-kbd-bg: #334155;
+  --t-kbd-border: #475569;
+  --t-hover-bg: #334155;
+}
+
+
+/* ============================================
+   THEME: NEON (PlayStation/gaming aesthetic)
+   Light: cool-toned surfaces with purple/blue accents and subtle glow
+   Dark: deep space backgrounds with full neon glow effects
+   ============================================ */
+
+.theme-neon {
+  --t-bg: #eeedf5;
+  --t-surface: rgba(255,255,255,0.85);
+  --t-surface-alt: rgba(240,238,250,0.9);
+  --t-border: rgba(100,80,200,0.15);
+  --t-text: #1a1a2e;
+  --t-text-secondary: #4a4a6a;
+  --t-text-muted: #7a7a9a;
+  --t-sidebar-bg: #1a1a3e;
+  --t-sidebar-text: #e0e0ff;
+  --t-sidebar-active: rgba(100,100,255,0.25);
+  --t-sidebar-hover: rgba(100,100,255,0.12);
+  --t-sidebar-subtle: rgba(200,200,255,0.6);
+  --t-sidebar-border: rgba(100,100,255,0.2);
+  --t-card-shadow: 0 2px 12px rgba(80,60,180,0.1), 0 0 30px rgba(80,60,180,0.04);
+  --t-card-radius: 1rem;
+  --t-card-blur: blur(16px);
+  --t-card-border: 1px solid rgba(100,80,200,0.12);
+  --t-input-bg: rgba(255,255,255,0.7);
+  --t-input-border: rgba(100,80,200,0.2);
+  --t-tab-bg: rgba(100,80,200,0.08);
+  --t-tab-active-bg: rgba(255,255,255,0.9);
+  --t-tab-active-shadow: 0 1px 4px rgba(80,60,180,0.15);
+  --t-badge-bg: rgba(100,80,200,0.08);
+  --t-progress-bg: rgba(100,80,200,0.1);
+  --t-gpa-from: #2d2b55;
+  --t-gpa-to: #4a2d8a;
+  --t-kbd-bg: rgba(100,80,200,0.06);
+  --t-kbd-border: rgba(100,80,200,0.15);
+  --t-hover-bg: rgba(100,80,200,0.04);
+}
+
+.theme-neon.dark {
+  --t-bg: #0a0a1a;
+  --t-surface: rgba(20,20,40,0.8);
+  --t-surface-alt: rgba(15,15,35,0.9);
+  --t-border: rgba(100,100,255,0.15);
+  --t-text: #e0e0ff;
+  --t-text-secondary: #8888bb;
+  --t-text-muted: #6666aa;
+  --t-sidebar-bg: rgba(10,10,30,0.95);
+  --t-sidebar-text: #e0e0ff;
+  --t-sidebar-active: rgba(100,100,255,0.2);
+  --t-sidebar-hover: rgba(100,100,255,0.1);
+  --t-sidebar-subtle: rgba(200,200,255,0.5);
+  --t-sidebar-border: rgba(100,100,255,0.15);
+  --t-card-shadow: 0 0 20px rgba(80,80,200,0.15), 0 0 60px rgba(80,80,200,0.05);
+  --t-card-border: 1px solid rgba(100,100,255,0.2);
+  --t-input-bg: rgba(20,20,50,0.6);
+  --t-input-border: rgba(100,100,255,0.3);
+  --t-tab-bg: rgba(20,20,50,0.5);
+  --t-tab-active-bg: rgba(100,100,255,0.15);
+  --t-tab-active-shadow: 0 0 10px rgba(100,100,255,0.2);
+  --t-badge-bg: rgba(100,100,255,0.1);
+  --t-progress-bg: rgba(100,100,255,0.15);
+  --t-gpa-from: rgba(20,20,60,0.9);
+  --t-gpa-to: rgba(40,20,80,0.9);
+  --t-kbd-bg: rgba(40,40,80,0.5);
+  --t-kbd-border: rgba(100,100,255,0.2);
+  --t-hover-bg: rgba(100,100,255,0.05);
+}
+
+
+/* ============================================
+   THEME: GLASS (iOS aesthetic)
+   ============================================ */
+
+.theme-glass {
+  --t-bg: #f0f2f5;
+  --t-surface: rgba(255,255,255,0.72);
+  --t-surface-alt: rgba(255,255,255,0.5);
+  --t-border: rgba(0,0,0,0.06);
+  --t-text: #1c1c1e;
+  --t-text-secondary: #636366;
+  --t-text-muted: #aeaeb2;
+  --t-sidebar-bg: rgba(255,255,255,0.7);
+  --t-sidebar-text: #1c1c1e;
+  --t-sidebar-active: rgba(0,0,0,0.06);
+  --t-sidebar-hover: rgba(0,0,0,0.03);
+  --t-sidebar-subtle: #636366;
+  --t-sidebar-border: rgba(0,0,0,0.08);
+  --t-card-shadow: 0 2px 16px rgba(0,0,0,0.06), 0 0 1px rgba(0,0,0,0.08);
+  --t-card-radius: 1rem;
+  --t-card-blur: blur(24px);
+  --t-card-border: 1px solid rgba(255,255,255,0.6);
+  --t-input-bg: rgba(255,255,255,0.6);
+  --t-input-border: rgba(0,0,0,0.08);
+  --t-tab-bg: rgba(0,0,0,0.04);
+  --t-tab-active-bg: rgba(255,255,255,0.8);
+  --t-tab-active-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  --t-badge-bg: rgba(0,0,0,0.04);
+  --t-progress-bg: rgba(0,0,0,0.06);
+  --t-gpa-from: #003087;
+  --t-gpa-to: #0047bd;
+  --t-kbd-bg: rgba(0,0,0,0.04);
+  --t-kbd-border: rgba(0,0,0,0.08);
+  --t-hover-bg: rgba(0,0,0,0.02);
+}
+
+.theme-glass.dark {
+  --t-bg: #1c1c1e;
+  --t-surface: rgba(44,44,46,0.72);
+  --t-surface-alt: rgba(38,38,40,0.6);
+  --t-border: rgba(255,255,255,0.08);
+  --t-text: #f5f5f7;
+  --t-text-secondary: #98989d;
+  --t-text-muted: #636366;
+  --t-sidebar-bg: rgba(28,28,30,0.8);
+  --t-sidebar-text: #f5f5f7;
+  --t-sidebar-active: rgba(255,255,255,0.1);
+  --t-sidebar-hover: rgba(255,255,255,0.05);
+  --t-sidebar-subtle: #98989d;
+  --t-sidebar-border: rgba(255,255,255,0.1);
+  --t-card-shadow: 0 2px 16px rgba(0,0,0,0.2);
+  --t-card-border: 1px solid rgba(255,255,255,0.1);
+  --t-input-bg: rgba(44,44,46,0.6);
+  --t-input-border: rgba(255,255,255,0.1);
+  --t-tab-bg: rgba(44,44,46,0.5);
+  --t-tab-active-bg: rgba(255,255,255,0.1);
+  --t-tab-active-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  --t-badge-bg: rgba(255,255,255,0.08);
+  --t-progress-bg: rgba(255,255,255,0.1);
+  --t-gpa-from: rgba(44,44,46,0.9);
+  --t-gpa-to: rgba(28,28,30,0.9);
+  --t-kbd-bg: rgba(255,255,255,0.08);
+  --t-kbd-border: rgba(255,255,255,0.1);
+  --t-hover-bg: rgba(255,255,255,0.03);
+}
+
+
+/* ============================================
+   APPLY THEME VARIABLES TO ELEMENTS
+   ============================================ */
+
+body {
+  background: var(--t-bg);
+  color: var(--t-text);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Neon grid background overlay (dark mode only) */
+.theme-neon.dark body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(100,100,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100,100,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+
+/* ============================================
+   CARD STYLES (based on card-style setting)
+   ============================================ */
+
+.card-flat .themed-card {
+  box-shadow: none;
+  border: var(--t-card-border);
+}
+
+.card-elevated .themed-card {
+  box-shadow: var(--t-card-shadow);
+  border: var(--t-card-border);
+}
+
+.card-glass .themed-card {
+  box-shadow: var(--t-card-shadow);
+  border: var(--t-card-border);
+  backdrop-filter: var(--t-card-blur);
+  -webkit-backdrop-filter: var(--t-card-blur);
+}
+
+
+/* ============================================
+   HIGH CONTRAST OVERRIDES (on top of any theme)
+   ============================================ */
+
+.high-contrast {
+  --t-surface: #ffffff;
+  --t-surface-alt: #f0f0f0;
+  --t-border: #000000;
+  --t-text: #000000;
+  --t-text-secondary: #1a1a1a;
+  --t-text-muted: #333333;
+}
+
+.high-contrast.dark {
+  --t-surface: #000000;
+  --t-surface-alt: #111111;
+  --t-border: #ffffff;
+  --t-text: #ffffff;
+  --t-text-secondary: #e0e0e0;
+  --t-text-muted: #cccccc;
+}
+
+.high-contrast * {
+  border-color: var(--t-border) !important;
+}
+
+/* ============================================
+   FONT SCALING
+   ============================================ */
+
+.font-scale-sm { font-size: 0.875rem; }
+.font-scale-md { font-size: 1rem; }
+.font-scale-lg { font-size: 1.125rem; }
+.font-scale-xl { font-size: 1.25rem; }
+
+/* ============================================
+   SKIP LINKS
+   ============================================ */
+
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 16px;
+  z-index: 9999;
+  padding: 8px 16px;
+  background: var(--accent);
+  color: white;
+  border-radius: 4px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 16px;
+}
+
+[dir="rtl"] .sidebar { right: 0; left: auto; }
+
+/* ============================================
+   NEON THEME SPECIAL EFFECTS
+   ============================================ */
+
+.theme-neon .neon-glow {
+  box-shadow: var(--accent-glow);
+}
+
+.theme-neon .neon-text {
+  text-shadow: 0 0 10px currentColor;
+}
+
+.theme-neon .neon-border {
+  border-color: rgba(100,100,255,0.3);
+  box-shadow: inset 0 0 15px rgba(100,100,255,0.05), 0 0 15px rgba(100,100,255,0.1);
+}
+
+/* ============================================
+   GLASS THEME SPECIAL EFFECTS
+   ============================================ */
+
+.theme-glass .glass-surface {
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+/* ============================================
+   NEON PROGRESS BAR GLOW
+   ============================================ */
+
+.theme-neon .progress-glow {
+  box-shadow: 0 0 8px currentColor, 0 0 20px currentColor;
+}
+
+/* ============================================
+   SMOOTH TRANSITIONS (respect reduced motion)
+   ============================================ */
+
+.themed-card,
+.themed-sidebar,
+.themed-tab,
+.themed-badge,
+.themed-input {
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  transition-duration: var(--motion-duration, 0.2s);
+}
+
+/* ============================================
+   RADIX TABS ACTIVE STATE (theme-aware)
+   ============================================ */
+
+[data-state="active"][role="tab"] {
+  background: var(--t-tab-active-bg) !important;
+  box-shadow: var(--t-tab-active-shadow);
+  color: var(--accent) !important;
+}
+
+/* ============================================
+   RADIX SWITCH (theme-aware)
+   ============================================ */
+
+[role="switch"][data-state="unchecked"] {
+  background: var(--t-progress-bg);
+}
+
+/* ============================================
+   SEMANTIC COLOR TOKENS (theme-aware)
+   ============================================ */
+
+:root {
+  --sem-success-bg: #f0fdf4;
+  --sem-success-text: #15803d;
+  --sem-warning-bg: #fefce8;
+  --sem-warning-text: #a16207;
+  --sem-danger-bg: #fef2f2;
+  --sem-danger-text: #b91c1c;
+  --sem-purple-bg: #faf5ff;
+  --sem-purple-text: #7e22ce;
+  --sem-info-bg: #ecfeff;
+  --sem-info-text: #0e7490;
+}
+
+.dark {
+  --sem-success-bg: rgba(34,197,94,0.12);
+  --sem-success-text: #4ade80;
+  --sem-warning-bg: rgba(234,179,8,0.12);
+  --sem-warning-text: #facc15;
+  --sem-danger-bg: rgba(239,68,68,0.12);
+  --sem-danger-text: #f87171;
+  --sem-purple-bg: rgba(168,85,247,0.12);
+  --sem-purple-text: #c084fc;
+  --sem-info-bg: rgba(6,182,212,0.12);
+  --sem-info-text: #22d3ee;
+}
