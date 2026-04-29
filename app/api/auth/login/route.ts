@@ -4,7 +4,7 @@
  * Accepts { email, password } and returns an access token + sets httpOnly cookies.
  * The response body is intentionally minimal — the full session lives in the cookie.
  *
- * Rate-limiting: enforced by middleware (todo: add upstash/redis limiter).
+ * Rate-limiting: 10 attempts per 15 minutes per IP (loginLimiter).
  * MFA: if user.mfaEnabled, returns a challenge token instead of a session.
  */
 
@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSession } from '@/lib/auth/session';
 import { hashTokenId } from '@/lib/auth/jwt';
 import { resolvePermissions } from '@/lib/rbac/permissions';
+import { loginLimiter, rateLimitResponse, getClientIp } from '@/lib/security/rateLimit';
 import type { RoleName } from '@/types/auth';
 
 // ── NOTE ─────────────────────────────────────────────────────────────────────
@@ -129,6 +130,11 @@ async function authenticateUser(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  // ── Rate limiting ────────────────────────────────────────────────────────
+  const ip = getClientIp(request);
+  const rl = await loginLimiter.check(ip);
+  if (!rl.ok) return rateLimitResponse(rl);
+
   let body: LoginBody;
   try {
     body = (await request.json()) as LoginBody;

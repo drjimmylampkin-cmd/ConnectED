@@ -11,11 +11,12 @@
 
 export const runtime = 'nodejs';
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
+import { aiLimiter, rateLimitResponse } from '@/lib/security/rateLimit';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
@@ -73,6 +74,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch {
     return new Response('Bad Request', { status: 400 });
   }
+
+  const rl = await aiLimiter.check(session.sub);
+  if (!rl.ok) return rateLimitResponse(rl);
 
   track('ai.tutor_message', session.sub, session.schoolId ?? '', {
     subject: body.subject, historyLen: body.history.length,

@@ -1,0 +1,15 @@
+.git/
+.github/
+.next/
+node_modules/
+coverage/
+.env
+.env.local
+.env.*.local
+*.env
+*.log
+README.md
+Dockerfile
+.dockerignore
+.gitignore
+prisma/generated/

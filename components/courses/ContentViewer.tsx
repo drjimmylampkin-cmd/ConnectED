@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { FileText, Video, Music, File, Link2, CheckCircle, Clock } from 'lucide-react';
 import type { ContentItem } from '@/lib/data/courses';
+import { sanitizeHtml } from '@/lib/security/sanitize';
 
 const TYPE_ICON: Record<ContentItem['type'], React.ElementType> = {
   PAGE:       FileText,
@@ -106,7 +107,7 @@ function ContentPane({ item, onComplete }: { item: ContentItem; onComplete?: (id
           <div
             className="prose prose-sm max-w-none"
             style={{ color: 'var(--t-text)' }}
-            dangerouslySetInnerHTML={{ __html: item.body }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.body ?? '') }}
           />
         )}
         {item.type === 'VIDEO' && item.url && (

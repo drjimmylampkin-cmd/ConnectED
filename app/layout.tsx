@@ -4,6 +4,7 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { A11yProvider } from '@/components/accessibility/A11yProvider';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { SessionProvider } from '@/components/auth/SessionProvider';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { isRtl } from '@/lib/i18n/config';
 import './globals.css';
 
@@ -43,7 +44,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex h-screen overflow-hidden">
               <Sidebar locale={locale} />
               <main id="main-content" className="flex-1 overflow-y-auto pt-14 lg:pt-0" tabIndex={-1} role="main">
-                {children}
+                <ErrorBoundary>
+                  {children}
+                </ErrorBoundary>
               </main>
             </div>
           </A11yProvider>
