@@ -6,7 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   GraduationCap, LayoutDashboard, BookOpen, Users, Brain,
   Video, Accessibility, Menu, X, LogOut, ChevronDown,
-  Sun, Moon, Palette, User,
+  Sun, Moon, Palette, User, ShieldAlert, MessageSquare,
+  Library, PenTool,
 } from 'lucide-react';
 import { LanguageSelector } from './LanguageSelector';
 import { useA11y } from '@/components/accessibility/A11yProvider';
@@ -15,15 +16,22 @@ import { UserAvatar } from '@/components/profile/UserAvatar';
 
 // All nav items with optional role guard (undefined = visible to all)
 const ALL_NAV_ITEMS = [
-  { href: '/student',          label: 'Dashboard',     icon: LayoutDashboard, roles: ['student', 'school_admin', 'super_admin'] },
-  { href: '/teacher',          label: 'Classroom',     icon: BookOpen,        roles: ['teacher', 'school_admin', 'super_admin'] },
-  { href: '/courses',          label: 'Courses',       icon: BookOpen,        roles: undefined },
-  { href: '/gradebook',        label: 'Gradebook',     icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
-  { href: '/parent',           label: 'Parent View',   icon: Users,           roles: ['parent', 'school_admin', 'super_admin'] },
-  { href: '/tutor',            label: 'AI Tutor',      icon: Brain,           roles: undefined },
-  { href: '/live',             label: 'Live',          icon: Video,           roles: undefined },
-  { href: '/admin',            label: 'Admin',         icon: Users,           roles: ['school_admin', 'super_admin'] },
-  { href: '/accessibility-hub',label: 'Accessibility', icon: Accessibility,   roles: undefined },
+  // Core
+  { href: '/student',          label: 'Dashboard',       icon: LayoutDashboard, roles: ['student', 'school_admin', 'super_admin'] },
+  { href: '/teacher',          label: 'Classroom',       icon: BookOpen,        roles: ['teacher', 'school_admin', 'super_admin'] },
+  { href: '/courses',          label: 'Courses',         icon: BookOpen,        roles: undefined },
+  { href: '/gradebook',        label: 'Gradebook',       icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
+  { href: '/parent',           label: 'Parent View',     icon: Users,           roles: ['parent', 'school_admin', 'super_admin'] },
+  { href: '/tutor',            label: 'AI Tutor',        icon: Brain,           roles: undefined },
+  // New features
+  { href: '/discussions',      label: 'Discussions',     icon: MessageSquare,   roles: undefined },
+  { href: '/video',            label: 'Live Video',      icon: Video,           roles: undefined },
+  { href: '/library',          label: 'Library',         icon: Library,         roles: undefined },
+  { href: '/writing-center',   label: 'Writing Center',  icon: PenTool,         roles: undefined },
+  { href: '/integrity',        label: 'Integrity',       icon: ShieldAlert,     roles: ['teacher', 'school_admin', 'super_admin'] },
+  // Admin & settings
+  { href: '/admin',            label: 'Admin',           icon: Users,           roles: ['school_admin', 'super_admin'] },
+  { href: '/accessibility-hub',label: 'Accessibility',   icon: Accessibility,   roles: undefined },
 ];
 
 export function Sidebar({ locale }: { locale: string }) {

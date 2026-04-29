@@ -4,12 +4,16 @@ import { useState, useEffect } from 'react';
 import {
   Users, BookOpen, TrendingUp, AlertTriangle, CheckCircle,
   Clock, BarChart3, Loader2, Plus, Search, RefreshCw,
-  Shield, Activity,
+  Shield, Activity, Bot, ShieldAlert, GraduationCap, Building2,
 } from 'lucide-react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { UserAvatar } from '@/components/profile/UserAvatar';
+import { KPICard } from '@/components/dashboard/KPICard';
+import { GradeDistributionChart } from '@/components/dashboard/GradeDistributionChart';
+import { IntegrityMetrics } from '@/components/dashboard/IntegrityMetrics';
+import { getMockAdminDashboard } from '@/lib/analytics/dashboard';
 import type { RoleName } from '@/types/auth';
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -66,6 +70,7 @@ export default function AdminPage() {
   const [showAddUser,   setShowAddUser]   = useState(false);
   const [newUser,       setNewUser]       = useState({ firstName: '', lastName: '', email: '', role: 'student' });
   const [creating,      setCreating]      = useState(false);
+  const adminDashboard = getMockAdminDashboard();
 
   useEffect(() => {
     fetch('/api/admin/analytics')
@@ -145,16 +150,25 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* Institutional KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KPICard title="Total Students" value={adminDashboard.school.totalStudents.toLocaleString()} icon={GraduationCap} trend={{ value: 1.2, label: 'vs last term' }} />
+        <KPICard title="Completion Rate" value={`${adminDashboard.completionRates.overall}%`} icon={CheckCircle} variant="success" trend={{ value: 2.1, label: 'vs last term' }} />
+        <KPICard title="Attendance Rate" value={`${adminDashboard.attendanceRate}%`} icon={Activity} variant="success" />
+        <KPICard title="AI/Plagiarism Flags" value={adminDashboard.integrityAnalytics.aiDetectionTotal + adminDashboard.integrityAnalytics.plagiarismTotal} icon={ShieldAlert} variant="warning" subtitle="This term" />
+      </div>
+
       {/* Tabs */}
       <Tabs.Root defaultValue="users">
-        <Tabs.List className="flex gap-1 rounded-lg p-1 mb-4" style={{ background: 'var(--t-tab-bg)' }} aria-label="Admin sections">
+        <Tabs.List className="flex gap-1 rounded-lg p-1 mb-4 overflow-x-auto" style={{ background: 'var(--t-tab-bg)' }} aria-label="Admin sections">
           {[
             { value: 'users',     label: 'Users',     icon: Users },
             { value: 'analytics', label: 'Analytics', icon: BarChart3 },
+            { value: 'integrity', label: 'Integrity',  icon: ShieldAlert },
             { value: 'risk',      label: 'Risk',      icon: AlertTriangle },
           ].map(({ value, label, icon: Icon }) => (
             <Tabs.Trigger key={value} value={value}
-              className="flex items-center gap-1.5 flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all data-[state=active]:font-semibold"
+              className="flex items-center gap-1.5 flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all data-[state=active]:font-semibold whitespace-nowrap"
               style={{ color: 'var(--t-text-muted)' }}>
               <Icon className="w-4 h-4" aria-hidden="true" />
               {label}
@@ -334,6 +348,68 @@ export default function AdminPage() {
               </div>
             </div>
           )}
+        </Tabs.Content>
+
+        {/* ── Integrity tab ──────────────────────────────────────────────── */}
+        <Tabs.Content value="integrity">
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-3 gap-3">
+              <KPICard title="AI Detection Flags" value={adminDashboard.integrityAnalytics.aiDetectionTotal} icon={Bot} variant="warning" subtitle="This term — probabilistic" />
+              <KPICard title="Plagiarism Flags" value={adminDashboard.integrityAnalytics.plagiarismTotal} icon={ShieldAlert} variant="warning" subtitle="This term" />
+              <KPICard title="High/Critical Flags" value={
+                (adminDashboard.integrityAnalytics.aiDetectionByRisk.high ?? 0) +
+                (adminDashboard.integrityAnalytics.aiDetectionByRisk.critical ?? 0) +
+                (adminDashboard.integrityAnalytics.plagiarismByRisk.high ?? 0) +
+                (adminDashboard.integrityAnalytics.plagiarismByRisk.critical ?? 0)
+              } icon={AlertTriangle} variant="danger" />
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="rounded-xl p-5" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}>
+                <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--t-text)' }}>AI Detection by Risk Level</h3>
+                <div className="space-y-2">
+                  {Object.entries(adminDashboard.integrityAnalytics.aiDetectionByRisk).map(([level, count]) => (
+                    <ProgressBar key={level} label={`${level.charAt(0).toUpperCase() + level.slice(1)}: ${count}`}
+                      value={count}
+                      max={Math.max(...Object.values(adminDashboard.integrityAnalytics.aiDetectionByRisk))}
+                      color={level === 'critical' ? '#7c3aed' : level === 'high' ? '#dc2626' : level === 'medium' ? '#d97706' : '#16a34a'}
+                      className="mb-1"
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl p-5" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}>
+                <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--t-text)' }}>Plagiarism by Risk Level</h3>
+                <div className="space-y-2">
+                  {Object.entries(adminDashboard.integrityAnalytics.plagiarismByRisk).map(([level, count]) => (
+                    <ProgressBar key={level} label={`${level.charAt(0).toUpperCase() + level.slice(1)}: ${count}`}
+                      value={count}
+                      max={Math.max(...Object.values(adminDashboard.integrityAnalytics.plagiarismByRisk))}
+                      color={level === 'critical' ? '#7c3aed' : level === 'high' ? '#dc2626' : level === 'medium' ? '#d97706' : '#16a34a'}
+                      className="mb-1"
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl p-5" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}>
+              <h3 className="text-sm font-semibold mb-4" style={{ color: 'var(--t-text)' }}>Top Courses by Integrity Flags</h3>
+              <div className="space-y-2">
+                {adminDashboard.topCoursesByConcerns.map((c, i) => (
+                  <div key={i} className="flex items-center justify-between py-2 border-b last:border-0" style={{ borderColor: 'var(--t-border)' }}>
+                    <span className="text-sm" style={{ color: 'var(--t-text)' }}>{c.courseTitle}</span>
+                    <Badge variant={c.flags >= 6 ? 'danger' : c.flags >= 4 ? 'warning' : 'default'}>{c.flags} flags</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-xs px-1" style={{ color: 'var(--t-text-muted)' }}>
+              AI detection scores are probabilistic estimates. No disciplinary action should be taken based solely on these scores.
+              Always verify with direct student conversation and review of prior work.
+            </p>
+          </div>
         </Tabs.Content>
 
         {/* ── Risk tab ──────────────────────────────────────────────────────── */}

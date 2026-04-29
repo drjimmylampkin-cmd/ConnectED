@@ -861,3 +861,396 @@ model AuditLog {
   @@index([actorId, occurredAt])
   @@map("audit_logs")
 }
+
+// ─────────────────────────────────────────────
+// DISCUSSION BOARDS
+// ─────────────────────────────────────────────
+
+model DiscussionThread {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String   @db.Uuid
+  courseId    String?  @db.Uuid
+  authorId    String   @db.Uuid
+  title       String   @db.VarChar(512)
+  body        String   @db.Text
+  tags        String[] @db.Text
+  isPinned    Boolean  @default(false)
+  isLocked    Boolean  @default(false)
+  isDeleted   Boolean  @default(false)
+  viewCount   Int      @default(0)
+  upvoteCount Int      @default(0)
+  replyCount  Int      @default(0)
+  lastActivityAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  replies     DiscussionReply[]
+  upvotes     DiscussionUpvote[]
+  attachments DiscussionAttachment[]
+
+  @@index([schoolId, courseId, createdAt])
+  @@index([schoolId, isPinned, lastActivityAt])
+  @@map("discussion_threads")
+}
+
+model DiscussionReply {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId    String   @db.Uuid
+  parentId    String?  @db.Uuid             // for nested replies
+  authorId    String   @db.Uuid
+  body        String   @db.Text
+  isDeleted   Boolean  @default(false)
+  upvoteCount Int      @default(0)
+  isTeacherAnswer Boolean @default(false)  // teacher-marked best answer
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  thread      DiscussionThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  parent      DiscussionReply?  @relation("ReplyChildren", fields: [parentId], references: [id])
+  children    DiscussionReply[] @relation("ReplyChildren")
+  upvotes     DiscussionUpvote[]
+
+  @@index([threadId, createdAt])
+  @@map("discussion_replies")
+}
+
+model DiscussionUpvote {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @db.Uuid
+  threadId    String?  @db.Uuid
+  replyId     String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  thread      DiscussionThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reply       DiscussionReply?  @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, threadId])
+  @@unique([userId, replyId])
+  @@map("discussion_upvotes")
+}
+
+model DiscussionAttachment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId    String   @db.Uuid
+  fileKey     String   @db.Text
+  fileName    String   @db.VarChar(256)
+  fileMimeType String  @db.VarChar(128)
+  fileSizeBytes BigInt
+  createdAt   DateTime @default(now())
+
+  thread      DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@map("discussion_attachments")
+}
+
+// ─────────────────────────────────────────────
+// ACADEMIC INTEGRITY
+// ─────────────────────────────────────────────
+
+model PlagiarismReport {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId    String   @db.Uuid
+  schoolId        String   @db.Uuid
+  similarityScore Decimal  @db.Decimal(5, 2)      // 0.00–100.00
+  riskLevel       String   @db.VarChar(16)         // "low"|"medium"|"high"|"critical"
+  matchedSources  Json     @default("[]")           // [{sourceType, url, title, matchPct, excerpts}]
+  highlightedText Json     @default("[]")           // [{start, end, matchedSourceIndex}]
+  reportUrl       String?  @db.Text
+  reviewedBy      String?  @db.Uuid
+  reviewedAt      DateTime?
+  reviewNote      String?  @db.Text
+  status          String   @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"confirmed"
+  engineVersion   String   @db.VarChar(32)
+  computedAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  @@index([submissionId])
+  @@index([schoolId, riskLevel, computedAt])
+  @@map("plagiarism_reports")
+}
+
+model AIDetectionReport {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId      String?  @db.Uuid
+  discussionReplyId String?  @db.Uuid
+  schoolId          String   @db.Uuid
+  studentId         String   @db.Uuid
+  textHash          String   @db.VarChar(64)        // SHA-256 of analyzed text
+  textLength        Int                             // word count
+  aiProbability     Decimal  @db.Decimal(5, 2)      // 0.00–100.00
+  confidenceLevel   String   @db.VarChar(16)        // "low"|"medium"|"high"
+  riskLevel         String   @db.VarChar(16)        // "low"|"medium"|"high"|"critical"
+
+  // Multi-signal scores (0.0–1.0 each)
+  perplexityScore       Decimal @db.Decimal(5, 4)
+  burstinessScore       Decimal @db.Decimal(5, 4)
+  stylometricScore      Decimal @db.Decimal(5, 4)
+  vocabularyRichnessScore Decimal @db.Decimal(5, 4)
+  sentenceLengthVariance  Decimal @db.Decimal(5, 4)
+  writingHistoryDeviation Decimal @db.Decimal(5, 4) // vs. student baseline
+
+  flaggedExcerpts   Json     @default("[]")          // [{text, start, end, score, reason}]
+  explanation       String   @db.Text
+  recommendations   Json     @default("[]")           // [string]
+
+  // Teacher review
+  reviewedBy        String?  @db.Uuid
+  reviewedAt        DateTime?
+  teacherOverride   String?  @db.VarChar(16)          // "human"|"ai"|"uncertain"
+  teacherNote       String?  @db.Text
+  status            String   @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"escalated"
+
+  engineVersion     String   @db.VarChar(32)
+  externalApiUsed   String?  @db.VarChar(64)          // "gptzero"|"originality"|null
+  externalScore     Decimal? @db.Decimal(5, 2)
+  computedAt        DateTime @default(now())
+  createdAt         DateTime @default(now())
+
+  @@index([submissionId])
+  @@index([schoolId, riskLevel, computedAt])
+  @@index([studentId, computedAt])
+  @@map("ai_detection_reports")
+}
+
+// Student writing baseline — updated per submission to detect stylistic drift
+model StudentWritingBaseline {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId             String   @unique @db.Uuid
+  schoolId              String   @db.Uuid
+  avgSentenceLength     Decimal  @db.Decimal(6, 2)
+  sentenceLengthStdDev  Decimal  @db.Decimal(6, 2)
+  avgWordLength         Decimal  @db.Decimal(5, 2)
+  typeTokenRatio        Decimal  @db.Decimal(5, 4)   // vocabulary richness
+  avgPerplexity         Decimal  @db.Decimal(8, 2)
+  burstinessIndex       Decimal  @db.Decimal(5, 4)
+  topTrigrams           Json     @default("[]")       // [{trigram, frequency}]
+  submissionCount       Int      @default(0)          // samples used in baseline
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
+
+  @@index([schoolId])
+  @@map("student_writing_baselines")
+}
+
+// ─────────────────────────────────────────────
+// KPI METRICS SNAPSHOTS
+// ─────────────────────────────────────────────
+
+model MetricsSnapshot {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String   @db.Uuid
+  scope       String   @db.VarChar(16)   // "school"|"department"|"course"|"student"
+  scopeId     String   @db.Uuid          // id of the scoped entity
+  periodType  String   @db.VarChar(16)   // "daily"|"weekly"|"monthly"|"term"
+  periodStart DateTime @db.Date
+  periodEnd   DateTime @db.Date
+  metrics     Json                        // {enrollmentCount, avgGpa, completionRate, attendanceRate, aiDetectionRate, plagiarismRate, ...}
+  computedAt  DateTime @default(now())
+
+  @@unique([schoolId, scope, scopeId, periodType, periodStart])
+  @@index([schoolId, scope, periodStart])
+  @@map("metrics_snapshots")
+}
+
+// ─────────────────────────────────────────────
+// DIGITAL LIBRARY
+// ─────────────────────────────────────────────
+
+model LibraryResource {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String   @db.Uuid
+  addedBy       String   @db.Uuid
+  title         String   @db.VarChar(512)
+  description   String?  @db.Text
+  type          LibraryResourceType
+  subject       String?  @db.VarChar(64)
+  gradeLevel    Int?
+  authors       String[] @db.Text
+  publisher     String?  @db.VarChar(256)
+  publishedYear Int?
+  isbn          String?  @db.VarChar(32)
+  doi           String?  @db.VarChar(128)
+  url           String?  @db.Text            // external URL
+  fileKey       String?  @db.Text            // internal S3 key
+  fileMimeType  String?  @db.VarChar(128)
+  fileSizeBytes BigInt?
+  coverImageUrl String?  @db.Text
+  tags          String[] @db.Text
+  accessLevel   String   @default("all") @db.VarChar(16) // "all"|"teacher"|"admin"
+  isActive      Boolean  @default(true)
+  viewCount     Int      @default(0)
+  downloadCount Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([schoolId, type, subject])
+  @@index([schoolId, isActive])
+  @@map("library_resources")
+}
+
+enum LibraryResourceType {
+  EBOOK
+  JOURNAL
+  RESEARCH_PAPER
+  TEXTBOOK
+  ARTICLE
+  VIDEO_LECTURE
+  DATASET
+  PRESENTATION
+  WORKSHEET
+  OTHER
+}
+
+// ─────────────────────────────────────────────
+// WRITING CENTER
+// ─────────────────────────────────────────────
+
+model WritingTemplate {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String?  @db.Uuid          // null = platform-wide template
+  createdBy     String?  @db.Uuid
+  name          String   @db.VarChar(256)
+  description   String?  @db.Text
+  type          WritingTemplateType
+  subject       String?  @db.VarChar(64)
+  gradeLevel    Int?
+  structure     Json                        // [{section, description, wordCount, instructions}]
+  citationStyle String?  @db.VarChar(16)   // "apa"|"mla"|"chicago"|"harvard"
+  isSystem      Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  useCount      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([schoolId, type])
+  @@map("writing_templates")
+}
+
+enum WritingTemplateType {
+  ESSAY
+  RESEARCH_PAPER
+  REPORT
+  PRESENTATION
+  DISSERTATION
+  LAB_REPORT
+  CASE_STUDY
+  BOOK_REVIEW
+  ANNOTATED_BIBLIOGRAPHY
+  COVER_LETTER
+}
+
+model WritingDocument {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @db.Uuid
+  schoolId        String   @db.Uuid
+  templateId      String?  @db.Uuid
+  assignmentId    String?  @db.Uuid
+  title           String   @db.VarChar(512)
+  body            String   @db.Text
+  citationStyle   String?  @db.VarChar(16)
+  citations       Json     @default("[]")     // [{type, authors, title, year, ...}]
+  wordCount       Int      @default(0)
+  versionHistory  Json     @default("[]")     // [{timestamp, wordCount, bodySnapshot}]
+  grammarIssues   Json     @default("[]")     // AI grammar check results
+  outlineData     Json     @default("{}")
+  isShared        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([schoolId, assignmentId])
+  @@map("writing_documents")
+}
+
+// ─────────────────────────────────────────────
+// VIDEO SESSIONS
+// ─────────────────────────────────────────────
+
+model VideoSession {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String   @db.Uuid
+  courseId        String?  @db.Uuid
+  hostId          String   @db.Uuid
+  title           String   @db.VarChar(256)
+  description     String?  @db.Text
+  platform        VideoSessionPlatform @default(INTERNAL)
+  externalMeetingId String? @db.VarChar(256)  // Zoom/Teams meeting ID
+  externalJoinUrl   String? @db.Text
+  scheduledAt     DateTime
+  durationMinutes Int      @default(60)
+  startedAt       DateTime?
+  endedAt         DateTime?
+  status          VideoSessionStatus @default(SCHEDULED)
+  recordingUrl    String?  @db.Text
+  recordingKey    String?  @db.Text            // S3 key
+  settings        Json     @default("{}")       // {allowChat, enableRecording, breakoutRooms, maxParticipants}
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  attendanceLogs  VideoAttendanceLog[]
+
+  @@index([schoolId, courseId, scheduledAt])
+  @@index([hostId, scheduledAt])
+  @@map("video_sessions")
+}
+
+enum VideoSessionPlatform {
+  INTERNAL
+  ZOOM
+  TEAMS
+  MEET
+}
+
+enum VideoSessionStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+  RECORDING_PROCESSING
+}
+
+model VideoAttendanceLog {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId   String   @db.Uuid
+  userId      String   @db.Uuid
+  joinedAt    DateTime @default(now())
+  leftAt      DateTime?
+  durationSec Int      @default(0)
+  ipAddress   String?  @db.VarChar(45)
+
+  session     VideoSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, userId])
+  @@index([sessionId])
+  @@map("video_attendance_logs")
+}
+
+// ─────────────────────────────────────────────
+// ATTENDANCE
+// ─────────────────────────────────────────────
+
+model AttendanceRecord {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String   @db.Uuid
+  courseId    String   @db.Uuid
+  schoolId    String   @db.Uuid
+  date        DateTime @db.Date
+  status      AttendanceStatus @default(PRESENT)
+  minutesLate Int      @default(0)
+  note        String?  @db.Text
+  recordedBy  String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@unique([studentId, courseId, date])
+  @@index([courseId, date])
+  @@index([schoolId, date])
+  @@map("attendance_records")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+  REMOTE
+}

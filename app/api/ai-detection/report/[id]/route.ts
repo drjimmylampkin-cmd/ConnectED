@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getSession } from '@/lib/auth';
+import { assertCan } from '@/lib/rbac/check';
+import { ok, err } from '@/lib/api/response';
+
+export const runtime = 'nodejs';
+
+const ReviewSchema = z.object({
+  teacherOverride: z.enum(['human', 'ai', 'uncertain']),
+  teacherNote: z.string().max(1000).optional(),
+});
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const session = await getSession();
+    if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    const { db } = await import('@/lib/db');
+    const report = await db.aIDetectionReport.findUnique({ where: { id } });
+
+    if (!report) return NextResponse.json(err('Not found'), { status: 404 });
+
+    // Students can only view their own reports
+    if (session.roles.includes('student') && report.studentId !== session.userId) {
+      return NextResponse.json(err('Forbidden'), { status: 403 });
+    }
+    // Teachers/admins must be in same school
+    if (report.schoolId !== session.schoolId) {
+      assertCan(session, 'integrity', 'read', 'global');
+    }
+
+    return ok(report);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Internal server error';
+    return NextResponse.json(err(message), { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const session = await getSession();
+    if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    assertCan(session, 'integrity', 'override', 'school');
+
+    const body = ReviewSchema.parse(await req.json());
+    const { db } = await import('@/lib/db');
+
+    const report = await db.aIDetectionReport.update({
+      where: { id },
+      data: {
+        teacherOverride: body.teacherOverride,
+        teacherNote: body.teacherNote,
+        reviewedBy: session.userId,
+        reviewedAt: new Date(),
+        status: 'reviewed',
+      },
+    });
+
+    return ok(report);
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      return NextResponse.json(err('Validation error', e.errors), { status: 422 });
+    }
+    const message = e instanceof Error ? e.message : 'Internal server error';
+    return NextResponse.json(err(message), { status: 500 });
+  }
+}
