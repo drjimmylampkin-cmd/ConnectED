@@ -60,7 +60,7 @@ html {
   --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.06);
   --t-badge-bg: #f3f4f6;
   --t-progress-bg: #e5e7eb;
-  --t-gpa-from: var(--accent);
+  --t-gpa-from: #003087;
   --t-gpa-to: #0047bd;
   --t-kbd-bg: #f3f4f6;
   --t-kbd-border: #e5e7eb;
@@ -191,7 +191,7 @@ html {
   --t-tab-active-shadow: 0 1px 4px rgba(0,0,0,0.08);
   --t-badge-bg: rgba(0,0,0,0.04);
   --t-progress-bg: rgba(0,0,0,0.06);
-  --t-gpa-from: var(--accent);
+  --t-gpa-from: #003087;
   --t-gpa-to: #0047bd;
   --t-kbd-bg: rgba(0,0,0,0.04);
   --t-kbd-border: rgba(0,0,0,0.08);
@@ -305,10 +305,10 @@ body {
    FONT SCALING
    ============================================ */
 
-.font-scale-sm { font-size: 14px; }
-.font-scale-md { font-size: 16px; }
-.font-scale-lg { font-size: 18px; }
-.font-scale-xl { font-size: 20px; }
+.font-scale-sm { font-size: 0.875rem; }
+.font-scale-md { font-size: 1rem; }
+.font-scale-lg { font-size: 1.125rem; }
+.font-scale-xl { font-size: 1.25rem; }
 
 /* ============================================
    SKIP LINKS

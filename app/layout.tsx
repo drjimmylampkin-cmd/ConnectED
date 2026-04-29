@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { A11yProvider } from '@/components/accessibility/A11yProvider';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { SessionProvider } from '@/components/auth/SessionProvider';
 import { isRtl } from '@/lib/i18n/config';
 import './globals.css';
 
@@ -31,11 +32,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <NextIntlClientProvider messages={messages}>
+          <SessionProvider>
           <A11yProvider>
-            <a href="#main-content" className="skip-link" tabIndex={0}>
+            <a href="#main-content" className="skip-link">
               Skip to main content
             </a>
-            <a href="#main-nav" className="skip-link" tabIndex={0}>
+            <a href="#main-nav" className="skip-link">
               Skip to navigation
             </a>
             <div className="flex h-screen overflow-hidden">
@@ -45,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </main>
             </div>
           </A11yProvider>
+          </SessionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

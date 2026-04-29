@@ -123,10 +123,15 @@ export default function ParentPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-lg font-bold" style={{ color: grade >= 90 ? 'var(--sem-success-text)' : grade >= 80 ? 'var(--accent)' : grade >= 70 ? 'var(--sem-warning-text)' : 'var(--sem-danger-text)' }}>{grade}%</div>
-                      <button className="text-xs hover:underline flex items-center gap-1" style={{ color: 'var(--accent)' }}>
+                      <a
+                        href={`mailto:${mockData.teachers.find(t => t.id === c.teacherId)?.email ?? 'teacher@cps.edu'}`}
+                        className="text-xs hover:underline flex items-center gap-1"
+                        style={{ color: 'var(--accent)' }}
+                        aria-label={`Contact teacher for ${c.title}`}
+                      >
                         <Mail className="w-3 h-3" aria-hidden="true" />
                         Contact
-                      </button>
+                      </a>
                     </div>
                   </div>
                 );

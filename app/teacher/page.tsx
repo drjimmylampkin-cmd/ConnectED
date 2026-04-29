@@ -196,9 +196,16 @@ export default function TeacherPage() {
                         Cancel
                       </button>
                       <button
-                        onClick={() => { setGradingAssignment(null); setGradeInput(''); setFeedbackText(''); }}
+                        onClick={() => {
+                          const gradeValue = Number(gradeInput);
+                          if (gradeInput && (isNaN(gradeValue) || gradeValue < 0 || gradeValue > 100)) return;
+                          setGradingAssignment(null);
+                          setGradeInput('');
+                          setFeedbackText('');
+                        }}
                         className="px-4 py-2 text-sm text-white rounded-lg transition-colors"
                         style={{ background: 'var(--accent)' }}
+                        aria-label="Submit grade"
                       >
                         Submit Grade
                       </button>

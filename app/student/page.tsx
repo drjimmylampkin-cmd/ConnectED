@@ -13,13 +13,13 @@ import { Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { mockData, courseGrades } from '@/lib/data/generators';
 
-function StatCard({ icon: Icon, label, value, color }: {
-  icon: React.ElementType; label: string; value: string | number; color: string;
+function StatCard({ icon: Icon, label, value, bg, fg }: {
+  icon: React.ElementType; label: string; value: string | number; bg: string; fg: string;
 }) {
   return (
     <Card className="flex items-center gap-3 p-4">
-      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`} aria-hidden="true">
-        <Icon className="w-5 h-5 text-white" />
+      <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: bg }} aria-hidden="true">
+        <Icon className="w-5 h-5" style={{ color: fg }} />
       </div>
       <div>
         <div className="text-xl font-bold" style={{ color: 'var(--t-text)' }}>{value}</div>
@@ -38,13 +38,14 @@ export default function StudentDashboard() {
   const pending = assignments.filter(a => a.status === 'pending');
   const missing = assignments.filter(a => a.status === 'missing');
   const avgGrade = Math.round(Object.values(courseGrades).reduce((s, v) => s + v, 0) / Object.values(courseGrades).length);
+  const letterGrade = avgGrade >= 97 ? 'A+' : avgGrade >= 93 ? 'A' : avgGrade >= 90 ? 'A-' : avgGrade >= 87 ? 'B+' : avgGrade >= 83 ? 'B' : avgGrade >= 80 ? 'B-' : avgGrade >= 77 ? 'C+' : avgGrade >= 73 ? 'C' : avgGrade >= 70 ? 'C-' : avgGrade >= 60 ? 'D' : 'F';
 
   const upcoming = assignments
     .filter(a => a.status === 'pending' || a.status === 'missing')
     .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
     .slice(0, 5);
 
-  const today = new Date('2026-04-11');
+  const today = new Date();
 
   function addTodo() {
     if (!newTodo.trim()) return;
@@ -72,15 +73,17 @@ export default function StudentDashboard() {
           {t('welcome', { name: currentStudent.firstName })}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--t-text-secondary)' }}>
-          Lincoln Park High School · {currentStudent.grade} Grade · Friday, April 11, 2026
+          Lincoln Park High School · {currentStudent.grade} Grade ·{' '}
+          <span className="hidden sm:inline">{today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>
+          <span className="sm:hidden">{today.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
         </p>
       </section>
 
       <section aria-label="Quick stats" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={BookOpen} label={t('activeCourses')} value={courses.length} color="bg-[var(--accent)]" />
-        <StatCard icon={ClipboardList} label={t('dueThisWeek')} value={pending.length} color="bg-cps-red" />
-        <StatCard icon={AlertTriangle} label={t('missingWork')} value={missing.length} color="bg-[var(--sem-warning-text)]" />
-        <StatCard icon={TrendingUp} label={t('overallGrade')} value={`${avgGrade}%`} color="bg-[var(--sem-success-text)]" />
+        <StatCard icon={BookOpen}     label={t('activeCourses')} value={courses.length}    bg="var(--accent)"          fg="white" />
+        <StatCard icon={ClipboardList} label={t('dueThisWeek')}  value={pending.length}    bg="var(--sem-danger-bg)"   fg="var(--sem-danger-text)" />
+        <StatCard icon={AlertTriangle} label={t('missingWork')}  value={missing.length}    bg="var(--sem-warning-bg)"  fg="var(--sem-warning-text)" />
+        <StatCard icon={TrendingUp}    label={t('overallGrade')} value={`${avgGrade}%`}    bg="var(--sem-success-bg)"  fg="var(--sem-success-text)" />
       </section>
 
       <div className="grid lg:grid-cols-3 gap-4">
@@ -156,7 +159,7 @@ export default function StudentDashboard() {
                   value={newTodo}
                   onChange={e => setNewTodo(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && addTodo()}
-                  placeholder="Add a task..."
+                  placeholder={t('addTask')}
                   className="themed-input flex-1 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2"
                   style={{
                     background: 'var(--t-input-bg)',
@@ -208,17 +211,18 @@ export default function StudentDashboard() {
                   <div className="text-sm font-medium" style={{ color: 'var(--t-text)' }}>{a.title}</div>
                   <div className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--t-text-secondary)' }}>{a.body}</div>
                   <div className="text-xs mt-1 flex items-center gap-1" style={{ color: 'var(--t-text-muted)' }}>
-                    <Clock className="w-3 h-3" aria-hidden="true" />{a.date}
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    {new Date(a.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </div>
                 </div>
               ))}
             </div>
           </Card>
 
-          <div className="rounded-xl p-5 text-white neon-glow" style={{ background: `linear-gradient(135deg, var(--t-gpa-from), var(--t-gpa-to))` }}>
+          <div className="rounded-xl p-5 text-white neon-glow" style={{ background: `linear-gradient(135deg, var(--t-gpa-from, #003087), var(--t-gpa-to, #0047bd))`, color: '#fff' }}>
             <div className="text-xs font-medium mb-1" style={{ opacity: 0.7 }}>CURRENT GPA</div>
             <div className="text-4xl font-bold neon-text">{avgGrade}%</div>
-            <div className="text-sm mt-1" style={{ opacity: 0.7 }}>B+ Average</div>
+            <div className="text-sm mt-1" style={{ opacity: 0.7 }}>{letterGrade} Average</div>
           </div>
         </div>
       </div>

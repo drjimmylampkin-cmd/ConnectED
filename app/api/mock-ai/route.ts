@@ -109,24 +109,38 @@ export async function GET(request: NextRequest) {
     },
   };
 
-  const data = responses[type] || { error: 'Unknown type. Use: study-plan, drills, translate, transcript, asl' };
+  const data = responses[type];
+  if (!data) {
+    return NextResponse.json(
+      { error: 'Unknown type. Valid values: study-plan, drills, translate, transcript, asl' },
+      { status: 400 }
+    );
+  }
   return NextResponse.json(data);
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
-  const type = body?.type || 'study-plan';
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  const type = (typeof body?.type === 'string' ? body.type : 'study-plan');
 
   if (type === 'translate') {
+    const text = typeof body.text === 'string' ? body.text : 'Hello, student!';
+    const targetLocale = typeof body.targetLocale === 'string' ? body.targetLocale : 'es';
+    const fromLocale = typeof body.fromLocale === 'string' ? body.fromLocale : 'en';
+    const translations: Record<string, string> = {
+      es: '¡Hola, estudiante!',
+      ar: 'مرحبا أيها الطالب!',
+    };
     return NextResponse.json({
-      original: body.text || 'Hello, student!',
-      translated: body.targetLocale === 'es'
-        ? '¡Hola, estudiante!'
-        : body.targetLocale === 'ar'
-        ? 'مرحبا أيها الطالب!'
-        : body.text || 'Hello, student!',
-      fromLocale: body.fromLocale || 'en',
-      toLocale: body.targetLocale || 'es',
+      original: text,
+      translated: translations[targetLocale] ?? text,
+      fromLocale,
+      toLocale: targetLocale,
       confidence: 0.95,
       model: 'connected-translate-v1',
     });

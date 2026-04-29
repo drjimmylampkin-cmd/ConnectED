@@ -1,6 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { mockData, courseGrades } from '@/lib/data/generators';
 
+interface TurnitinBody { assignmentId?: string }
+interface EmailBody { to?: string; subject?: string }
+interface SmsBody { to?: string }
+
 export const handlers = [
   http.get('/api/oneroster/classes', () => {
     return HttpResponse.json({
@@ -52,7 +56,7 @@ export const handlers = [
         sub: mockData.currentStudent.id,
         aud: 'connected-lms',
         exp: Date.now() / 1000 + 3600,
-        nonce: 'mock-nonce-' + Math.random().toString(36).slice(2),
+        nonce: crypto.randomUUID(),
         context: { id: 'course-1', title: mockData.courses[0].title },
         roles: ['Learner'],
         platform: 'ConnectED LMS',
@@ -61,7 +65,7 @@ export const handlers = [
   }),
 
   http.post('/api/turnitin/check', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = await request.json() as TurnitinBody;
     return HttpResponse.json({
       submissionId: body?.assignmentId || 'sub-mock',
       similarityScore: Math.floor(Math.random() * 30) + 5,
@@ -77,7 +81,7 @@ export const handlers = [
 
   http.post('/api/teams/meeting', () => {
     return HttpResponse.json({
-      meetingId: 'teams-meet-' + Math.random().toString(36).slice(2),
+      meetingId: 'teams-meet-' + crypto.randomUUID().slice(0, 8),
       joinUrl: 'https://teams.microsoft.com/l/meetup-join/mock-meeting-id',
       dialInUrl: 'tel:+1-312-555-0100',
       subject: 'ConnectED Live Session',
@@ -96,10 +100,10 @@ export const handlers = [
   }),
 
   http.post('/api/notifications/email', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = await request.json() as EmailBody;
     return HttpResponse.json({
       provider: 'sendgrid',
-      messageId: 'sg-mock-' + Math.random().toString(36).slice(2),
+      messageId: 'sg-mock-' + crypto.randomUUID().slice(0, 8),
       to: body?.to || 'test@cps.edu',
       subject: body?.subject || 'ConnectED Notification',
       status: 'sent',
@@ -107,10 +111,10 @@ export const handlers = [
   }),
 
   http.post('/api/notifications/sms', async ({ request }) => {
-    const body = await request.json() as any;
+    const body = await request.json() as SmsBody;
     return HttpResponse.json({
       provider: 'twilio',
-      sid: 'SM' + Math.random().toString(36).slice(2).padEnd(32, '0'),
+      sid: 'SM' + crypto.randomUUID().replace(/-/g, '').slice(0, 32),
       to: body?.to || '+1312555xxxx',
       status: 'delivered',
     });

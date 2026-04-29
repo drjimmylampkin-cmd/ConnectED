@@ -1,0 +1,86 @@
+/**
+ * GET /api/health
+ *
+ * Standard health-check endpoint for load-balancer and container probes.
+ * Returns 200 with service metadata when healthy, 503 when degraded.
+ *
+ * Checks:
+ *   - App server (always passing if this route responds)
+ *   - Database connectivity  (skipped when DATABASE_URL not set)
+ *   - Redis connectivity     (skipped when REDIS_URL not set)
+ *   - AI service             (always non-blocking — degraded, not down)
+ */
+
+export const runtime = 'nodejs';
+
+import { NextResponse } from 'next/server';
+
+type ServiceStatus = 'ok' | 'degraded' | 'down' | 'skipped';
+
+interface ServiceCheck { name: string; status: ServiceStatus; latencyMs?: number; error?: string }
+
+async function checkDatabase(): Promise<ServiceCheck> {
+  if (!process.env.DATABASE_URL) return { name: 'database', status: 'skipped' };
+  const start = Date.now();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { PrismaClient } = require('@prisma/client');
+    const db = new PrismaClient();
+    await db.$queryRaw`SELECT 1`;
+    await db.$disconnect();
+    return { name: 'database', status: 'ok', latencyMs: Date.now() - start };
+  } catch (err) {
+    return { name: 'database', status: 'down', error: String(err), latencyMs: Date.now() - start };
+  }
+}
+
+async function checkRedis(): Promise<ServiceCheck> {
+  if (!process.env.REDIS_URL) return { name: 'redis', status: 'skipped' };
+  const start = Date.now();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { default: IORedis } = require('ioredis');
+    const redis = new IORedis(process.env.REDIS_URL, { lazyConnect: true, connectTimeout: 3000 });
+    await redis.connect();
+    await redis.ping();
+    await redis.quit();
+    return { name: 'redis', status: 'ok', latencyMs: Date.now() - start };
+  } catch (err) {
+    return { name: 'redis', status: 'degraded', error: String(err), latencyMs: Date.now() - start };
+  }
+}
+
+export async function GET(): Promise<NextResponse> {
+  const start = Date.now();
+
+  const [db, redis] = await Promise.all([checkDatabase(), checkRedis()]);
+
+  const ai: ServiceCheck = {
+    name:   'ai',
+    status: process.env.ANTHROPIC_API_KEY ? 'ok' : 'degraded',
+    ...(!process.env.ANTHROPIC_API_KEY && { error: 'ANTHROPIC_API_KEY not configured — AI features disabled' }),
+  };
+
+  const checks: ServiceCheck[] = [
+    { name: 'app', status: 'ok', latencyMs: Date.now() - start },
+    db,
+    redis,
+    ai,
+  ];
+
+  const overall: ServiceStatus =
+    checks.some(c => c.status === 'down')     ? 'down'     :
+    checks.some(c => c.status === 'degraded') ? 'degraded' :
+    'ok';
+
+  const body = {
+    status:  overall,
+    version: process.env.npm_package_version ?? '1.0.0',
+    env:     process.env.NODE_ENV,
+    uptime:  process.uptime(),
+    checks,
+    timestamp: new Date().toISOString(),
+  };
+
+  return NextResponse.json(body, { status: overall === 'down' ? 503 : 200 });
+}

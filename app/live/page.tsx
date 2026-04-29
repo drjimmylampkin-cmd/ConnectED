@@ -56,10 +56,39 @@ export default function LivePage() {
                       <span className="flex items-center gap-1">{session.teacherName}</span>
                     </div>
 
-                    <div className="rounded-xl aspect-video flex items-center justify-center mb-4 relative neon-border" style={{ background: '#111' }}>
-                      <Play className="w-16 h-16 text-white/50" aria-hidden="true" />
+                    <div
+                      className="rounded-xl aspect-video mb-4 relative neon-border overflow-hidden"
+                      style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%)' }}
+                      role="img"
+                      aria-label={`Live video: ${session.title}`}
+                    >
+                      {/* Course title overlay */}
+                      <div className="absolute top-4 left-4 right-4 flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 bg-black/50 backdrop-blur-sm rounded-lg px-2.5 py-1">
+                          <Radio className="w-3 h-3 animate-pulse" style={{ color: '#22c55e' }} aria-hidden="true" />
+                          <span className="text-white text-xs font-semibold">LIVE</span>
+                        </div>
+                        <span className="text-white/80 text-xs font-medium bg-black/40 backdrop-blur-sm rounded-lg px-2.5 py-1 truncate">
+                          {session.title}
+                        </span>
+                      </div>
+
+                      {/* Centered waiting indicator */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                        <div className="w-20 h-20 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.08)', border: '2px solid rgba(255,255,255,0.15)' }}>
+                          <Play className="w-8 h-8 text-white/70 ml-1" aria-hidden="true" />
+                        </div>
+                        <p className="text-white/50 text-sm">Connecting to live stream…</p>
+                      </div>
+
                       {captionsOn && (
-                        <div className="absolute bottom-4 left-4 right-4 bg-black/70 text-white text-sm p-2 rounded-lg text-center" role="status" aria-live="polite">
+                        <div
+                          className="absolute bottom-4 left-4 right-4 bg-black/75 text-white text-sm p-2.5 rounded-lg text-center backdrop-blur-sm"
+                          aria-label="Live captions"
+                          role="region"
+                          aria-live="polite"
+                          aria-atomic="false"
+                        >
                           "Today we will review quadratic equations and factoring techniques."
                         </div>
                       )}

@@ -9,7 +9,7 @@ export function LanguageSelector({ currentLocale }: { currentLocale: string }) {
   const router = useRouter();
 
   function handleChange(value: string) {
-    document.cookie = `locale=${value};path=/;max-age=31536000`;
+    document.cookie = `locale=${encodeURIComponent(value)};path=/;max-age=31536000;SameSite=Lax`;
     if (isRtl(value)) {
       document.documentElement.dir = 'rtl';
     } else {

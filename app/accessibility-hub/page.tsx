@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Accessibility, Eye, Type, Zap, Monitor, RotateCcw, Keyboard,
-  Sun, Moon, Palette, Paintbrush, Layout, SlidersHorizontal, Check,
+  Sun, Moon, Palette, Paintbrush, SlidersHorizontal, Check, AlertTriangle,
 } from 'lucide-react';
 import * as Switch from '@radix-ui/react-switch';
 import * as Slider from '@radix-ui/react-slider';
@@ -51,6 +52,7 @@ const cardStyles: { id: CardStyle; label: string; desc: string }[] = [
 
 export default function AccessibilityHub() {
   const { settings, updateSettings, resetSettings } = useA11y();
+  const [confirmingReset, setConfirmingReset] = useState(false);
 
   const fontScaleIndex = fontScaleValues.indexOf(settings.fontScale);
 
@@ -348,16 +350,41 @@ export default function AccessibilityHub() {
       </Card>
 
       <div className="flex justify-center">
-        <button
-          onClick={resetSettings}
-          className="flex items-center gap-2 px-6 py-2.5 text-sm rounded-lg transition-colors"
-          style={{ border: '1px solid var(--t-border)', color: 'var(--t-text-secondary)' }}
-          onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-hover-bg)')}
-          onMouseLeave={e => (e.currentTarget.style.background = '')}
-        >
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-          Reset to Defaults
-        </button>
+        {!confirmingReset ? (
+          <button
+            onClick={() => setConfirmingReset(true)}
+            className="flex items-center gap-2 px-6 py-2.5 text-sm rounded-lg transition-colors"
+            style={{ border: '1px solid var(--t-border)', color: 'var(--t-text-secondary)' }}
+            onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-hover-bg)')}
+            onMouseLeave={e => (e.currentTarget.style.background = '')}
+          >
+            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            Reset to Defaults
+          </button>
+        ) : (
+          <div
+            className="flex items-center gap-3 px-5 py-3 rounded-xl text-sm"
+            style={{ background: 'var(--sem-warning-bg)', border: '1px solid var(--sem-warning-text)', color: 'var(--sem-warning-text)' }}
+            role="alert"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span style={{ color: 'var(--t-text)' }}>Reset all settings to defaults?</span>
+            <button
+              onClick={() => { resetSettings(); setConfirmingReset(false); }}
+              className="px-3 py-1 text-white rounded-lg text-xs font-semibold transition-colors"
+              style={{ background: 'var(--sem-warning-text)' }}
+            >
+              Yes, reset
+            </button>
+            <button
+              onClick={() => setConfirmingReset(false)}
+              className="px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
+              style={{ border: '1px solid var(--t-border)', color: 'var(--t-text-secondary)' }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
