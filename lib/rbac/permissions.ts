@@ -99,11 +99,52 @@ const ROLE = {
   manageGlobal:  p('role', 'manage', 'global'),
 };
 
+const DISCUSSION = {
+  readOwn:       p('discussion', 'read',     'own'),
+  readSchool:    p('discussion', 'read',     'school'),
+  writeOwn:      p('discussion', 'write',    'own'),
+  writeSchool:   p('discussion', 'write',    'school'),
+  moderate:      p('discussion', 'moderate', 'school'),
+  deleteOwn:     p('discussion', 'delete',   'own'),
+  deleteSchool:  p('discussion', 'delete',   'school'),
+};
+
+const INTEGRITY = {
+  readOwn:       p('integrity', 'read',     'own'),
+  readSchool:    p('integrity', 'read',     'school'),
+  override:      p('integrity', 'override', 'school'),
+  manageSchool:  p('integrity', 'manage',   'school'),
+};
+
+const LIBRARY = {
+  readOwn:       p('library', 'read',   'own'),
+  readSchool:    p('library', 'read',   'school'),
+  write:         p('library', 'write',  'school'),
+  delete:        p('library', 'delete', 'school'),
+};
+
+const WRITING = {
+  useOwn:        p('writing', 'use',    'own'),
+  manage:        p('writing', 'manage', 'school'),
+};
+
+const VIDEO = {
+  joinOwn:       p('video', 'join',   'own'),
+  joinSchool:    p('video', 'join',   'school'),
+  host:          p('video', 'host',   'school'),
+  manage:        p('video', 'manage', 'school'),
+};
+
+const ATTENDANCE = {
+  readOwn:       p('attendance', 'read',  'own'),
+  readSchool:    p('attendance', 'read',  'school'),
+  write:         p('attendance', 'write', 'school'),
+};
+
 // ─── role → permission map ────────────────────────────────────────────────────
 
 export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
   super_admin: [
-    // Super admins have everything — represented as a wildcard checked separately
     ...Object.values(COURSE),
     ...Object.values(USER),
     ...Object.values(GRADE),
@@ -115,6 +156,12 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ...Object.values(ANALYTICS),
     ...Object.values(SCHOOL),
     ...Object.values(ROLE),
+    ...Object.values(DISCUSSION),
+    ...Object.values(INTEGRITY),
+    ...Object.values(LIBRARY),
+    ...Object.values(WRITING),
+    ...Object.values(VIDEO),
+    ...Object.values(ATTENDANCE),
   ],
 
   school_admin: [
@@ -129,12 +176,18 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ANALYTICS.readSchool,
     SCHOOL.read, SCHOOL.write,
     ROLE.manage,
+    DISCUSSION.readSchool, DISCUSSION.writeSchool, DISCUSSION.moderate, DISCUSSION.deleteSchool,
+    INTEGRITY.readSchool, INTEGRITY.override, INTEGRITY.manageSchool,
+    LIBRARY.readSchool, LIBRARY.write, LIBRARY.delete,
+    WRITING.useOwn, WRITING.manage,
+    VIDEO.joinSchool, VIDEO.host, VIDEO.manage,
+    ATTENDANCE.readSchool, ATTENDANCE.write,
   ],
 
   teacher: [
-    COURSE.readOwn,                                          // own courses only
-    USER.readOwn, USER.writeOwn,                             // own profile
-    USER.readSchool,                                         // can look up students
+    COURSE.readOwn,
+    USER.readOwn, USER.writeOwn,
+    USER.readSchool,
     GRADE.readSchool, GRADE.write,
     SUBMISSION.readSchool, SUBMISSION.gradeSchool,
     ASSIGNMENT.readSchool, ASSIGNMENT.write, ASSIGNMENT.delete, ASSIGNMENT.publish,
@@ -142,6 +195,12 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ANNOUNCEMENT.readOwn, ANNOUNCEMENT.write,
     MESSAGE.readOwn, MESSAGE.writeOwn,
     ANALYTICS.readOwn,
+    DISCUSSION.readSchool, DISCUSSION.writeOwn, DISCUSSION.moderate, DISCUSSION.deleteOwn,
+    INTEGRITY.readSchool, INTEGRITY.override,
+    LIBRARY.readSchool, LIBRARY.write,
+    WRITING.useOwn,
+    VIDEO.joinSchool, VIDEO.host,
+    ATTENDANCE.readSchool, ATTENDANCE.write,
   ],
 
   student: [
@@ -154,16 +213,24 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ANNOUNCEMENT.readOwn,
     MESSAGE.readOwn, MESSAGE.writeOwn,
     ANALYTICS.readOwn,
+    DISCUSSION.readSchool, DISCUSSION.writeOwn, DISCUSSION.deleteOwn,
+    INTEGRITY.readOwn,
+    LIBRARY.readOwn,
+    WRITING.useOwn,
+    VIDEO.joinOwn,
+    ATTENDANCE.readOwn,
   ],
 
   parent: [
-    COURSE.readOwn,                                          // child's courses
-    USER.readOwn,                                            // own profile
-    GRADE.readOwn,                                           // child's grades
-    ASSIGNMENT.readOwn,                                      // child's assignments
+    COURSE.readOwn,
+    USER.readOwn,
+    GRADE.readOwn,
+    ASSIGNMENT.readOwn,
     ANNOUNCEMENT.readOwn,
-    MESSAGE.readOwn, MESSAGE.writeOwn,                       // communicate with teachers
-    ANALYTICS.readOwn,                                       // child's progress
+    MESSAGE.readOwn, MESSAGE.writeOwn,
+    ANALYTICS.readOwn,
+    INTEGRITY.readOwn,
+    ATTENDANCE.readOwn,
   ],
 
   counselor: [
@@ -173,6 +240,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ANALYTICS.readSchool,
     ANNOUNCEMENT.readSchool,
     MESSAGE.readOwn, MESSAGE.writeOwn,
+    INTEGRITY.readSchool,
+    ATTENDANCE.readSchool,
   ],
 
   guest: [

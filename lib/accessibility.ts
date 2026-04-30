@@ -1,6 +1,20 @@
 'use client';
 
-export type ThemeName = 'classic' | 'neon' | 'glass';
+export type ThemeName =
+  // Original
+  | 'classic' | 'neon' | 'glass'
+  // Academic / Traditional
+  | 'classic-campus' | 'scholarly-minimal' | 'library-inspired'
+  // Modern / Tech-Focused
+  | 'digital-future' | 'stem-lab' | 'startup-classroom'
+  // Student-Friendly / Fun
+  | 'bright-playful' | 'gamified-learning' | 'cartoon'
+  // Calm / Focus-Oriented
+  | 'nature' | 'zen' | 'pastel'
+  // Cultural / Identity-Based
+  | 'local-heritage' | 'global-classroom' | 'language-learning'
+  // Gamified / Interactive
+  | 'quest' | 'leaderboard' | 'adventure-map';
 export type CardStyle = 'flat' | 'elevated' | 'glass';
 export type AccentColor = 'blue' | 'purple' | 'teal' | 'rose' | 'amber' | 'emerald';
 
@@ -76,7 +90,15 @@ export function applyA11ySettings(settings: A11ySettings): void {
   const isDark = settings.colorScheme === 'dark' || (settings.colorScheme === 'system' && prefersDark);
   html.classList.toggle('dark', isDark);
 
-  html.classList.remove('theme-classic', 'theme-neon', 'theme-glass');
+  html.classList.remove(
+    'theme-classic', 'theme-neon', 'theme-glass',
+    'theme-classic-campus', 'theme-scholarly-minimal', 'theme-library-inspired',
+    'theme-digital-future', 'theme-stem-lab', 'theme-startup-classroom',
+    'theme-bright-playful', 'theme-gamified-learning', 'theme-cartoon',
+    'theme-nature', 'theme-zen', 'theme-pastel',
+    'theme-local-heritage', 'theme-global-classroom', 'theme-language-learning',
+    'theme-quest', 'theme-leaderboard', 'theme-adventure-map',
+  );
   html.classList.add(`theme-${settings.theme}`);
 
   html.classList.remove('card-flat', 'card-elevated', 'card-glass');

@@ -49,6 +49,11 @@ export function serverError(message = 'Internal server error'): NextResponse {
   return NextResponse.json({ ok: false, error: message }, { status: 500 });
 }
 
+/** Generic error helper — returns `{ ok: false, error }` as a plain JSON value (not NextResponse). Use in route handlers that construct their own NextResponse. */
+export function err(message: string, details?: unknown): { ok: false; error: string; details?: unknown } {
+  return details !== undefined ? { ok: false, error: message, details } : { ok: false, error: message };
+}
+
 // ─── catch-all handler ───────────────────────────────────────────────────────
 
 /**

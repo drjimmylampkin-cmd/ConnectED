@@ -14,24 +14,65 @@ import type { ThemeName, AccentColor, CardStyle } from '@/lib/accessibility';
 const fontScaleLabels = { sm: 'Small', md: 'Medium', lg: 'Large', xl: 'Extra Large' };
 const fontScaleValues = ['sm', 'md', 'lg', 'xl'] as const;
 
-const themes: { id: ThemeName; label: string; desc: string; preview: { bg: string; sidebar: string; card: string; accent: string } }[] = [
+type ThemeEntry = { id: ThemeName; label: string; desc: string; preview: { bg: string; sidebar: string; card: string; accent: string } };
+type ThemeCategory = { label: string; themes: ThemeEntry[] };
+
+const themeCategories: ThemeCategory[] = [
   {
-    id: 'classic',
-    label: 'CPS Classic',
-    desc: 'Clean and professional',
-    preview: { bg: '#f5f6fa', sidebar: '#003087', card: '#ffffff', accent: '#003087' },
+    label: 'Original',
+    themes: [
+      { id: 'classic',   label: 'CPS Classic',   desc: 'Clean and professional',       preview: { bg: '#f5f6fa', sidebar: '#003087',  card: '#ffffff',   accent: '#003087' } },
+      { id: 'neon',      label: 'Neon Future',   desc: 'Gaming & PlayStation style',   preview: { bg: '#0a0a1a', sidebar: '#0a0a1e',  card: '#14142888', accent: '#6366f1' } },
+      { id: 'glass',     label: 'Glass',         desc: 'iOS-inspired frosted glass',   preview: { bg: '#f0f2f5', sidebar: '#ffffffb8', card: '#ffffffb8', accent: '#007aff' } },
+    ],
   },
   {
-    id: 'neon',
-    label: 'Neon Future',
-    desc: 'Gaming & PlayStation style',
-    preview: { bg: '#0a0a1a', sidebar: '#0a0a1e', card: '#14142866', accent: '#6366f1' },
+    label: 'Academic / Traditional',
+    themes: [
+      { id: 'classic-campus',      label: 'Classic Campus',    desc: 'Neutral tones, academic crest',   preview: { bg: '#faf9f6', sidebar: '#2c3e6b', card: '#ffffff',   accent: '#2c3e6b' } },
+      { id: 'scholarly-minimal',   label: 'Scholarly Minimal', desc: 'Whitespace-forward, content first', preview: { bg: '#ffffff',  sidebar: '#1a1a1a', card: '#ffffff',   accent: '#1a1a1a' } },
+      { id: 'library-inspired',    label: 'Library Inspired',  desc: 'Warm sepia & book textures',      preview: { bg: '#fdf6e3', sidebar: '#5c3a1e', card: '#fffef8',   accent: '#5c3a1e' } },
+    ],
   },
   {
-    id: 'glass',
-    label: 'Glass',
-    desc: 'iOS-inspired frosted glass',
-    preview: { bg: '#f0f2f5', sidebar: '#ffffffb8', card: '#ffffffb8', accent: '#007aff' },
+    label: 'Modern / Tech-Focused',
+    themes: [
+      { id: 'digital-future',     label: 'Digital Future',      desc: 'Cyber-inspired with cyan glow',   preview: { bg: '#f0f4f8', sidebar: '#0d1117', card: '#f0f4f8',   accent: '#00b8d4' } },
+      { id: 'stem-lab',           label: 'STEM Lab',            desc: 'Blues & greens, science feel',    preview: { bg: '#f0f7ff', sidebar: '#0a3d5c', card: '#ffffff',   accent: '#0a3d5c' } },
+      { id: 'startup-classroom',  label: 'Startup Classroom',   desc: 'Bold, app-like minimal UI',       preview: { bg: '#fafafa', sidebar: '#111111', card: '#ffffff',   accent: '#111111' } },
+    ],
+  },
+  {
+    label: 'Student-Friendly / Fun',
+    themes: [
+      { id: 'bright-playful',     label: 'Bright & Playful',    desc: 'Colorful, friendly & joyful',     preview: { bg: '#fff5e6', sidebar: '#f57c00', card: '#ffffff',   accent: '#f57c00' } },
+      { id: 'gamified-learning',  label: 'Gamified Learning',   desc: 'XP, badges & level-up energy',   preview: { bg: '#f5f0ff', sidebar: '#4a1d96', card: '#ffffff',   accent: '#7c3aed' } },
+      { id: 'cartoon',            label: 'Cartoon',             desc: 'Rounded, illustrated, playful',   preview: { bg: '#e8f4fd', sidebar: '#1976d2', card: '#ffffff',   accent: '#1976d2' } },
+    ],
+  },
+  {
+    label: 'Calm / Focus-Oriented',
+    themes: [
+      { id: 'nature',  label: 'Nature',           desc: 'Greens, calming earthy palette', preview: { bg: '#f0f7f0', sidebar: '#2d6a4f', card: '#ffffff',   accent: '#2d6a4f' } },
+      { id: 'zen',     label: 'Zen Mode',         desc: 'Distraction-free, muted tones', preview: { bg: '#fafaf8', sidebar: '#3d3d38', card: '#f5f5f3',   accent: '#3d3d38' } },
+      { id: 'pastel',  label: 'Pastel Study Space', desc: 'Soft lavender & cozy aesthetic', preview: { bg: '#f8f5ff', sidebar: '#7c5cbf', card: '#ffffff',   accent: '#7c5cbf' } },
+    ],
+  },
+  {
+    label: 'Cultural / Identity-Based',
+    themes: [
+      { id: 'local-heritage',      label: 'Local Heritage',     desc: 'School colors, mascots, tradition', preview: { bg: '#fffbf0', sidebar: '#8b1538', card: '#ffffff',   accent: '#8b1538' } },
+      { id: 'global-classroom',    label: 'Global Classroom',   desc: 'Multicultural earth tones',         preview: { bg: '#fdf5e6', sidebar: '#006666', card: '#ffffff',   accent: '#006666' } },
+      { id: 'language-learning',   label: 'Language Learning',  desc: 'Cultural flags & world imagery',    preview: { bg: '#fff9f0', sidebar: '#1a3a8f', card: '#ffffff',   accent: '#1a3a8f' } },
+    ],
+  },
+  {
+    label: 'Gamified / Interactive',
+    themes: [
+      { id: 'quest',          label: 'Quest-Based UI',   desc: 'Courses as missions & parchment', preview: { bg: '#fdf8ed', sidebar: '#7a4100', card: '#fffcf5',   accent: '#c89040' } },
+      { id: 'leaderboard',    label: 'Leaderboard',      desc: 'Rankings, trophies & gold',       preview: { bg: '#fffbec', sidebar: '#5c4400', card: '#ffffff',   accent: '#d4a800' } },
+      { id: 'adventure-map',  label: 'Adventure Map',    desc: 'Progress shown as a journey',     preview: { bg: '#faf0d0', sidebar: '#2d5a27', card: '#fff8e8',   accent: '#2d5a27' } },
+    ],
   },
 ];
 
@@ -76,39 +117,43 @@ export default function AccessibilityHub() {
           </h2>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div>
-            <label className="text-sm font-medium mb-3 block" style={{ color: 'var(--t-text)' }}>Choose a theme</label>
-            <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Theme selection">
-              {themes.map(theme => (
-                <button
-                  key={theme.id}
-                  onClick={() => updateSettings({ theme: theme.id })}
-                  role="radio"
-                  aria-checked={settings.theme === theme.id}
-                  className="relative rounded-xl p-1 transition-all"
-                  style={{
-                    border: settings.theme === theme.id ? '2px solid var(--accent)' : '2px solid var(--t-border)',
-                    boxShadow: settings.theme === theme.id ? 'var(--accent-glow)' : undefined,
-                  }}
-                >
-                  <div className="rounded-lg overflow-hidden h-20 relative" style={{ background: theme.preview.bg }}>
-                    <div className="absolute left-0 top-0 bottom-0 w-5 rounded-l-lg" style={{ background: theme.preview.sidebar }} />
-                    <div className="absolute left-7 top-2 right-2 h-4 rounded" style={{ background: theme.preview.card, border: '1px solid rgba(0,0,0,0.05)' }} />
-                    <div className="absolute left-7 top-8 right-2 h-4 rounded" style={{ background: theme.preview.card, border: '1px solid rgba(0,0,0,0.05)' }} />
-                    <div className="absolute left-7 bottom-2 w-6 h-1.5 rounded-full" style={{ background: theme.preview.accent }} />
-                  </div>
-                  <div className="mt-1.5 pb-1 text-center">
-                    <div className="text-xs font-semibold" style={{ color: 'var(--t-text)' }}>{theme.label}</div>
-                    <div className="text-[10px]" style={{ color: 'var(--t-text-muted)' }}>{theme.desc}</div>
-                  </div>
-                  {settings.theme === theme.id && (
-                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full flex items-center justify-center text-white" style={{ background: 'var(--accent)' }}>
-                      <Check className="w-3 h-3" />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
+          <div className="space-y-5" role="radiogroup" aria-label="Theme selection">
+            {themeCategories.map(cat => (
+              <div key={cat.label}>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--t-text-muted)' }}>{cat.label}</p>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {cat.themes.map(theme => (
+                    <button
+                      key={theme.id}
+                      onClick={() => updateSettings({ theme: theme.id })}
+                      role="radio"
+                      aria-checked={settings.theme === theme.id}
+                      className="relative rounded-xl p-1 transition-all"
+                      style={{
+                        border: settings.theme === theme.id ? '2px solid var(--accent)' : '2px solid var(--t-border)',
+                        boxShadow: settings.theme === theme.id ? 'var(--accent-glow)' : undefined,
+                      }}
+                    >
+                      <div className="rounded-lg overflow-hidden h-16 relative" style={{ background: theme.preview.bg }}>
+                        <div className="absolute left-0 top-0 bottom-0 w-4 rounded-l-lg" style={{ background: theme.preview.sidebar }} />
+                        <div className="absolute left-6 top-2 right-1.5 h-3 rounded" style={{ background: theme.preview.card, border: '1px solid rgba(0,0,0,0.06)' }} />
+                        <div className="absolute left-6 top-7 right-1.5 h-3 rounded" style={{ background: theme.preview.card, border: '1px solid rgba(0,0,0,0.06)' }} />
+                        <div className="absolute left-6 bottom-2 w-5 h-1 rounded-full" style={{ background: theme.preview.accent }} />
+                      </div>
+                      <div className="mt-1 pb-0.5 text-center">
+                        <div className="text-[11px] font-semibold leading-tight" style={{ color: 'var(--t-text)' }}>{theme.label}</div>
+                        <div className="text-[9px] leading-tight mt-0.5" style={{ color: 'var(--t-text-muted)' }}>{theme.desc}</div>
+                      </div>
+                      {settings.theme === theme.id && (
+                        <div className="absolute top-2 right-2 w-4 h-4 rounded-full flex items-center justify-center text-white" style={{ background: 'var(--accent)' }}>
+                          <Check className="w-2.5 h-2.5" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
 
           <div>

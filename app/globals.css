@@ -426,3 +426,1192 @@ body {
   --sem-info-bg: rgba(6,182,212,0.12);
   --sem-info-text: #22d3ee;
 }
+
+
+/* ============================================
+   THEME: CLASSIC CAMPUS (Academic / Traditional)
+   ============================================ */
+
+.theme-classic-campus {
+  --t-bg: #faf9f6;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f4f2ed;
+  --t-border: #ddd8ce;
+  --t-text: #1a1612;
+  --t-text-secondary: #5c5243;
+  --t-text-muted: #9c8f7f;
+  --t-sidebar-bg: #2c3e6b;
+  --t-sidebar-text: #e8ecf5;
+  --t-sidebar-active: rgba(255,255,255,0.18);
+  --t-sidebar-hover: rgba(255,255,255,0.1);
+  --t-sidebar-subtle: rgba(220,228,245,0.7);
+  --t-sidebar-border: rgba(255,255,255,0.15);
+  --t-card-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --t-card-radius: 0.5rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid var(--t-border);
+  --t-input-bg: #ffffff;
+  --t-input-border: #ddd8ce;
+  --t-tab-bg: #f4f2ed;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  --t-badge-bg: #f4f2ed;
+  --t-progress-bg: #e8e3da;
+  --t-gpa-from: #2c3e6b;
+  --t-gpa-to: #4a63a8;
+  --t-kbd-bg: #f4f2ed;
+  --t-kbd-border: #ddd8ce;
+  --t-hover-bg: #f4f2ed;
+}
+
+.theme-classic-campus.dark {
+  --t-bg: #0e1629;
+  --t-surface: #1a2540;
+  --t-surface-alt: #162036;
+  --t-border: #2e3f60;
+  --t-text: #e8ecf5;
+  --t-text-secondary: #8a9bc0;
+  --t-text-muted: #5a6b8a;
+  --t-sidebar-bg: #0a1020;
+  --t-sidebar-text: #c8d4e8;
+  --t-sidebar-active: rgba(255,255,255,0.15);
+  --t-sidebar-hover: rgba(255,255,255,0.08);
+  --t-sidebar-subtle: rgba(200,210,230,0.5);
+  --t-sidebar-border: rgba(255,255,255,0.1);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --t-input-bg: #1a2540;
+  --t-input-border: #2e3f60;
+  --t-tab-bg: #162036;
+  --t-tab-active-bg: #2e3f60;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  --t-badge-bg: #2e3f60;
+  --t-progress-bg: #2e3f60;
+  --t-gpa-from: #162036;
+  --t-gpa-to: #0a1020;
+  --t-kbd-bg: #2e3f60;
+  --t-kbd-border: #3e5080;
+  --t-hover-bg: #2e3f60;
+}
+
+
+/* ============================================
+   THEME: SCHOLARLY MINIMAL (Academic / Traditional)
+   ============================================ */
+
+.theme-scholarly-minimal {
+  --t-bg: #ffffff;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f9f9f9;
+  --t-border: #e8e8e8;
+  --t-text: #111111;
+  --t-text-secondary: #555555;
+  --t-text-muted: #999999;
+  --t-sidebar-bg: #1a1a1a;
+  --t-sidebar-text: #f0f0f0;
+  --t-sidebar-active: rgba(255,255,255,0.15);
+  --t-sidebar-hover: rgba(255,255,255,0.08);
+  --t-sidebar-subtle: rgba(240,240,240,0.6);
+  --t-sidebar-border: rgba(255,255,255,0.1);
+  --t-card-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  --t-card-radius: 0.25rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #e8e8e8;
+  --t-input-bg: #ffffff;
+  --t-input-border: #e8e8e8;
+  --t-tab-bg: #f4f4f4;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  --t-badge-bg: #f4f4f4;
+  --t-progress-bg: #eeeeee;
+  --t-gpa-from: #1a1a1a;
+  --t-gpa-to: #444444;
+  --t-kbd-bg: #f4f4f4;
+  --t-kbd-border: #e8e8e8;
+  --t-hover-bg: #f9f9f9;
+}
+
+.theme-scholarly-minimal.dark {
+  --t-bg: #111111;
+  --t-surface: #1c1c1c;
+  --t-surface-alt: #171717;
+  --t-border: #2a2a2a;
+  --t-text: #eeeeee;
+  --t-text-secondary: #888888;
+  --t-text-muted: #555555;
+  --t-sidebar-bg: #0d0d0d;
+  --t-sidebar-text: #e0e0e0;
+  --t-sidebar-active: rgba(255,255,255,0.1);
+  --t-sidebar-hover: rgba(255,255,255,0.05);
+  --t-sidebar-subtle: rgba(220,220,220,0.4);
+  --t-sidebar-border: rgba(255,255,255,0.08);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  --t-input-bg: #1c1c1c;
+  --t-input-border: #2a2a2a;
+  --t-tab-bg: #1c1c1c;
+  --t-tab-active-bg: #2a2a2a;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  --t-badge-bg: #2a2a2a;
+  --t-progress-bg: #2a2a2a;
+  --t-gpa-from: #1c1c1c;
+  --t-gpa-to: #0d0d0d;
+  --t-kbd-bg: #2a2a2a;
+  --t-kbd-border: #3a3a3a;
+  --t-hover-bg: #2a2a2a;
+}
+
+
+/* ============================================
+   THEME: LIBRARY INSPIRED (Academic / Traditional)
+   ============================================ */
+
+.theme-library-inspired {
+  --t-bg: #fdf6e3;
+  --t-surface: #fffef8;
+  --t-surface-alt: #f5edd6;
+  --t-border: #d4b896;
+  --t-text: #2c1a08;
+  --t-text-secondary: #6b4a2a;
+  --t-text-muted: #9c7a55;
+  --t-sidebar-bg: #5c3a1e;
+  --t-sidebar-text: #f5e6d0;
+  --t-sidebar-active: rgba(255,230,190,0.2);
+  --t-sidebar-hover: rgba(255,230,190,0.12);
+  --t-sidebar-subtle: rgba(240,210,170,0.65);
+  --t-sidebar-border: rgba(255,215,150,0.2);
+  --t-card-shadow: 0 1px 4px rgba(92,58,30,0.08), 0 1px 2px rgba(92,58,30,0.06);
+  --t-card-radius: 0.5rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #d4b896;
+  --t-input-bg: #fffef8;
+  --t-input-border: #d4b896;
+  --t-tab-bg: #f5edd6;
+  --t-tab-active-bg: #fffef8;
+  --t-tab-active-shadow: 0 1px 2px rgba(92,58,30,0.08);
+  --t-badge-bg: #f5edd6;
+  --t-progress-bg: #e8d4b0;
+  --t-gpa-from: #5c3a1e;
+  --t-gpa-to: #8b5a2b;
+  --t-kbd-bg: #f5edd6;
+  --t-kbd-border: #d4b896;
+  --t-hover-bg: #f5edd6;
+}
+
+.theme-library-inspired.dark {
+  --t-bg: #1a0e05;
+  --t-surface: #2a1a0a;
+  --t-surface-alt: #221508;
+  --t-border: #4a2e14;
+  --t-text: #f0dfc0;
+  --t-text-secondary: #b89870;
+  --t-text-muted: #7a6040;
+  --t-sidebar-bg: #140900;
+  --t-sidebar-text: #e8d0a0;
+  --t-sidebar-active: rgba(230,190,120,0.18);
+  --t-sidebar-hover: rgba(230,190,120,0.1);
+  --t-sidebar-subtle: rgba(210,170,100,0.5);
+  --t-sidebar-border: rgba(200,160,80,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  --t-input-bg: #2a1a0a;
+  --t-input-border: #4a2e14;
+  --t-tab-bg: #221508;
+  --t-tab-active-bg: #4a2e14;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #4a2e14;
+  --t-progress-bg: #4a2e14;
+  --t-gpa-from: #2a1a0a;
+  --t-gpa-to: #140900;
+  --t-kbd-bg: #3a2210;
+  --t-kbd-border: #5a3a1c;
+  --t-hover-bg: #3a2210;
+}
+
+
+/* ============================================
+   THEME: DIGITAL FUTURE (Modern / Tech-Focused)
+   ============================================ */
+
+.theme-digital-future {
+  --t-bg: #f0f4f8;
+  --t-surface: rgba(240,244,250,0.9);
+  --t-surface-alt: rgba(220,230,242,0.8);
+  --t-border: rgba(0,200,220,0.2);
+  --t-text: #070d1a;
+  --t-text-secondary: #2a4060;
+  --t-text-muted: #5a7090;
+  --t-sidebar-bg: #0d1117;
+  --t-sidebar-text: #b0d0f0;
+  --t-sidebar-active: rgba(0,200,220,0.2);
+  --t-sidebar-hover: rgba(0,200,220,0.1);
+  --t-sidebar-subtle: rgba(150,200,230,0.6);
+  --t-sidebar-border: rgba(0,200,220,0.15);
+  --t-card-shadow: 0 2px 8px rgba(0,100,150,0.08);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: blur(8px);
+  --t-card-border: 1px solid rgba(0,200,220,0.15);
+  --t-input-bg: rgba(255,255,255,0.8);
+  --t-input-border: rgba(0,200,220,0.2);
+  --t-tab-bg: rgba(0,200,220,0.06);
+  --t-tab-active-bg: rgba(255,255,255,0.9);
+  --t-tab-active-shadow: 0 1px 4px rgba(0,100,150,0.1);
+  --t-badge-bg: rgba(0,200,220,0.08);
+  --t-progress-bg: rgba(0,200,220,0.1);
+  --t-gpa-from: #0d1117;
+  --t-gpa-to: #0a2a4a;
+  --t-kbd-bg: rgba(0,200,220,0.06);
+  --t-kbd-border: rgba(0,200,220,0.15);
+  --t-hover-bg: rgba(0,200,220,0.04);
+}
+
+.theme-digital-future.dark {
+  --t-bg: #050810;
+  --t-surface: rgba(12,18,30,0.85);
+  --t-surface-alt: rgba(8,14,24,0.9);
+  --t-border: rgba(0,220,240,0.15);
+  --t-text: #c0e8f8;
+  --t-text-secondary: #5a90b0;
+  --t-text-muted: #2a5070;
+  --t-sidebar-bg: rgba(5,8,16,0.95);
+  --t-sidebar-text: #80c0e0;
+  --t-sidebar-active: rgba(0,220,240,0.18);
+  --t-sidebar-hover: rgba(0,220,240,0.08);
+  --t-sidebar-subtle: rgba(100,180,220,0.4);
+  --t-sidebar-border: rgba(0,220,240,0.12);
+  --t-card-shadow: 0 0 20px rgba(0,180,220,0.12), 0 0 40px rgba(0,180,220,0.04);
+  --t-card-border: 1px solid rgba(0,220,240,0.18);
+  --t-input-bg: rgba(12,18,30,0.7);
+  --t-input-border: rgba(0,220,240,0.25);
+  --t-tab-bg: rgba(0,220,240,0.08);
+  --t-tab-active-bg: rgba(0,220,240,0.15);
+  --t-tab-active-shadow: 0 0 8px rgba(0,220,240,0.15);
+  --t-badge-bg: rgba(0,220,240,0.1);
+  --t-progress-bg: rgba(0,220,240,0.12);
+  --t-gpa-from: rgba(12,18,30,0.9);
+  --t-gpa-to: rgba(5,8,16,0.9);
+  --t-kbd-bg: rgba(0,60,80,0.5);
+  --t-kbd-border: rgba(0,220,240,0.2);
+  --t-hover-bg: rgba(0,220,240,0.05);
+}
+
+
+/* ============================================
+   THEME: STEM LAB (Modern / Tech-Focused)
+   ============================================ */
+
+.theme-stem-lab {
+  --t-bg: #f0f7ff;
+  --t-surface: #ffffff;
+  --t-surface-alt: #e8f2ff;
+  --t-border: #bcd5f0;
+  --t-text: #0a1e34;
+  --t-text-secondary: #2a5580;
+  --t-text-muted: #5a8aac;
+  --t-sidebar-bg: #0a3d5c;
+  --t-sidebar-text: #c8e8f8;
+  --t-sidebar-active: rgba(100,200,255,0.2);
+  --t-sidebar-hover: rgba(100,200,255,0.1);
+  --t-sidebar-subtle: rgba(180,230,255,0.65);
+  --t-sidebar-border: rgba(100,200,255,0.15);
+  --t-card-shadow: 0 1px 4px rgba(10,61,92,0.07);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #bcd5f0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #bcd5f0;
+  --t-tab-bg: #e8f2ff;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(10,61,92,0.07);
+  --t-badge-bg: #e0ecff;
+  --t-progress-bg: #c8dcf5;
+  --t-gpa-from: #0a3d5c;
+  --t-gpa-to: #0d6e93;
+  --t-kbd-bg: #e8f2ff;
+  --t-kbd-border: #bcd5f0;
+  --t-hover-bg: #e8f2ff;
+}
+
+.theme-stem-lab.dark {
+  --t-bg: #041729;
+  --t-surface: #082238;
+  --t-surface-alt: #061d30;
+  --t-border: #0e3a56;
+  --t-text: #c0e4f8;
+  --t-text-secondary: #5aa0c4;
+  --t-text-muted: #2a6080;
+  --t-sidebar-bg: #020e1c;
+  --t-sidebar-text: #90c8e8;
+  --t-sidebar-active: rgba(80,180,255,0.18);
+  --t-sidebar-hover: rgba(80,180,255,0.08);
+  --t-sidebar-subtle: rgba(120,200,240,0.4);
+  --t-sidebar-border: rgba(80,180,255,0.12);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  --t-input-bg: #082238;
+  --t-input-border: #0e3a56;
+  --t-tab-bg: #061d30;
+  --t-tab-active-bg: #0e3a56;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #0e3a56;
+  --t-progress-bg: #0e3a56;
+  --t-gpa-from: #082238;
+  --t-gpa-to: #020e1c;
+  --t-kbd-bg: #0e3a56;
+  --t-kbd-border: #1a5078;
+  --t-hover-bg: #0e3a56;
+}
+
+
+/* ============================================
+   THEME: STARTUP CLASSROOM (Modern / Tech-Focused)
+   ============================================ */
+
+.theme-startup-classroom {
+  --t-bg: #fafafa;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f5f5f5;
+  --t-border: #e0e0e0;
+  --t-text: #111111;
+  --t-text-secondary: #444444;
+  --t-text-muted: #888888;
+  --t-sidebar-bg: #111111;
+  --t-sidebar-text: #f5f5f5;
+  --t-sidebar-active: rgba(255,255,255,0.15);
+  --t-sidebar-hover: rgba(255,255,255,0.08);
+  --t-sidebar-subtle: rgba(220,220,220,0.6);
+  --t-sidebar-border: rgba(255,255,255,0.1);
+  --t-card-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #e0e0e0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #e0e0e0;
+  --t-tab-bg: #f5f5f5;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  --t-badge-bg: #f0f0f0;
+  --t-progress-bg: #e8e8e8;
+  --t-gpa-from: #111111;
+  --t-gpa-to: #333333;
+  --t-kbd-bg: #f5f5f5;
+  --t-kbd-border: #e0e0e0;
+  --t-hover-bg: #f5f5f5;
+}
+
+.theme-startup-classroom.dark {
+  --t-bg: #0d0d0d;
+  --t-surface: #1a1a1a;
+  --t-surface-alt: #141414;
+  --t-border: #282828;
+  --t-text: #f0f0f0;
+  --t-text-secondary: #808080;
+  --t-text-muted: #4a4a4a;
+  --t-sidebar-bg: #080808;
+  --t-sidebar-text: #e0e0e0;
+  --t-sidebar-active: rgba(255,255,255,0.1);
+  --t-sidebar-hover: rgba(255,255,255,0.05);
+  --t-sidebar-subtle: rgba(200,200,200,0.4);
+  --t-sidebar-border: rgba(255,255,255,0.08);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  --t-input-bg: #1a1a1a;
+  --t-input-border: #282828;
+  --t-tab-bg: #1a1a1a;
+  --t-tab-active-bg: #282828;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #282828;
+  --t-progress-bg: #282828;
+  --t-gpa-from: #1a1a1a;
+  --t-gpa-to: #080808;
+  --t-kbd-bg: #282828;
+  --t-kbd-border: #383838;
+  --t-hover-bg: #282828;
+}
+
+
+/* ============================================
+   THEME: BRIGHT & PLAYFUL (Student-Friendly / Fun)
+   ============================================ */
+
+.theme-bright-playful {
+  --t-bg: #fff5e6;
+  --t-surface: #ffffff;
+  --t-surface-alt: #fff0d8;
+  --t-border: #ffcc80;
+  --t-text: #1a0e00;
+  --t-text-secondary: #7a4a10;
+  --t-text-muted: #b87a30;
+  --t-sidebar-bg: #f57c00;
+  --t-sidebar-text: #fff5e6;
+  --t-sidebar-active: rgba(255,255,255,0.22);
+  --t-sidebar-hover: rgba(255,255,255,0.12);
+  --t-sidebar-subtle: rgba(255,240,200,0.7);
+  --t-sidebar-border: rgba(255,255,200,0.2);
+  --t-card-shadow: 0 2px 8px rgba(245,124,0,0.1);
+  --t-card-radius: 1rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #ffcc80;
+  --t-input-bg: #ffffff;
+  --t-input-border: #ffcc80;
+  --t-tab-bg: #fff0d8;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 3px rgba(245,124,0,0.1);
+  --t-badge-bg: #fff0d8;
+  --t-progress-bg: #ffd8a0;
+  --t-gpa-from: #f57c00;
+  --t-gpa-to: #ffa726;
+  --t-kbd-bg: #fff0d8;
+  --t-kbd-border: #ffcc80;
+  --t-hover-bg: #fff0d8;
+}
+
+.theme-bright-playful.dark {
+  --t-bg: #1a0e00;
+  --t-surface: #2a1800;
+  --t-surface-alt: #221200;
+  --t-border: #4a2c00;
+  --t-text: #ffe0a0;
+  --t-text-secondary: #c08040;
+  --t-text-muted: #7a5020;
+  --t-sidebar-bg: #140a00;
+  --t-sidebar-text: #ffd080;
+  --t-sidebar-active: rgba(255,160,0,0.2);
+  --t-sidebar-hover: rgba(255,160,0,0.1);
+  --t-sidebar-subtle: rgba(255,200,100,0.45);
+  --t-sidebar-border: rgba(255,160,0,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  --t-input-bg: #2a1800;
+  --t-input-border: #4a2c00;
+  --t-tab-bg: #221200;
+  --t-tab-active-bg: #4a2c00;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  --t-badge-bg: #4a2c00;
+  --t-progress-bg: #4a2c00;
+  --t-gpa-from: #2a1800;
+  --t-gpa-to: #140a00;
+  --t-kbd-bg: #3a2000;
+  --t-kbd-border: #5a3800;
+  --t-hover-bg: #3a2000;
+}
+
+
+/* ============================================
+   THEME: GAMIFIED LEARNING (Student-Friendly / Fun)
+   ============================================ */
+
+.theme-gamified-learning {
+  --t-bg: #f5f0ff;
+  --t-surface: #ffffff;
+  --t-surface-alt: #ede5ff;
+  --t-border: #c4a0f0;
+  --t-text: #140a28;
+  --t-text-secondary: #4a2880;
+  --t-text-muted: #7a58a0;
+  --t-sidebar-bg: #4a1d96;
+  --t-sidebar-text: #e8d8ff;
+  --t-sidebar-active: rgba(200,160,255,0.2);
+  --t-sidebar-hover: rgba(200,160,255,0.1);
+  --t-sidebar-subtle: rgba(210,180,255,0.65);
+  --t-sidebar-border: rgba(200,150,255,0.2);
+  --t-card-shadow: 0 2px 8px rgba(74,29,150,0.1);
+  --t-card-radius: 1rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #c4a0f0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #c4a0f0;
+  --t-tab-bg: #ede5ff;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 3px rgba(74,29,150,0.1);
+  --t-badge-bg: #ede5ff;
+  --t-progress-bg: #d5c0f0;
+  --t-gpa-from: #4a1d96;
+  --t-gpa-to: #7c3aed;
+  --t-kbd-bg: #ede5ff;
+  --t-kbd-border: #c4a0f0;
+  --t-hover-bg: #ede5ff;
+}
+
+.theme-gamified-learning.dark {
+  --t-bg: #0f0a1e;
+  --t-surface: #1a1030;
+  --t-surface-alt: #140c26;
+  --t-border: #2a1a50;
+  --t-text: #e0c8ff;
+  --t-text-secondary: #8060c0;
+  --t-text-muted: #504080;
+  --t-sidebar-bg: #09061a;
+  --t-sidebar-text: #c0a0f0;
+  --t-sidebar-active: rgba(160,100,255,0.2);
+  --t-sidebar-hover: rgba(160,100,255,0.1);
+  --t-sidebar-subtle: rgba(180,130,255,0.4);
+  --t-sidebar-border: rgba(160,100,255,0.15);
+  --t-card-shadow: 0 0 16px rgba(100,40,200,0.15);
+  --t-input-bg: #1a1030;
+  --t-input-border: #2a1a50;
+  --t-tab-bg: #140c26;
+  --t-tab-active-bg: #2a1a50;
+  --t-tab-active-shadow: 0 0 8px rgba(160,100,255,0.15);
+  --t-badge-bg: #2a1a50;
+  --t-progress-bg: #2a1a50;
+  --t-gpa-from: #1a1030;
+  --t-gpa-to: #09061a;
+  --t-kbd-bg: #2a1a50;
+  --t-kbd-border: #3a2868;
+  --t-hover-bg: #2a1a50;
+}
+
+
+/* ============================================
+   THEME: CARTOON (Student-Friendly / Fun)
+   ============================================ */
+
+.theme-cartoon {
+  --t-bg: #e8f4fd;
+  --t-surface: #ffffff;
+  --t-surface-alt: #d8ecfa;
+  --t-border: #80c8f0;
+  --t-text: #0a1e30;
+  --t-text-secondary: #2a5a80;
+  --t-text-muted: #5a8aaa;
+  --t-sidebar-bg: #1976d2;
+  --t-sidebar-text: #e8f4ff;
+  --t-sidebar-active: rgba(255,255,255,0.22);
+  --t-sidebar-hover: rgba(255,255,255,0.12);
+  --t-sidebar-subtle: rgba(200,235,255,0.7);
+  --t-sidebar-border: rgba(255,255,255,0.2);
+  --t-card-shadow: 0 3px 0 #80c8f0;
+  --t-card-radius: 1.25rem;
+  --t-card-blur: none;
+  --t-card-border: 2px solid #80c8f0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #80c8f0;
+  --t-tab-bg: #d8ecfa;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 2px 0 #80c8f0;
+  --t-badge-bg: #d8ecfa;
+  --t-progress-bg: #b8d8f0;
+  --t-gpa-from: #1976d2;
+  --t-gpa-to: #42a5f5;
+  --t-kbd-bg: #d8ecfa;
+  --t-kbd-border: #80c8f0;
+  --t-hover-bg: #d8ecfa;
+}
+
+.theme-cartoon.dark {
+  --t-bg: #0a1929;
+  --t-surface: #102a40;
+  --t-surface-alt: #0c2035;
+  --t-border: #1a4060;
+  --t-text: #c0e0f8;
+  --t-text-secondary: #5090c0;
+  --t-text-muted: #2a6090;
+  --t-sidebar-bg: #061426;
+  --t-sidebar-text: #80c0e8;
+  --t-sidebar-active: rgba(64,160,255,0.2);
+  --t-sidebar-hover: rgba(64,160,255,0.1);
+  --t-sidebar-subtle: rgba(100,190,240,0.4);
+  --t-sidebar-border: rgba(64,160,255,0.15);
+  --t-card-shadow: 0 3px 0 #1a4060;
+  --t-input-bg: #102a40;
+  --t-input-border: #1a4060;
+  --t-tab-bg: #0c2035;
+  --t-tab-active-bg: #1a4060;
+  --t-tab-active-shadow: 0 2px 0 #1a4060;
+  --t-badge-bg: #1a4060;
+  --t-progress-bg: #1a4060;
+  --t-gpa-from: #102a40;
+  --t-gpa-to: #061426;
+  --t-kbd-bg: #1a4060;
+  --t-kbd-border: #2a5880;
+  --t-hover-bg: #1a4060;
+}
+
+
+/* ============================================
+   THEME: NATURE (Calm / Focus-Oriented)
+   ============================================ */
+
+.theme-nature {
+  --t-bg: #f0f7f0;
+  --t-surface: #ffffff;
+  --t-surface-alt: #e4f0e4;
+  --t-border: #a0c8a0;
+  --t-text: #0a1e0a;
+  --t-text-secondary: #2a5a2a;
+  --t-text-muted: #5a8a5a;
+  --t-sidebar-bg: #2d6a4f;
+  --t-sidebar-text: #d4edd4;
+  --t-sidebar-active: rgba(200,255,200,0.2);
+  --t-sidebar-hover: rgba(200,255,200,0.1);
+  --t-sidebar-subtle: rgba(180,230,180,0.65);
+  --t-sidebar-border: rgba(150,220,150,0.2);
+  --t-card-shadow: 0 1px 4px rgba(45,106,79,0.08);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #a0c8a0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #a0c8a0;
+  --t-tab-bg: #e4f0e4;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(45,106,79,0.08);
+  --t-badge-bg: #e4f0e4;
+  --t-progress-bg: #c0dcc0;
+  --t-gpa-from: #2d6a4f;
+  --t-gpa-to: #52b788;
+  --t-kbd-bg: #e4f0e4;
+  --t-kbd-border: #a0c8a0;
+  --t-hover-bg: #e4f0e4;
+}
+
+.theme-nature.dark {
+  --t-bg: #0a1f0d;
+  --t-surface: #122818;
+  --t-surface-alt: #0e2014;
+  --t-border: #1e3d24;
+  --t-text: #c0e8c8;
+  --t-text-secondary: #5aa870;
+  --t-text-muted: #2a6840;
+  --t-sidebar-bg: #060f08;
+  --t-sidebar-text: #90d0a0;
+  --t-sidebar-active: rgba(80,200,100,0.18);
+  --t-sidebar-hover: rgba(80,200,100,0.08);
+  --t-sidebar-subtle: rgba(100,200,120,0.4);
+  --t-sidebar-border: rgba(80,180,100,0.12);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  --t-input-bg: #122818;
+  --t-input-border: #1e3d24;
+  --t-tab-bg: #0e2014;
+  --t-tab-active-bg: #1e3d24;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #1e3d24;
+  --t-progress-bg: #1e3d24;
+  --t-gpa-from: #122818;
+  --t-gpa-to: #060f08;
+  --t-kbd-bg: #1e3d24;
+  --t-kbd-border: #2e5434;
+  --t-hover-bg: #1e3d24;
+}
+
+
+/* ============================================
+   THEME: ZEN (Calm / Focus-Oriented)
+   ============================================ */
+
+.theme-zen {
+  --t-bg: #fafaf8;
+  --t-surface: #f5f5f3;
+  --t-surface-alt: #efefed;
+  --t-border: #ddddd8;
+  --t-text: #222220;
+  --t-text-secondary: #666660;
+  --t-text-muted: #aaaaa8;
+  --t-sidebar-bg: #3d3d38;
+  --t-sidebar-text: #e8e8e0;
+  --t-sidebar-active: rgba(255,255,240,0.15);
+  --t-sidebar-hover: rgba(255,255,240,0.08);
+  --t-sidebar-subtle: rgba(220,220,200,0.6);
+  --t-sidebar-border: rgba(255,255,240,0.12);
+  --t-card-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  --t-card-radius: 0.5rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #ddddd8;
+  --t-input-bg: #f5f5f3;
+  --t-input-border: #ddddd8;
+  --t-tab-bg: #efefed;
+  --t-tab-active-bg: #f5f5f3;
+  --t-tab-active-shadow: 0 1px 1px rgba(0,0,0,0.04);
+  --t-badge-bg: #efefed;
+  --t-progress-bg: #e0e0d8;
+  --t-gpa-from: #3d3d38;
+  --t-gpa-to: #666660;
+  --t-kbd-bg: #efefed;
+  --t-kbd-border: #ddddd8;
+  --t-hover-bg: #efefed;
+}
+
+.theme-zen.dark {
+  --t-bg: #141414;
+  --t-surface: #1c1c1a;
+  --t-surface-alt: #181816;
+  --t-border: #2c2c28;
+  --t-text: #e8e8e0;
+  --t-text-secondary: #888880;
+  --t-text-muted: #545450;
+  --t-sidebar-bg: #0e0e0c;
+  --t-sidebar-text: #d8d8d0;
+  --t-sidebar-active: rgba(255,255,240,0.1);
+  --t-sidebar-hover: rgba(255,255,240,0.05);
+  --t-sidebar-subtle: rgba(200,200,180,0.4);
+  --t-sidebar-border: rgba(255,255,240,0.08);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  --t-input-bg: #1c1c1a;
+  --t-input-border: #2c2c28;
+  --t-tab-bg: #1c1c1a;
+  --t-tab-active-bg: #2c2c28;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  --t-badge-bg: #2c2c28;
+  --t-progress-bg: #2c2c28;
+  --t-gpa-from: #1c1c1a;
+  --t-gpa-to: #0e0e0c;
+  --t-kbd-bg: #2c2c28;
+  --t-kbd-border: #3c3c38;
+  --t-hover-bg: #2c2c28;
+}
+
+
+/* ============================================
+   THEME: PASTEL STUDY SPACE (Calm / Focus-Oriented)
+   ============================================ */
+
+.theme-pastel {
+  --t-bg: #f8f5ff;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f0eaff;
+  --t-border: #d0b8f0;
+  --t-text: #1a0e2e;
+  --t-text-secondary: #5a3a80;
+  --t-text-muted: #9a78c0;
+  --t-sidebar-bg: #7c5cbf;
+  --t-sidebar-text: #f5eeff;
+  --t-sidebar-active: rgba(255,240,255,0.22);
+  --t-sidebar-hover: rgba(255,240,255,0.12);
+  --t-sidebar-subtle: rgba(230,210,255,0.65);
+  --t-sidebar-border: rgba(220,200,255,0.2);
+  --t-card-shadow: 0 2px 8px rgba(124,92,191,0.08);
+  --t-card-radius: 1rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #d0b8f0;
+  --t-input-bg: #ffffff;
+  --t-input-border: #d0b8f0;
+  --t-tab-bg: #f0eaff;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 3px rgba(124,92,191,0.08);
+  --t-badge-bg: #f0eaff;
+  --t-progress-bg: #d8c8f8;
+  --t-gpa-from: #7c5cbf;
+  --t-gpa-to: #a480d8;
+  --t-kbd-bg: #f0eaff;
+  --t-kbd-border: #d0b8f0;
+  --t-hover-bg: #f0eaff;
+}
+
+.theme-pastel.dark {
+  --t-bg: #1a1025;
+  --t-surface: #241638;
+  --t-surface-alt: #1e1230;
+  --t-border: #3a2058;
+  --t-text: #e8d8ff;
+  --t-text-secondary: #9070c8;
+  --t-text-muted: #5a3888;
+  --t-sidebar-bg: #120a1e;
+  --t-sidebar-text: #d0b0f0;
+  --t-sidebar-active: rgba(180,140,255,0.2);
+  --t-sidebar-hover: rgba(180,140,255,0.1);
+  --t-sidebar-subtle: rgba(200,160,255,0.4);
+  --t-sidebar-border: rgba(180,140,255,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  --t-input-bg: #241638;
+  --t-input-border: #3a2058;
+  --t-tab-bg: #1e1230;
+  --t-tab-active-bg: #3a2058;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #3a2058;
+  --t-progress-bg: #3a2058;
+  --t-gpa-from: #241638;
+  --t-gpa-to: #120a1e;
+  --t-kbd-bg: #3a2058;
+  --t-kbd-border: #4a3070;
+  --t-hover-bg: #3a2058;
+}
+
+
+/* ============================================
+   THEME: LOCAL HERITAGE (Cultural / Identity-Based)
+   ============================================ */
+
+.theme-local-heritage {
+  --t-bg: #fffbf0;
+  --t-surface: #ffffff;
+  --t-surface-alt: #fff4d8;
+  --t-border: #e8c060;
+  --t-text: #1a0808;
+  --t-text-secondary: #5a1a1a;
+  --t-text-muted: #9a5050;
+  --t-sidebar-bg: #8b1538;
+  --t-sidebar-text: #ffeedd;
+  --t-sidebar-active: rgba(255,220,160,0.2);
+  --t-sidebar-hover: rgba(255,220,160,0.1);
+  --t-sidebar-subtle: rgba(255,200,140,0.65);
+  --t-sidebar-border: rgba(255,180,80,0.2);
+  --t-card-shadow: 0 1px 4px rgba(139,21,56,0.08);
+  --t-card-radius: 0.5rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #e8c060;
+  --t-input-bg: #ffffff;
+  --t-input-border: #e8c060;
+  --t-tab-bg: #fff4d8;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(139,21,56,0.08);
+  --t-badge-bg: #fff4d8;
+  --t-progress-bg: #e8d080;
+  --t-gpa-from: #8b1538;
+  --t-gpa-to: #c0392b;
+  --t-kbd-bg: #fff4d8;
+  --t-kbd-border: #e8c060;
+  --t-hover-bg: #fff4d8;
+}
+
+.theme-local-heritage.dark {
+  --t-bg: #1a0408;
+  --t-surface: #2a0a10;
+  --t-surface-alt: #22080c;
+  --t-border: #4a1018;
+  --t-text: #ffd8c0;
+  --t-text-secondary: #c05050;
+  --t-text-muted: #803030;
+  --t-sidebar-bg: #100208;
+  --t-sidebar-text: #ffc0a0;
+  --t-sidebar-active: rgba(255,140,100,0.2);
+  --t-sidebar-hover: rgba(255,140,100,0.1);
+  --t-sidebar-subtle: rgba(230,140,100,0.4);
+  --t-sidebar-border: rgba(200,80,60,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  --t-input-bg: #2a0a10;
+  --t-input-border: #4a1018;
+  --t-tab-bg: #22080c;
+  --t-tab-active-bg: #4a1018;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  --t-badge-bg: #4a1018;
+  --t-progress-bg: #4a1018;
+  --t-gpa-from: #2a0a10;
+  --t-gpa-to: #100208;
+  --t-kbd-bg: #3a0e14;
+  --t-kbd-border: #5a1c22;
+  --t-hover-bg: #3a0e14;
+}
+
+
+/* ============================================
+   THEME: GLOBAL CLASSROOM (Cultural / Identity-Based)
+   ============================================ */
+
+.theme-global-classroom {
+  --t-bg: #fdf5e6;
+  --t-surface: #ffffff;
+  --t-surface-alt: #f5ead0;
+  --t-border: #c0a060;
+  --t-text: #1a1200;
+  --t-text-secondary: #5a4010;
+  --t-text-muted: #8a6a30;
+  --t-sidebar-bg: #006666;
+  --t-sidebar-text: #c8f0f0;
+  --t-sidebar-active: rgba(180,255,240,0.2);
+  --t-sidebar-hover: rgba(180,255,240,0.1);
+  --t-sidebar-subtle: rgba(160,230,220,0.65);
+  --t-sidebar-border: rgba(120,220,210,0.2);
+  --t-card-shadow: 0 1px 4px rgba(0,102,102,0.08);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #c0a060;
+  --t-input-bg: #ffffff;
+  --t-input-border: #c0a060;
+  --t-tab-bg: #f5ead0;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,102,102,0.08);
+  --t-badge-bg: #f0e4c0;
+  --t-progress-bg: #d8c080;
+  --t-gpa-from: #006666;
+  --t-gpa-to: #008888;
+  --t-kbd-bg: #f0e4c0;
+  --t-kbd-border: #c0a060;
+  --t-hover-bg: #f5ead0;
+}
+
+.theme-global-classroom.dark {
+  --t-bg: #1a1508;
+  --t-surface: #261e0c;
+  --t-surface-alt: #201810;
+  --t-border: #3a2e10;
+  --t-text: #f0d8a8;
+  --t-text-secondary: #80a070;
+  --t-text-muted: #506040;
+  --t-sidebar-bg: #100e04;
+  --t-sidebar-text: #80d0c8;
+  --t-sidebar-active: rgba(80,200,190,0.2);
+  --t-sidebar-hover: rgba(80,200,190,0.1);
+  --t-sidebar-subtle: rgba(100,190,180,0.4);
+  --t-sidebar-border: rgba(80,180,170,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  --t-input-bg: #261e0c;
+  --t-input-border: #3a2e10;
+  --t-tab-bg: #201810;
+  --t-tab-active-bg: #3a2e10;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  --t-badge-bg: #3a2e10;
+  --t-progress-bg: #3a2e10;
+  --t-gpa-from: #261e0c;
+  --t-gpa-to: #100e04;
+  --t-kbd-bg: #3a2e10;
+  --t-kbd-border: #4e3e18;
+  --t-hover-bg: #3a2e10;
+}
+
+
+/* ============================================
+   THEME: LANGUAGE LEARNING (Cultural / Identity-Based)
+   ============================================ */
+
+.theme-language-learning {
+  --t-bg: #fff9f0;
+  --t-surface: #ffffff;
+  --t-surface-alt: #fff0d8;
+  --t-border: #a8c0e8;
+  --t-text: #080c20;
+  --t-text-secondary: #1a3060;
+  --t-text-muted: #4a6090;
+  --t-sidebar-bg: #1a3a8f;
+  --t-sidebar-text: #dce8ff;
+  --t-sidebar-active: rgba(180,210,255,0.2);
+  --t-sidebar-hover: rgba(180,210,255,0.1);
+  --t-sidebar-subtle: rgba(170,200,245,0.65);
+  --t-sidebar-border: rgba(140,180,240,0.2);
+  --t-card-shadow: 0 1px 4px rgba(26,58,143,0.08);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #a8c0e8;
+  --t-input-bg: #ffffff;
+  --t-input-border: #a8c0e8;
+  --t-tab-bg: #e8f0fc;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 2px rgba(26,58,143,0.08);
+  --t-badge-bg: #e8f0fc;
+  --t-progress-bg: #c0d0f0;
+  --t-gpa-from: #1a3a8f;
+  --t-gpa-to: #3060c8;
+  --t-kbd-bg: #e8f0fc;
+  --t-kbd-border: #a8c0e8;
+  --t-hover-bg: #e8f0fc;
+}
+
+.theme-language-learning.dark {
+  --t-bg: #060c1e;
+  --t-surface: #0e1838;
+  --t-surface-alt: #0a142e;
+  --t-border: #162440;
+  --t-text: #c0d4f8;
+  --t-text-secondary: #4a70c0;
+  --t-text-muted: #204080;
+  --t-sidebar-bg: #030810;
+  --t-sidebar-text: #80a8e8;
+  --t-sidebar-active: rgba(60,120,240,0.2);
+  --t-sidebar-hover: rgba(60,120,240,0.1);
+  --t-sidebar-subtle: rgba(80,140,220,0.4);
+  --t-sidebar-border: rgba(60,120,220,0.15);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.45);
+  --t-input-bg: #0e1838;
+  --t-input-border: #162440;
+  --t-tab-bg: #0a142e;
+  --t-tab-active-bg: #162440;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #162440;
+  --t-progress-bg: #162440;
+  --t-gpa-from: #0e1838;
+  --t-gpa-to: #030810;
+  --t-kbd-bg: #162440;
+  --t-kbd-border: #203458;
+  --t-hover-bg: #162440;
+}
+
+
+/* ============================================
+   THEME: QUEST-BASED UI (Gamified / Interactive)
+   ============================================ */
+
+.theme-quest {
+  --t-bg: #fdf8ed;
+  --t-surface: #fffcf5;
+  --t-surface-alt: #f8efd8;
+  --t-border: #c89040;
+  --t-text: #1e1000;
+  --t-text-secondary: #5a3800;
+  --t-text-muted: #9a6820;
+  --t-sidebar-bg: #7a4100;
+  --t-sidebar-text: #ffdda0;
+  --t-sidebar-active: rgba(255,220,140,0.22);
+  --t-sidebar-hover: rgba(255,220,140,0.12);
+  --t-sidebar-subtle: rgba(240,200,120,0.65);
+  --t-sidebar-border: rgba(220,180,80,0.2);
+  --t-card-shadow: 0 2px 8px rgba(122,65,0,0.1);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #c89040;
+  --t-input-bg: #fffcf5;
+  --t-input-border: #c89040;
+  --t-tab-bg: #f8efd8;
+  --t-tab-active-bg: #fffcf5;
+  --t-tab-active-shadow: 0 1px 3px rgba(122,65,0,0.1);
+  --t-badge-bg: #f8efd8;
+  --t-progress-bg: #e0c080;
+  --t-gpa-from: #7a4100;
+  --t-gpa-to: #b86a00;
+  --t-kbd-bg: #f8efd8;
+  --t-kbd-border: #c89040;
+  --t-hover-bg: #f8efd8;
+}
+
+.theme-quest.dark {
+  --t-bg: #160e00;
+  --t-surface: #241600;
+  --t-surface-alt: #1c1000;
+  --t-border: #3a2200;
+  --t-text: #f0d080;
+  --t-text-secondary: #b08030;
+  --t-text-muted: #705010;
+  --t-sidebar-bg: #0e0800;
+  --t-sidebar-text: #e0b060;
+  --t-sidebar-active: rgba(220,160,40,0.2);
+  --t-sidebar-hover: rgba(220,160,40,0.1);
+  --t-sidebar-subtle: rgba(200,150,50,0.4);
+  --t-sidebar-border: rgba(200,140,40,0.15);
+  --t-card-shadow: 0 0 12px rgba(180,120,0,0.12);
+  --t-input-bg: #241600;
+  --t-input-border: #3a2200;
+  --t-tab-bg: #1c1000;
+  --t-tab-active-bg: #3a2200;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  --t-badge-bg: #3a2200;
+  --t-progress-bg: #3a2200;
+  --t-gpa-from: #241600;
+  --t-gpa-to: #0e0800;
+  --t-kbd-bg: #3a2200;
+  --t-kbd-border: #503000;
+  --t-hover-bg: #3a2200;
+}
+
+
+/* ============================================
+   THEME: LEADERBOARD (Gamified / Interactive)
+   ============================================ */
+
+.theme-leaderboard {
+  --t-bg: #fffbec;
+  --t-surface: #ffffff;
+  --t-surface-alt: #fff5cc;
+  --t-border: #d4a800;
+  --t-text: #1a1400;
+  --t-text-secondary: #5a4400;
+  --t-text-muted: #9a7400;
+  --t-sidebar-bg: #5c4400;
+  --t-sidebar-text: #ffe880;
+  --t-sidebar-active: rgba(255,240,100,0.22);
+  --t-sidebar-hover: rgba(255,240,100,0.12);
+  --t-sidebar-subtle: rgba(255,220,80,0.65);
+  --t-sidebar-border: rgba(255,210,50,0.2);
+  --t-card-shadow: 0 2px 8px rgba(212,168,0,0.12);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #d4a800;
+  --t-input-bg: #ffffff;
+  --t-input-border: #d4a800;
+  --t-tab-bg: #fff5cc;
+  --t-tab-active-bg: #ffffff;
+  --t-tab-active-shadow: 0 1px 3px rgba(212,168,0,0.12);
+  --t-badge-bg: #fff5cc;
+  --t-progress-bg: #e8cc40;
+  --t-gpa-from: #5c4400;
+  --t-gpa-to: #9a7200;
+  --t-kbd-bg: #fff5cc;
+  --t-kbd-border: #d4a800;
+  --t-hover-bg: #fff5cc;
+}
+
+.theme-leaderboard.dark {
+  --t-bg: #120e00;
+  --t-surface: #1e1800;
+  --t-surface-alt: #181200;
+  --t-border: #302400;
+  --t-text: #ffe070;
+  --t-text-secondary: #a08020;
+  --t-text-muted: #605000;
+  --t-sidebar-bg: #0a0800;
+  --t-sidebar-text: #ffd040;
+  --t-sidebar-active: rgba(255,200,0,0.2);
+  --t-sidebar-hover: rgba(255,200,0,0.1);
+  --t-sidebar-subtle: rgba(220,180,20,0.4);
+  --t-sidebar-border: rgba(200,160,0,0.15);
+  --t-card-shadow: 0 0 12px rgba(200,160,0,0.1);
+  --t-input-bg: #1e1800;
+  --t-input-border: #302400;
+  --t-tab-bg: #181200;
+  --t-tab-active-bg: #302400;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  --t-badge-bg: #302400;
+  --t-progress-bg: #302400;
+  --t-gpa-from: #1e1800;
+  --t-gpa-to: #0a0800;
+  --t-kbd-bg: #302400;
+  --t-kbd-border: #403200;
+  --t-hover-bg: #302400;
+}
+
+
+/* ============================================
+   THEME: ADVENTURE MAP (Gamified / Interactive)
+   ============================================ */
+
+.theme-adventure-map {
+  --t-bg: #faf0d0;
+  --t-surface: #fff8e8;
+  --t-surface-alt: #f0e4b8;
+  --t-border: #a0904a;
+  --t-text: #1a1408;
+  --t-text-secondary: #4a3818;
+  --t-text-muted: #8a6a38;
+  --t-sidebar-bg: #2d5a27;
+  --t-sidebar-text: #d4f0c8;
+  --t-sidebar-active: rgba(180,240,160,0.2);
+  --t-sidebar-hover: rgba(180,240,160,0.1);
+  --t-sidebar-subtle: rgba(160,220,140,0.65);
+  --t-sidebar-border: rgba(140,210,120,0.2);
+  --t-card-shadow: 0 2px 8px rgba(45,90,39,0.1);
+  --t-card-radius: 0.75rem;
+  --t-card-blur: none;
+  --t-card-border: 1px solid #a0904a;
+  --t-input-bg: #fff8e8;
+  --t-input-border: #a0904a;
+  --t-tab-bg: #f0e4b8;
+  --t-tab-active-bg: #fff8e8;
+  --t-tab-active-shadow: 0 1px 3px rgba(45,90,39,0.1);
+  --t-badge-bg: #f0e4b8;
+  --t-progress-bg: #c8b870;
+  --t-gpa-from: #2d5a27;
+  --t-gpa-to: #4a8840;
+  --t-kbd-bg: #f0e4b8;
+  --t-kbd-border: #a0904a;
+  --t-hover-bg: #f0e4b8;
+}
+
+.theme-adventure-map.dark {
+  --t-bg: #0a1408;
+  --t-surface: #121e0e;
+  --t-surface-alt: #0e180a;
+  --t-border: #1e2e10;
+  --t-text: #c8e0a8;
+  --t-text-secondary: #709060;
+  --t-text-muted: #406030;
+  --t-sidebar-bg: #060e04;
+  --t-sidebar-text: #a0d080;
+  --t-sidebar-active: rgba(100,200,60,0.18);
+  --t-sidebar-hover: rgba(100,200,60,0.08);
+  --t-sidebar-subtle: rgba(120,190,80,0.4);
+  --t-sidebar-border: rgba(100,180,60,0.12);
+  --t-card-shadow: 0 1px 3px rgba(0,0,0,0.45);
+  --t-input-bg: #121e0e;
+  --t-input-border: #1e2e10;
+  --t-tab-bg: #0e180a;
+  --t-tab-active-bg: #1e2e10;
+  --t-tab-active-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  --t-badge-bg: #1e2e10;
+  --t-progress-bg: #1e2e10;
+  --t-gpa-from: #121e0e;
+  --t-gpa-to: #060e04;
+  --t-kbd-bg: #1e2e10;
+  --t-kbd-border: #2e4018;
+  --t-hover-bg: #1e2e10;
+}

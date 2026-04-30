@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getSession } from '@/lib/auth';
+import { assertCan } from '@/lib/rbac/check';
+import { analyzeTextForAI } from '@/lib/integrity/ai-detection';
+import { ok, err } from '@/lib/api/response';
+
+export const runtime = 'nodejs';
+
+const BodySchema = z.object({
+  text: z.string().min(20, 'Text must be at least 20 characters').max(50000),
+  submissionId: z.string().uuid().optional(),
+  discussionReplyId: z.string().uuid().optional(),
+  studentId: z.string().uuid(),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getSession();
+    if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    assertCan(session, 'integrity', 'read', 'school');
+
+    const body = BodySchema.parse(await req.json());
+
+    // Fetch baseline from DB if available (gracefully degrade if not)
+    let baseline = null;
+    try {
+      const { db } = await import('@/lib/db');
+      baseline = await db.studentWritingBaseline.findUnique({
+        where: { studentId: body.studentId },
+      });
+    } catch {
+      // DB not available in dev — proceed without baseline
+    }
+
+    const result = await analyzeTextForAI({
+      text: body.text,
+      studentId: body.studentId,
+      schoolId: session.schoolId,
+      submissionId: body.submissionId,
+      discussionReplyId: body.discussionReplyId,
+      baseline: baseline ? {
+        avgSentenceLength: Number(baseline.avgSentenceLength),
+        sentenceLengthStdDev: Number(baseline.sentenceLengthStdDev),
+        avgWordLength: Number(baseline.avgWordLength),
+        typeTokenRatio: Number(baseline.typeTokenRatio),
+        avgPerplexity: Number(baseline.avgPerplexity),
+        burstinessIndex: Number(baseline.burstinessIndex),
+        submissionCount: baseline.submissionCount,
+      } : null,
+    });
+
+    // Persist the report
+    try {
+      const { db } = await import('@/lib/db');
+      await db.aIDetectionReport.create({
+        data: {
+          submissionId: body.submissionId ?? null,
+          discussionReplyId: body.discussionReplyId ?? null,
+          schoolId: session.schoolId,
+          studentId: body.studentId,
+          textHash: result.textHash,
+          textLength: result.textLength,
+          aiProbability: result.aiProbability,
+          confidenceLevel: result.confidenceLevel,
+          riskLevel: result.riskLevel,
+          perplexityScore: result.signals.perplexityScore,
+          burstinessScore: result.signals.burstinessScore,
+          stylometricScore: result.signals.stylometricScore,
+          vocabularyRichnessScore: result.signals.vocabularyRichnessScore,
+          sentenceLengthVariance: result.signals.sentenceLengthVariance,
+          writingHistoryDeviation: result.signals.writingHistoryDeviation,
+          flaggedExcerpts: result.flaggedExcerpts,
+          explanation: result.explanation,
+          recommendations: result.recommendations,
+          engineVersion: result.engineVersion,
+        },
+      });
+    } catch {
+      // Non-fatal: analysis result still returned even if DB write fails
+    }
+
+    return ok(result);
+  } catch (e) {
+    if (e instanceof z.ZodError) {
+      return NextResponse.json(err('Validation error', e.errors), { status: 422 });
+    }
+    const message = e instanceof Error ? e.message : 'Internal server error';
+    return NextResponse.json(err(message), { status: 500 });
+  }
+}
