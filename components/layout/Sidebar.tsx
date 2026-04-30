@@ -7,7 +7,8 @@ import {
   GraduationCap, LayoutDashboard, BookOpen, Users, Brain,
   Video, Accessibility, Menu, X, LogOut, ChevronDown,
   Sun, Moon, Palette, User, ShieldAlert, MessageSquare,
-  Library, PenTool,
+  Library, PenTool, Bell, ClipboardList, Calendar,
+  Zap, FileText, GraduationCap as EnrollIcon,
 } from 'lucide-react';
 import { LanguageSelector } from './LanguageSelector';
 import { useA11y } from '@/components/accessibility/A11yProvider';
@@ -28,10 +29,18 @@ const ALL_NAV_ITEMS = [
   { href: '/video',            label: 'Live Video',      icon: Video,           roles: undefined },
   { href: '/library',          label: 'Library',         icon: Library,         roles: undefined },
   { href: '/writing-center',   label: 'Writing Center',  icon: PenTool,         roles: undefined },
-  { href: '/integrity',        label: 'Integrity',       icon: ShieldAlert,     roles: ['teacher', 'school_admin', 'super_admin'] },
+  { href: '/integrity',          label: 'Integrity',        icon: ShieldAlert,  roles: ['teacher', 'school_admin', 'super_admin'] },
+  // Communication & tools
+  { href: '/messages',           label: 'Messages',         icon: MessageSquare, roles: undefined },
+  { href: '/notifications',      label: 'Notifications',    icon: Bell,          roles: undefined },
+  { href: '/calendar',           label: 'Calendar',         icon: Calendar,      roles: undefined },
+  { href: '/attendance',         label: 'Attendance',       icon: ClipboardList, roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+  { href: '/speedgrader',        label: 'SpeedGrader',      icon: Zap,           roles: ['teacher', 'school_admin', 'super_admin'] },
+  { href: '/progress-reports',   label: 'Progress Reports', icon: FileText,      roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
   // Admin & settings
-  { href: '/admin',            label: 'Admin',           icon: Users,           roles: ['school_admin', 'super_admin'] },
-  { href: '/accessibility-hub',label: 'Accessibility',   icon: Accessibility,   roles: undefined },
+  { href: '/admin/enrollment',   label: 'Enrollment',       icon: EnrollIcon,    roles: ['school_admin', 'super_admin'] },
+  { href: '/admin',              label: 'Admin',            icon: Users,         roles: ['school_admin', 'super_admin'] },
+  { href: '/accessibility-hub',  label: 'Accessibility',    icon: Accessibility, roles: undefined },
 ];
 
 export function Sidebar({ locale }: { locale: string }) {
