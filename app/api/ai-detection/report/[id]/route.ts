@@ -55,6 +55,16 @@ export async function PATCH(
     const body = ReviewSchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
+    // Verify the report belongs to the caller's school before mutating.
+    const existing = await db.aIDetectionReport.findUnique({
+      where: { id },
+      select: { schoolId: true },
+    });
+    if (!existing) return NextResponse.json(err('Not found'), { status: 404 });
+    if (existing.schoolId !== session.schoolId) {
+      return NextResponse.json(err('Forbidden'), { status: 403 });
+    }
+
     const report = await db.aIDetectionReport.update({
       where: { id },
       data: {

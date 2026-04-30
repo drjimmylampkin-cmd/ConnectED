@@ -25,28 +25,32 @@ export async function GET(req: NextRequest) {
 
     const { db } = await import('@/lib/db');
 
+    // participants is String[] (array of UUIDs), not a relation.
+    // Filter with has() and scope to the caller's school.
     const threads = await db.messageThread.findMany({
       where: {
         schoolId: session.schoolId,
-        participants: { some: { userId: session.userId } },
-        isDeleted: false,
+        participants: { has: session.userId },
+        isArchived: false,
       },
       orderBy: { lastMessageAt: 'desc' },
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       include: {
-        participants: { include: { user: { select: { id: true, firstName: true, lastName: true } } } },
         messages: {
           orderBy: { createdAt: 'desc' },
           take: 1,
-          select: { id: true, body: true, senderId: true, createdAt: true },
+          select: { id: true, body: true, senderId: true, createdAt: true, isRead: true },
         },
-        _count: { select: { messages: { where: { readBy: { none: { userId: session.userId } } } } } },
       },
     });
 
     const hasMore = threads.length > limit;
-    return ok({ threads: threads.slice(0, limit), hasMore, nextCursor: hasMore ? threads[limit - 1].id : null });
+    return ok({
+      threads: threads.slice(0, limit),
+      hasMore,
+      nextCursor: hasMore ? threads[limit - 1].id : null,
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Internal server error';
     return NextResponse.json(err(message), { status: 500 });
@@ -63,17 +67,14 @@ export async function POST(req: NextRequest) {
     const body = CreateThreadSchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
+    // participants is stored as a plain UUID array on the thread row.
+    const allParticipants = [session.userId, ...body.recipientIds];
     const thread = await db.messageThread.create({
       data: {
         schoolId: session.schoolId,
         subject: body.subject,
         lastMessageAt: new Date(),
-        participants: {
-          create: [
-            { userId: session.userId },
-            ...body.recipientIds.map(id => ({ userId: id })),
-          ],
-        },
+        participants: allParticipants,
         messages: {
           create: {
             senderId: session.userId,

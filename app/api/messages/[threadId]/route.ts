@@ -23,17 +23,15 @@ export async function GET(
 
     const { db } = await import('@/lib/db');
 
+    // Verify the caller is a participant and the thread belongs to their school.
     const thread = await db.messageThread.findFirst({
       where: {
         id: threadId,
         schoolId: session.schoolId,
-        participants: { some: { userId: session.userId } },
-        isDeleted: false,
+        participants: { has: session.userId },
+        isArchived: false,
       },
       include: {
-        participants: {
-          include: { user: { select: { id: true, firstName: true, lastName: true, roles: true } } },
-        },
         messages: {
           orderBy: { createdAt: 'asc' },
           include: { sender: { select: { id: true, firstName: true, lastName: true } } },
@@ -43,10 +41,10 @@ export async function GET(
 
     if (!thread) return NextResponse.json(err('Thread not found'), { status: 404 });
 
-    // Mark all unread messages as read
-    await db.messageRead.createMany({
-      data: thread.messages.map(m => ({ messageId: m.id, userId: session.userId })),
-      skipDuplicates: true,
+    // Mark all unread messages in this thread as read for the caller.
+    await db.message.updateMany({
+      where: { threadId, isRead: false, senderId: { not: session.userId } },
+      data: { isRead: true, readAt: new Date() },
     });
 
     return ok(thread);
@@ -70,11 +68,17 @@ export async function POST(
     const body = ReplySchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
-    // Verify participant
-    const participation = await db.messageParticipant.findUnique({
-      where: { threadId_userId: { threadId, userId: session.userId } },
+    // Verify the caller is a participant in the school-scoped thread.
+    const thread = await db.messageThread.findFirst({
+      where: {
+        id: threadId,
+        schoolId: session.schoolId,
+        participants: { has: session.userId },
+        isArchived: false,
+      },
+      select: { id: true },
     });
-    if (!participation) return NextResponse.json(err('Forbidden'), { status: 403 });
+    if (!thread) return NextResponse.json(err('Forbidden'), { status: 403 });
 
     const [message] = await db.$transaction([
       db.message.create({
