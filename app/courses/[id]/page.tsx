@@ -2,9 +2,12 @@
 
 import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Users, MapPin, Clock, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, BookOpen, Users, MapPin, Clock, Loader2, ChevronDown, ChevronRight, MessageSquare } from 'lucide-react';
 import { ContentViewer } from '@/components/courses/ContentViewer';
+import { Alert } from '@/components/ui/Alert';
+import { DiscussionBoard } from '@/components/discussions/DiscussionBoard';
 import * as Tabs from '@radix-ui/react-tabs';
+import { useSession } from '@/components/auth/SessionProvider';
 import type { Course, CourseUnit, ContentItem } from '@/lib/data/courses';
 
 interface CourseWithUnits extends Course {
@@ -18,32 +21,36 @@ const DAYS_SHORT: Record<string, string> = {
 
 export default function CourseDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { user } = useSession();
 
-  const [course,    setCourse]    = useState<CourseWithUnits | null>(null);
-  const [content,   setContent]   = useState<ContentItem[]>([]);
-  const [completed, setCompleted] = useState<Set<string>>(new Set());
-  const [loading,   setLoading]   = useState(true);
-  const [openUnit,  setOpenUnit]  = useState<string | null>(null);
+  const [course,        setCourse]        = useState<CourseWithUnits | null>(null);
+  const [content,       setContent]       = useState<ContentItem[]>([]);
+  const [completed,     setCompleted]     = useState<Set<string>>(new Set());
+  const [loading,       setLoading]       = useState(true);
+  const [contentError,  setContentError]  = useState<string | null>(null);
+  const [openUnit,      setOpenUnit]      = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/courses/${id}`)
-      .then(r => r.json())
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(d => {
         if (d.ok) {
           setCourse(d.data);
-          // Auto-open first published unit
           const first = d.data.units?.find((u: CourseUnit) => u.isPublished);
           if (first) setOpenUnit(first.id);
         }
       })
+      .catch(() => { /* course-not-found already handled by null check below */ })
       .finally(() => setLoading(false));
   }, [id]);
 
   useEffect(() => {
     if (!openUnit) return;
+    setContentError(null);
     fetch(`/api/courses/${id}/units/${openUnit}/content`)
-      .then(r => r.json())
-      .then(d => { if (d.ok) setContent(d.data); });
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(d => { if (d.ok) setContent(d.data); })
+      .catch(() => setContentError('Failed to load unit content. Please try again.'));
   }, [id, openUnit]);
 
   function handleComplete(contentId: string) {
@@ -123,20 +130,30 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
       {/* Tabs */}
       <Tabs.Root defaultValue="content" className="space-y-4">
         <Tabs.List className="flex gap-1 rounded-lg p-1" style={{ background: 'var(--t-tab-bg)' }} aria-label="Course sections">
-          {['content', 'units', 'syllabus'].map(t => (
+          {[
+            { value: 'content',     label: 'Content' },
+            { value: 'discussions', label: 'Discussions' },
+            { value: 'units',       label: 'Units' },
+            { value: 'syllabus',    label: 'Syllabus' },
+          ].map(t => (
             <Tabs.Trigger
-              key={t}
-              value={t}
-              className="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all capitalize data-[state=active]:font-semibold"
+              key={t.value}
+              value={t.value}
+              className="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-all data-[state=active]:font-semibold"
               style={{ color: 'var(--t-text-muted)' }}
             >
-              {t}
+              {t.label}
             </Tabs.Trigger>
           ))}
         </Tabs.List>
 
         {/* Content tab */}
         <Tabs.Content value="content">
+          {contentError && (
+            <Alert variant="danger" onDismiss={() => setContentError(null)} className="mb-3">
+              {contentError}
+            </Alert>
+          )}
           <div style={{ height: '60vh', minHeight: 400 }}>
             <ContentViewer
               items={content}
@@ -144,6 +161,16 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
               onComplete={handleComplete}
             />
           </div>
+        </Tabs.Content>
+
+        {/* Discussions tab */}
+        <Tabs.Content value="discussions">
+          <DiscussionBoard
+            courseId={id}
+            isTeacher={user?.roles.includes('teacher') ?? false}
+            currentUserId={user?.userId ?? ''}
+            currentUserName={user ? `${user.firstName} ${user.lastName}` : ''}
+          />
         </Tabs.Content>
 
         {/* Units tab — accordion */}

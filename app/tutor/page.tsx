@@ -11,20 +11,27 @@ import { Badge } from '@/components/ui/Badge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { trackClient } from '@/lib/analytics/track';
 
-// ─── study plan data ──────────────────────────────────────────────────────────
+// ─── types ────────────────────────────────────────────────────────────────────
 
-const aiStudyPlan = [
-  { id: 'ai-1', subject: 'Mathematics', topic: 'Quadratic Equations', minutes: 45, priority: 'high'   as const, mastery: 35, reason: 'Quiz score 78% — gaps in factoring' },
-  { id: 'ai-2', subject: 'Science',     topic: 'Cell Division - Meiosis', minutes: 35, priority: 'high'   as const, mastery: 45, reason: 'Upcoming lab requires meiosis understanding' },
-  { id: 'ai-3', subject: 'Spanish',     topic: 'Preterite vs Imperfect', minutes: 25, priority: 'medium' as const, mastery: 55, reason: 'Missing vocab assignment — build foundation' },
-  { id: 'ai-4', subject: 'English',     topic: 'Essay Structure',        minutes: 30, priority: 'medium' as const, mastery: 60, reason: 'Strengthen analytical writing skills' },
-];
+interface StudyPlanItem {
+  id: string;
+  subject: string;
+  topic: string;
+  estimatedMinutes: number;
+  priority: 'high' | 'medium' | 'low';
+  masteryPct: number;
+  reason: string;
+  activities: string[];
+}
 
-const drillQuestions = [
-  { q: 'Solve: x² + 5x + 6 = 0',              options: ['x = -2, -3', 'x = 2, 3', 'x = -1, -6', 'x = 1, 6'], answer: 0 },
-  { q: 'What is the discriminant of 2x² - 4x + 1?', options: ['8', '12', '16', '4'],                          answer: 0 },
-  { q: '"The wind whispered" is an example of:', options: ['Personification', 'Metaphor', 'Simile', 'Alliteration'], answer: 0 },
-];
+interface DrillQuestion {
+  id: string;
+  q: string;
+  options: string[];
+  answer: number;
+  hint?: string;
+  explanation?: string;
+}
 
 // ─── chat message type ────────────────────────────────────────────────────────
 
@@ -40,6 +47,14 @@ export default function TutorPage() {
   const [score,          setScore]          = useState(0);
   const [drillStarted,   setDrillStarted]   = useState(false);
 
+  // Study plan state
+  const [aiStudyPlan,    setAiStudyPlan]    = useState<StudyPlanItem[]>([]);
+  const [planLoading,    setPlanLoading]    = useState(true);
+
+  // Drill state
+  const [drillQuestions, setDrillQuestions] = useState<DrillQuestion[]>([]);
+  const [drillLoading,   setDrillLoading]   = useState(false);
+
   // Chat state
   const [messages,    setMessages]    = useState<ChatMessage[]>([]);
   const [input,       setInput]       = useState('');
@@ -51,6 +66,27 @@ export default function TutorPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // Fetch study plan on mount
+  useEffect(() => {
+    setPlanLoading(true);
+    fetch('/api/ai/study-plan')
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(d => { if (d.ok) setAiStudyPlan(d.data.plan ?? []); })
+      .catch(() => {/* stay with empty — API error handled silently */})
+      .finally(() => setPlanLoading(false));
+  }, []);
+
+  // Fetch drills when the drills tab is first activated
+  useEffect(() => {
+    if (activeTab !== 'drills' || drillQuestions.length > 0 || drillLoading) return;
+    setDrillLoading(true);
+    fetch('/api/ai/drills?subject=Mathematics&topic=Algebra&difficulty=medium&count=5')
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(d => { if (d.ok) setDrillQuestions(d.data.drills ?? []); })
+      .catch(() => {})
+      .finally(() => setDrillLoading(false));
+  }, [activeTab, drillQuestions.length, drillLoading]);
 
   // ── Chat send ──────────────────────────────────────────────────────────────
   async function sendMessage() {
@@ -167,12 +203,20 @@ export default function TutorPage() {
         <Tabs.Content value="study-plan">
           <div className="rounded-xl p-5 text-white mb-4 neon-glow" style={{ background: `linear-gradient(135deg, var(--t-gpa-from), var(--t-gpa-to))` }}>
             <div className="flex items-center gap-2 mb-1">
-              <Zap className="w-5 h-5 text-cps-gold" aria-hidden="true" />
+              <Zap className="w-5 h-5" style={{ color: 'var(--accent-secondary)' }} aria-hidden="true" />
               <span className="text-sm font-semibold">AI-Recommended Study Plan</span>
             </div>
             <p className="text-xs opacity-70">Based on your recent performance and upcoming deadlines</p>
           </div>
+          {planLoading && (
+            <div className="flex justify-center py-10">
+              <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent)' }} aria-label="Loading study plan" />
+            </div>
+          )}
           <div className="space-y-3" role="list" aria-label="Study plan items">
+            {!planLoading && aiStudyPlan.length === 0 && (
+              <p className="text-sm text-center py-8" style={{ color: 'var(--t-text-secondary)' }}>No study plan available.</p>
+            )}
             {aiStudyPlan.map(item => (
               <Card key={item.id} className="overflow-hidden" role="listitem">
                 <div className="flex items-stretch">
@@ -184,8 +228,8 @@ export default function TutorPage() {
                           <h3 className="text-sm font-semibold" style={{ color: 'var(--t-text)' }}>{item.topic}</h3>
                           <Badge variant={priorityColors[item.priority]}>{item.priority}</Badge>
                         </div>
-                        <p className="text-xs mb-2" style={{ color: 'var(--t-text-secondary)' }}>{item.subject} · {item.minutes} min · {item.reason}</p>
-                        <ProgressBar value={item.mastery} label="Mastery" color={item.mastery < 50 ? '#dc2626' : item.mastery < 70 ? '#eab308' : '#16a34a'} />
+                        <p className="text-xs mb-2" style={{ color: 'var(--t-text-secondary)' }}>{item.subject} · {item.estimatedMinutes} min · {item.reason}</p>
+                        <ProgressBar value={item.masteryPct} label="Mastery" color={item.masteryPct < 50 ? '#dc2626' : item.masteryPct < 70 ? '#eab308' : '#16a34a'} />
                       </div>
                       <button
                         className="shrink-0 px-3 py-1.5 text-white text-xs rounded-lg transition-colors flex items-center gap-1"
@@ -206,15 +250,24 @@ export default function TutorPage() {
           </div>
         </Tabs.Content>
 
-        {/* ── Drills ──────────────────────────────────────────────────────��─── */}
+        {/* ── Drills ──────────────────────────────────────────────────────────── */}
         <Tabs.Content value="drills">
-          {!drillStarted ? (
+          {drillLoading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--accent)' }} aria-label="Loading drills" />
+            </div>
+          ) : !drillStarted ? (
             <Card>
               <CardContent className="text-center py-12">
                 <Target className="w-12 h-12 mx-auto mb-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
                 <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--t-text)' }}>Practice Drills</h2>
                 <p className="text-sm mb-6" style={{ color: 'var(--t-text-secondary)' }}>Test your knowledge with AI-generated questions</p>
-                <button onClick={() => setDrillStarted(true)} className="px-6 py-2.5 text-white rounded-lg font-medium" style={{ background: 'var(--accent)' }}>
+                <button
+                  onClick={() => setDrillStarted(true)}
+                  disabled={drillQuestions.length === 0}
+                  className="px-6 py-2.5 text-white rounded-lg font-medium disabled:opacity-50"
+                  style={{ background: 'var(--accent)' }}
+                >
                   Start Drill ({drillQuestions.length} questions)
                 </button>
               </CardContent>
@@ -222,7 +275,7 @@ export default function TutorPage() {
           ) : drillIndex === drillQuestions.length - 1 && showResult ? (
             <Card>
               <CardContent className="text-center py-12">
-                <Star className="w-12 h-12 mx-auto text-cps-gold mb-4" aria-hidden="true" />
+                <Star className="w-12 h-12 mx-auto mb-4" style={{ color: 'var(--accent-secondary)' }} aria-hidden="true" />
                 <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--t-text)' }}>Drill Complete!</h2>
                 <div className="text-3xl font-bold mb-1 neon-text" style={{ color: 'var(--accent)' }}>{score}/{drillQuestions.length}</div>
                 <p className="text-sm mb-6" style={{ color: 'var(--t-text-secondary)' }}>{Math.round((score / drillQuestions.length) * 100)}% correct</p>

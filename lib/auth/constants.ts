@@ -13,3 +13,9 @@ export const BCRYPT_ROUNDS = 12;
 /** Minimum password requirements */
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*]).{12,}$/;
+
+/**
+ * Demo school UUID — used in dev/demo mode when a session has no real schoolId.
+ * Never use this in production logic; always guard with isDev() first.
+ */
+export const DEMO_SCHOOL_ID = '00000000-0000-0000-0000-000000000099' as const;

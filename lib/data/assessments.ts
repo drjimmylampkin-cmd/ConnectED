@@ -9,6 +9,7 @@ export type SubmissionStatus = 'DRAFT' | 'SUBMITTED' | 'LATE' | 'GRADED' | 'RETU
 export interface Assignment {
   id: string;
   courseId: string;
+  rubricId: string | null;
   title: string;
   description: string | null;
   type: AssignmentType;
@@ -56,6 +57,7 @@ export const ASSIGNMENTS: Assignment[] = [
   {
     id: '00000000-0000-0000-0000-000000000061',
     courseId: '00000000-0000-0000-0000-000000000031',
+    rubricId: null,
     title: 'Problem Set 3: Factoring Quadratics',
     description: 'Complete all 15 problems. Show your work for full credit.',
     type: 'HOMEWORK', category: 'homework',
@@ -69,6 +71,7 @@ export const ASSIGNMENTS: Assignment[] = [
   {
     id: '00000000-0000-0000-0000-000000000062',
     courseId: '00000000-0000-0000-0000-000000000031',
+    rubricId: null,
     title: 'Unit 1 Quiz: Quadratic Functions',
     description: 'Timed quiz — 30 minutes, 20 questions.',
     type: 'QUIZ', category: 'quiz',
@@ -82,6 +85,7 @@ export const ASSIGNMENTS: Assignment[] = [
   {
     id: '00000000-0000-0000-0000-000000000063',
     courseId: '00000000-0000-0000-0000-000000000032',
+    rubricId: null,
     title: 'Rhetorical Analysis Essay — "Letter from Birmingham Jail"',
     description: 'Write a 800–1000 word rhetorical analysis identifying MLK\'s persuasive strategies.',
     type: 'ESSAY', category: 'major',
@@ -95,6 +99,7 @@ export const ASSIGNMENTS: Assignment[] = [
   {
     id: '00000000-0000-0000-0000-000000000064',
     courseId: '00000000-0000-0000-0000-000000000033',
+    rubricId: null,
     title: 'Lab Report: Osmosis in Plant Cells',
     description: 'Write up your lab observations and conclusions in the standard CPS lab format.',
     type: 'LAB', category: 'lab',
@@ -154,8 +159,17 @@ export function getAssignmentsByStudent(studentId: string, courseIds: string[]):
     .sort((a, b) => (a.dueAt ?? '').localeCompare(b.dueAt ?? ''));
 }
 
+// Demo student roster for join — matches admin/users seed
+const DEMO_STUDENT_ROSTER: Record<string, { id: string; firstName: string; lastName: string; email: string }> = {
+  '00000000-0000-0000-0000-000000000001': { id: '00000000-0000-0000-0000-000000000001', firstName: 'Jordan',  lastName: 'Williams', email: 'student@cps.edu'  },
+  '00000000-0000-0000-0000-000000000005': { id: '00000000-0000-0000-0000-000000000005', firstName: 'Amara',   lastName: 'Johnson',  email: 'student2@cps.edu' },
+};
+
 export function getSubmissionsByAssignment(assignmentId: string): Submission[] {
-  return SUBMISSIONS.filter(s => s.assignmentId === assignmentId);
+  return SUBMISSIONS.filter(s => s.assignmentId === assignmentId).map(s => ({
+    ...s,
+    student: s.student ?? DEMO_STUDENT_ROSTER[s.studentId],
+  }));
 }
 
 export function getSubmissionsByStudent(studentId: string): Submission[] {

@@ -1,14 +1,15 @@
 /**
- * GET /api/grades?courseId=&studentId=
- *
- * Returns the gradebook view for a course (teacher) or the current student's
- * grades across all enrolled courses.
+ * GET   /api/grades?courseId=&studentId=  — gradebook / student grades
+ * POST  /api/grades                       — manually create/override a submission score
+ * PATCH /api/grades                       — update an existing submission score
  */
 
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
-import { can } from '@/lib/rbac/check';
-import { ok, forbidden, handleError } from '@/lib/api/response';
+import { can, assertCan } from '@/lib/rbac/check';
+import { ok, created, forbidden, badRequest, notFound, handleError } from '@/lib/api/response';
+import { parseBody } from '@/lib/api/validate';
 import { COURSES, getCoursesByStudent } from '@/lib/data/courses';
 import {
   ASSIGNMENTS, SUBMISSIONS, getAssignmentsByCourse,
@@ -75,5 +76,47 @@ export async function GET(request: NextRequest) {
       : 0;
 
     return ok({ studentId: targetId, overallNumeric: Math.round(overallNumeric * 10) / 10, courses: byCourse });
+  });
+}
+
+const scoreSchema = z.object({
+  submissionId:  z.string().min(1),
+  score:         z.number().min(0).max(10_000),
+  feedback:      z.string().max(2000).optional(),
+});
+
+export async function POST(request: NextRequest) {
+  return handleError(async () => {
+    const session = await requireSession();
+    assertCan(session, 'grade', 'write', 'school');
+
+    const body = await parseBody(request, scoreSchema);
+    const sub  = SUBMISSIONS.find(s => s.id === body.submissionId);
+    if (!sub) return notFound('Submission');
+
+    sub.score    = body.score;
+    sub.feedback = body.feedback ?? sub.feedback;
+    sub.gradedAt = new Date().toISOString();
+    sub.gradedBy = session.sub;
+
+    return created({ submission: sub });
+  });
+}
+
+export async function PATCH(request: NextRequest) {
+  return handleError(async () => {
+    const session = await requireSession();
+    assertCan(session, 'grade', 'write', 'school');
+
+    const body = await parseBody(request, scoreSchema);
+    const sub  = SUBMISSIONS.find(s => s.id === body.submissionId);
+    if (!sub) return notFound('Submission');
+
+    sub.score    = body.score;
+    sub.feedback = body.feedback ?? sub.feedback;
+    sub.gradedAt = new Date().toISOString();
+    sub.gradedBy = session.sub;
+
+    return ok({ submission: sub });
   });
 }
