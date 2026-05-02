@@ -49,7 +49,7 @@ export async function rateLimit(
     // Sliding log: zrangebyscore + zadd + expire in a pipeline
     const pipeline = client.pipeline();
     pipeline.zremrangebyscore(key, '-inf', windowStart);
-    pipeline.zadd(key, now, `${now}-${Math.random()}`);
+    pipeline.zadd(key, now, `${now}-${crypto.randomUUID().slice(0, 8)}`);
     pipeline.zcard(key);
     pipeline.expire(key, opts.windowSec);
     const results = await pipeline.exec() as Array<[Error | null, unknown]>;

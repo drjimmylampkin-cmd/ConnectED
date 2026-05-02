@@ -14,8 +14,19 @@
 export const runtime = 'nodejs';
 
 import { NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 
 type ServiceStatus = 'ok' | 'degraded' | 'down' | 'skipped';
+
+function safeError(context: string, err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  logger.error(`Health check failed: ${context}`, { error: msg });
+  // Return a category, not raw internals — avoids leaking DB connection strings, hostnames, etc.
+  if (/connect|ECONNREFUSED|timeout/i.test(msg)) return 'Connection failed';
+  if (/auth|credential|password|denied/i.test(msg)) return 'Authentication error';
+  if (/not found|ENOTFOUND/i.test(msg)) return 'Host not found';
+  return 'Service unavailable';
+}
 
 interface ServiceCheck { name: string; status: ServiceStatus; latencyMs?: number; error?: string }
 
@@ -30,7 +41,7 @@ async function checkDatabase(): Promise<ServiceCheck> {
     await db.$disconnect();
     return { name: 'database', status: 'ok', latencyMs: Date.now() - start };
   } catch (err) {
-    return { name: 'database', status: 'down', error: String(err), latencyMs: Date.now() - start };
+    return { name: 'database', status: 'down', error: safeError('database', err), latencyMs: Date.now() - start };
   }
 }
 
@@ -51,7 +62,7 @@ async function checkAI(): Promise<ServiceCheck> {
     });
     return { name: 'ai', status: 'ok', latencyMs: Date.now() - start };
   } catch (err) {
-    return { name: 'ai', status: 'degraded', error: String(err), latencyMs: Date.now() - start };
+    return { name: 'ai', status: 'degraded', error: safeError('ai', err), latencyMs: Date.now() - start };
   }
 }
 
@@ -67,7 +78,7 @@ async function checkRedis(): Promise<ServiceCheck> {
     await redis.quit();
     return { name: 'redis', status: 'ok', latencyMs: Date.now() - start };
   } catch (err) {
-    return { name: 'redis', status: 'degraded', error: String(err), latencyMs: Date.now() - start };
+    return { name: 'redis', status: 'degraded', error: safeError('redis', err), latencyMs: Date.now() - start };
   }
 }
 
