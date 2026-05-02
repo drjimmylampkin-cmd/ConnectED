@@ -1,65 +1,348 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   GraduationCap, LayoutDashboard, BookOpen, Users, Brain,
-  Video, Accessibility, Menu, X, LogOut, ChevronDown,
-  Sun, Moon, Palette, User, ShieldAlert, MessageSquare,
+  Video, Accessibility, Menu, X, LogOut,
+  Sun, Moon, Palette, User, ShieldAlert, Mail,
   Library, PenTool, Bell, ClipboardList, Calendar,
-  Zap, FileText, GraduationCap as EnrollIcon,
+  Zap, FileText, Search, ChevronRight, Users2,
 } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { LanguageSelector } from './LanguageSelector';
 import { useA11y } from '@/components/accessibility/A11yProvider';
 import { useSession } from '@/components/auth/SessionProvider';
 import { UserAvatar } from '@/components/profile/UserAvatar';
+import { CommandPalette } from '@/components/ui/CommandPalette';
 
-// All nav items with optional role guard (undefined = visible to all)
-const ALL_NAV_ITEMS = [
-  // Core
-  { href: '/student',          label: 'Dashboard',       icon: LayoutDashboard, roles: ['student', 'school_admin', 'super_admin'] },
-  { href: '/teacher',          label: 'Classroom',       icon: BookOpen,        roles: ['teacher', 'school_admin', 'super_admin'] },
-  { href: '/courses',          label: 'Courses',         icon: BookOpen,        roles: undefined },
-  { href: '/gradebook',        label: 'Gradebook',       icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
-  { href: '/parent',           label: 'Parent View',     icon: Users,           roles: ['parent', 'school_admin', 'super_admin'] },
-  { href: '/tutor',            label: 'AI Tutor',        icon: Brain,           roles: undefined },
-  // New features
-  { href: '/discussions',      label: 'Discussions',     icon: MessageSquare,   roles: undefined },
-  { href: '/video',            label: 'Live Video',      icon: Video,           roles: undefined },
-  { href: '/library',          label: 'Library',         icon: Library,         roles: undefined },
-  { href: '/writing-center',   label: 'Writing Center',  icon: PenTool,         roles: undefined },
-  { href: '/integrity',          label: 'Integrity',        icon: ShieldAlert,  roles: ['teacher', 'school_admin', 'super_admin'] },
-  // Communication & tools
-  { href: '/messages',           label: 'Messages',         icon: MessageSquare, roles: undefined },
-  { href: '/notifications',      label: 'Notifications',    icon: Bell,          roles: undefined },
-  { href: '/calendar',           label: 'Calendar',         icon: Calendar,      roles: undefined },
-  { href: '/attendance',         label: 'Attendance',       icon: ClipboardList, roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
-  { href: '/speedgrader',        label: 'SpeedGrader',      icon: Zap,           roles: ['teacher', 'school_admin', 'super_admin'] },
-  { href: '/progress-reports',   label: 'Progress Reports', icon: FileText,      roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
-  // Admin & settings
-  { href: '/admin/enrollment',   label: 'Enrollment',       icon: EnrollIcon,    roles: ['school_admin', 'super_admin'] },
-  { href: '/admin',              label: 'Admin',            icon: Users,         roles: ['school_admin', 'super_admin'] },
-  { href: '/accessibility-hub',  label: 'Accessibility',    icon: Accessibility, roles: undefined },
+type RoleName = 'super_admin' | 'school_admin' | 'teacher' | 'student' | 'parent' | 'counselor' | 'guest';
+
+interface NavItem {
+  href: string;
+  label: string;
+  parentLabel?: string;
+  icon: React.ElementType;
+  roles?: RoleName[];
+  exact?: boolean;
+  badge?: number;
+}
+
+interface NavGroup {
+  groupKey: 'core' | 'communication' | 'tools' | 'admin';
+  items: NavItem[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    groupKey: 'core',
+    items: [
+      { href: '/student',  label: 'Dashboard',   icon: LayoutDashboard, roles: ['student', 'school_admin', 'super_admin'],                    exact: true },
+      { href: '/teacher',  label: 'Classroom',   icon: BookOpen,        roles: ['teacher', 'school_admin', 'super_admin'],                    exact: true },
+      { href: '/courses',  label: 'Courses',     icon: BookOpen },
+      { href: '/gradebook',label: 'Gradebook',   icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
+      { href: '/parent',   label: 'Parent View', parentLabel: 'My Children', icon: Users, roles: ['parent', 'school_admin', 'super_admin'],     exact: true },
+      { href: '/counselor',label: 'Counselor',   icon: Users,           roles: ['counselor', 'school_admin', 'super_admin'],                   exact: true },
+    ],
+  },
+  {
+    groupKey: 'communication',
+    items: [
+      { href: '/messages',      label: 'Messages',      icon: Mail,           badge: 3 },
+      { href: '/discussions',   label: 'Discussions',   icon: Users2 },
+      { href: '/notifications', label: 'Notifications', icon: Bell,           badge: 7 },
+    ],
+  },
+  {
+    groupKey: 'tools',
+    items: [
+      { href: '/tutor',          label: 'AI Tutor',      icon: Brain },
+      { href: '/calendar',       label: 'Calendar',      icon: Calendar },
+      { href: '/library',        label: 'Library',       icon: Library },
+      { href: '/writing-center', label: 'Writing Center',icon: PenTool },
+      { href: '/video',          label: 'Live Video',    icon: Video },
+      { href: '/integrity',      label: 'Integrity',     icon: ShieldAlert,   roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/attendance',     label: 'Attendance',    icon: ClipboardList, roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/speedgrader',    label: 'SpeedGrader',   icon: Zap,           roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/progress-reports',label:'Progress Reports',icon: FileText,    roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+    ],
+  },
+  {
+    groupKey: 'admin',
+    items: [
+      { href: '/admin/enrollment', label: 'Enrollment', icon: GraduationCap, roles: ['school_admin', 'super_admin'] },
+      { href: '/admin',            label: 'Admin',      icon: Users,          roles: ['school_admin', 'super_admin'], exact: true },
+      { href: '/accessibility-hub',label: 'Accessibility', icon: Accessibility },
+    ],
+  },
 ];
 
+const GROUP_LABELS: Record<NavGroup['groupKey'], string> = {
+  core: 'Core',
+  communication: 'Communication',
+  tools: 'Tools',
+  admin: 'Admin',
+};
+
+function getHomeUrl(roles: string[]): string {
+  if (roles.includes('super_admin') || roles.includes('school_admin')) return '/admin';
+  if (roles.includes('teacher')) return '/teacher';
+  if (roles.includes('parent')) return '/parent';
+  if (roles.includes('counselor')) return '/counselor';
+  return '/student';
+}
+
+function getNavLabel(item: NavItem, userRoles: string[]): string {
+  if (item.href === '/parent' && item.parentLabel && userRoles.includes('parent') && !userRoles.some(r => ['school_admin', 'super_admin'].includes(r))) {
+    return item.parentLabel;
+  }
+  return item.label;
+}
+
+function formatBadge(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
+
 export function Sidebar({ locale }: { locale: string }) {
-  const [open, setOpen] = useState(false);
-  const pathname = usePathname();
-  const router   = useRouter();
+  const [open, setOpen]               = useState(false);
+  const [palettOpen, setPaletteOpen]  = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const pathname  = usePathname();
+  const router    = useRouter();
   const { settings, updateSettings } = useA11y();
   const { user, clear } = useSession();
 
-  const isDark = settings.colorScheme === 'dark' || (settings.colorScheme === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const userRoles: string[] = user?.roles ?? [];
 
-  const toggleDarkMode = () => {
+  const isDark = settings.colorScheme === 'dark' ||
+    (settings.colorScheme === 'system' && typeof window !== 'undefined' &&
+     window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const toggleDarkMode = useCallback(() => {
     updateSettings({ colorScheme: isDark ? 'light' : 'dark' });
-  };
+  }, [isDark, updateSettings]);
 
-  const isGlassLight = settings.theme === 'glass' && !isDark;
+  const homeUrl = getHomeUrl(userRoles);
+
+  // Global Cmd+K handler
+  useState(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setPaletteOpen(v => !v);
+      }
+    }
+    if (typeof window !== 'undefined') {
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }
+  });
+
+  function isActive(item: NavItem): boolean {
+    if (item.exact) return pathname === item.href;
+    return pathname === item.href || pathname.startsWith(item.href + '/');
+  }
+
+  function filterItems(items: NavItem[]): NavItem[] {
+    return items.filter(({ roles }) =>
+      !roles || !user || roles.some(r => userRoles.includes(r))
+    );
+  }
+
+  async function handleSignOut() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    clear();
+    router.push('/login');
+  }
+
+  const sidebarContent = (
+    <>
+      {/* Header: logo + search */}
+      <div
+        className="flex items-center justify-between p-4"
+        style={{ borderBottom: '1px solid var(--t-sidebar-border)' }}
+      >
+        <Link href={homeUrl} className="flex items-center gap-2" aria-label="ConnectED home" onClick={() => setOpen(false)}>
+          <GraduationCap className="w-7 h-7 text-cps-gold" />
+          <div>
+            <div className="font-bold text-base leading-tight">ConnectED</div>
+            <div className="text-[11px]" style={{ color: 'var(--t-sidebar-subtle)' }}>Chicago Public Schools</div>
+          </div>
+        </Link>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => { setPaletteOpen(true); setOpen(false); }}
+            className="touch-target rounded-lg transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            aria-label="Search (Cmd K)"
+            style={{ color: 'var(--t-sidebar-subtle)' }}
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            className="lg:hidden touch-target rounded-lg transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+            style={{ color: 'var(--t-sidebar-subtle)' }}
+            onClick={() => setOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Nav groups */}
+      <nav className="flex-1 p-3 overflow-y-auto" aria-label="Main">
+        {NAV_GROUPS.map((group, gi) => {
+          const visibleItems = filterItems(group.items);
+          if (visibleItems.length === 0) return null;
+          return (
+            <div key={group.groupKey} className={gi > 0 ? 'mt-4' : ''}>
+              <div
+                className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest"
+                style={{ color: 'var(--t-sidebar-subtle)', opacity: 0.6 }}
+                aria-hidden="true"
+              >
+                {GROUP_LABELS[group.groupKey]}
+              </div>
+              <div className="space-y-0.5">
+                {visibleItems.map(item => {
+                  const active = isActive(item);
+                  const Icon = item.icon;
+                  const label = getNavLabel(item, userRoles);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                      style={{
+                        background: active ? 'var(--t-sidebar-active)' : undefined,
+                        color: active ? 'var(--t-sidebar-text)' : 'var(--t-sidebar-subtle)',
+                      }}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate flex-1">{label}</span>
+                      {item.badge != null && item.badge > 0 && (
+                        <span className="nav-badge" aria-label={`${item.badge} unread`}>
+                          {formatBadge(item.badge)}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+
+      {/* Footer */}
+      <div className="p-3 space-y-1" style={{ borderTop: '1px solid var(--t-sidebar-border)' }}>
+        {/* Theme controls row */}
+        <div className="flex items-center gap-1">
+          <button
+            onClick={toggleDarkMode}
+            className="flex items-center gap-2 flex-1 px-3 py-2 rounded-lg text-sm transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+            style={{ color: 'var(--t-sidebar-subtle)' }}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {isDark ? 'Light' : 'Dark'}
+          </button>
+          <Link
+            href="/accessibility-hub"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+            style={{ color: 'var(--t-sidebar-subtle)' }}
+            aria-label="Theme settings"
+          >
+            <Palette className="w-4 h-4" />
+            Theme
+          </Link>
+        </div>
+
+        {/* Language selector */}
+        <div className="px-3">
+          <LanguageSelector currentLocale={locale} />
+        </div>
+
+        {/* Profile link */}
+        <Link
+          href="/profile"
+          onClick={() => setOpen(false)}
+          className="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          style={{ color: 'var(--t-sidebar-text)' }}
+          aria-label="View profile"
+        >
+          {user ? (
+            <UserAvatar firstName={user.firstName} lastName={user.lastName} size="md" />
+          ) : (
+            <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'var(--t-sidebar-hover)' }}>
+              <User className="w-4 h-4" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium truncate">
+              {user ? `${user.firstName} ${user.lastName}` : 'Loading…'}
+            </div>
+            <div className="text-[11px] truncate capitalize" style={{ color: 'var(--t-sidebar-subtle)' }}>
+              {user?.roles?.[0]?.replace(/_/g, ' ') ?? ''}
+            </div>
+          </div>
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
+        </Link>
+
+        {/* Sign out with confirmation dialog */}
+        <Dialog.Root open={signOutOpen} onOpenChange={setSignOutOpen}>
+          <Dialog.Trigger asChild>
+            <button
+              className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+              style={{ color: 'var(--t-sidebar-subtle)' }}
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              Sign out
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 bg-black/50 z-50" />
+            <Dialog.Content
+              className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-sm rounded-2xl p-6 shadow-xl"
+              style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}
+            >
+              <Dialog.Title className="text-base font-semibold mb-2" style={{ color: 'var(--t-text)' }}>
+                Sign out of ConnectED?
+              </Dialog.Title>
+              <Dialog.Description className="text-sm mb-5" style={{ color: 'var(--t-text-secondary)' }}>
+                You&apos;ll need to sign back in to continue.
+              </Dialog.Description>
+              <div className="flex gap-3 justify-end">
+                <Dialog.Close asChild>
+                  <button
+                    className="px-4 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-[var(--t-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    style={{ color: 'var(--t-text-secondary)', border: '1px solid var(--t-border)' }}
+                  >
+                    Cancel
+                  </button>
+                </Dialog.Close>
+                <button
+                  onClick={handleSignOut}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={{ background: 'var(--sem-danger-text)', '--tw-ring-color': 'var(--sem-danger-text)' } as React.CSSProperties}
+                >
+                  Sign out
+                </button>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    </>
+  );
 
   return (
     <>
+      {/* Mobile header — hamburger + logo only (no duplicate controls) */}
       <header
         className="lg:hidden fixed top-0 left-0 right-0 z-20 px-4 py-3 flex items-center justify-between themed-sidebar"
         style={{
@@ -68,25 +351,38 @@ export function Sidebar({ locale }: { locale: string }) {
           backdropFilter: settings.theme === 'glass' ? 'blur(24px)' : undefined,
         }}
       >
-        <button onClick={() => setOpen(true)} style={{ color: 'var(--t-text-secondary)' }} aria-label="Open navigation menu">
+        <button
+          onClick={() => setOpen(true)}
+          className="touch-target rounded-lg hover:bg-[var(--t-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          style={{ color: 'var(--t-text-secondary)' }}
+          aria-label="Open navigation menu"
+        >
           <Menu className="w-6 h-6" />
         </button>
         <div className="flex items-center gap-2">
-          <GraduationCap className="w-5 h-5" style={{ color: 'var(--accent)' }} />
+          <GraduationCap className="w-5 h-5" style={{ color: 'var(--accent)' }} aria-hidden="true" />
           <span className="font-bold text-sm" style={{ color: 'var(--accent)' }}>ConnectED</span>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={toggleDarkMode} className="p-1.5 rounded-lg" style={{ color: 'var(--t-text-secondary)' }} aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <LanguageSelector currentLocale={locale} />
-        </div>
+        <button
+          onClick={() => setPaletteOpen(true)}
+          className="touch-target rounded-lg hover:bg-[var(--t-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          style={{ color: 'var(--t-text-secondary)' }}
+          aria-label="Search (Cmd K)"
+        >
+          <Search className="w-5 h-5" />
+        </button>
       </header>
 
+      {/* Mobile overlay backdrop */}
       {open && (
-        <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setOpen(false)} role="presentation" />
+        <div
+          className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+          onClick={() => setOpen(false)}
+          role="presentation"
+        />
       )}
 
+      {/* Sidebar */}
       <aside
         id="main-nav"
         className={`fixed top-0 h-full z-40 w-64 flex flex-col transform transition-transform duration-200 themed-sidebar
@@ -103,127 +399,11 @@ export function Sidebar({ locale }: { locale: string }) {
           backdropFilter: settings.theme === 'glass' ? 'blur(24px) saturate(180%)' : settings.theme === 'neon' ? 'blur(20px)' : undefined,
         }}
       >
-        <div className="flex items-center justify-between p-4" style={{ borderBottom: '1px solid var(--t-sidebar-border)' }}>
-          <Link href="/student" className="flex items-center gap-2" aria-label="ConnectED home">
-            <GraduationCap className="w-7 h-7 text-cps-gold" />
-            <div>
-              <div className="font-bold text-base leading-tight">ConnectED</div>
-              <div className="text-[11px]" style={{ color: 'var(--t-sidebar-subtle)' }}>Chicago Public Schools</div>
-            </div>
-          </Link>
-          <button className="lg:hidden" style={{ color: 'var(--t-sidebar-subtle)' }} onClick={() => setOpen(false)} aria-label="Close navigation menu">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Main">
-          {ALL_NAV_ITEMS
-            .filter(({ roles }) =>
-              !roles || !user || roles.some(r => user.roles.includes(r as never)),
-            )
-            .map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(href + '/');
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-                style={{
-                  background: active ? 'var(--t-sidebar-active)' : undefined,
-                  color: active ? 'var(--t-sidebar-text)' : 'var(--t-sidebar-subtle)',
-                }}
-                onMouseEnter={e => {
-                  if (!active) (e.currentTarget as HTMLElement).style.background = 'var(--t-sidebar-hover)';
-                }}
-                onMouseLeave={e => {
-                  if (!active) (e.currentTarget as HTMLElement).style.background = '';
-                }}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 space-y-2" style={{ borderTop: '1px solid var(--t-sidebar-border)' }}>
-          <div className="flex items-center gap-1 px-1">
-            <button
-              onClick={toggleDarkMode}
-              className="flex items-center gap-2 flex-1 px-3 py-2 rounded-lg text-sm transition-colors"
-              style={{ color: 'var(--t-sidebar-subtle)' }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-sidebar-hover)')}
-              onMouseLeave={e => (e.currentTarget.style.background = '')}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              {isDark ? 'Light' : 'Dark'}
-            </button>
-            <Link
-              href="/accessibility-hub"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors"
-              style={{ color: 'var(--t-sidebar-subtle)' }}
-              onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-sidebar-hover)')}
-              onMouseLeave={e => (e.currentTarget.style.background = '')}
-              aria-label="Theme settings"
-            >
-              <Palette className="w-4 h-4" />
-              Theme
-            </Link>
-          </div>
-          <div className="px-3">
-            <LanguageSelector currentLocale={locale} />
-          </div>
-          <Link
-            href="/profile"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors"
-            style={{ color: 'var(--t-sidebar-text)' }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-sidebar-hover)')}
-            onMouseLeave={e => (e.currentTarget.style.background = '')}
-            aria-label="View profile"
-          >
-            {user ? (
-              <UserAvatar
-                firstName={user.firstName}
-                lastName={user.lastName}
-                size="md"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'var(--t-sidebar-hover)' }}>
-                <User className="w-4 h-4" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate">
-                {user ? `${user.firstName} ${user.lastName}` : 'Loading…'}
-              </div>
-              <div className="text-[11px] truncate capitalize" style={{ color: 'var(--t-sidebar-subtle)' }}>
-                {user?.roles?.[0]?.replace(/_/g, ' ') ?? ''}
-              </div>
-            </div>
-            <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
-          </Link>
-          <button
-            className="flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-colors"
-            style={{ color: 'var(--t-sidebar-subtle)' }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'var(--t-sidebar-hover)')}
-            onMouseLeave={e => (e.currentTarget.style.background = '')}
-            aria-label="Sign out"
-            onClick={async () => {
-              await fetch('/api/auth/logout', { method: 'POST' });
-              clear();
-              router.push('/login');
-            }}
-          >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            Sign out
-          </button>
-        </div>
+        {sidebarContent}
       </aside>
+
+      {/* Command palette */}
+      <CommandPalette open={palettOpen} onClose={() => setPaletteOpen(false)} />
     </>
   );
 }

@@ -19,7 +19,20 @@
     "parent": "ولي أمر",
     "tutor": "مدرس خصوصي",
     "live": "جلسات مباشرة",
-    "accessibility": "إمكانية الوصول"
+    "accessibility": "إمكانية الوصول",
+    "myChildren": "أطفالي",
+    "parentView": "عرض ولي الأمر",
+    "search": "البحث في ConnectED…",
+    "searchPlaceholder": "ابحث عن صفحات، دورات، واجبات…",
+    "signOutConfirmTitle": "تسجيل الخروج من ConnectED؟",
+    "signOutConfirmMessage": "ستحتاج إلى تسجيل الدخول مرة أخرى للمتابعة.",
+    "signOutConfirm": "تسجيل الخروج",
+    "groups": {
+      "core": "الرئيسية",
+      "communication": "التواصل",
+      "tools": "الأدوات",
+      "admin": "الإدارة"
+    }
   },
   "dashboard": {
     "welcome": "!مرحباً بعودتك، {name}",
@@ -36,7 +49,27 @@
     "daysLeft": "{count} يوم متبقي",
     "overdue": "{count} يوم متأخر",
     "addTask": "إضافة مهمة",
-    "markComplete": "تم الإنجاز"
+    "markComplete": "تم الإنجاز",
+    "myCourses": "دوراتي",
+    "viewGradebook": "عرض سجل الدرجات",
+    "noAssignmentsDue": "لا توجد واجبات — استمتع بيومك!",
+    "allCaughtUp": "أنت على المسار الصحيح! أضف مهاماً للبقاء منظماً.",
+    "noCoursesYet": "لا توجد دورات بعد. اطلب من معلمك رمز التسجيل.",
+    "unread": "جديد",
+    "viewAllAnnouncements": "عرض جميع الإعلانات",
+    "gpaTrend": "{direction} {points} نقطة من الشهر الماضي",
+    "gpaGoal": "الهدف: {goal}%",
+    "markRead": "تحديد كمقروء",
+    "dismiss": "رفض",
+    "priorityHigh": "عالية",
+    "priorityMedium": "متوسطة",
+    "priorityLow": "منخفضة",
+    "setPriority": "تحديد الأولوية",
+    "setDueDate": "تحديد تاريخ الاستحقاق",
+    "deleteTask": "حذف المهمة: {task}",
+    "taskOverdue": "متأخرة",
+    "completeCount": "{done} من {total} مكتملة",
+    "courseProgress": "تقدم الدورة: {value}%"
   },
   "teacher": {
     "myClasses": "فصولي",
@@ -118,5 +151,34 @@
     "autoTranslate": "ترجمة تلقائية",
     "showOriginal": "عرض الأصلي",
     "translated": "مترجم"
+  },
+  "login": {
+    "signIn": "تسجيل الدخول إلى حسابك",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "forgotPassword": "نسيت كلمة المرور؟",
+    "keepSignedIn": "البقاء متصلاً",
+    "signInButton": "تسجيل الدخول",
+    "signingIn": "جاري تسجيل الدخول…",
+    "orContinueWith": "أو تابع باستخدام",
+    "signInGoogle": "تسجيل الدخول باستخدام Google",
+    "signInMicrosoft": "تسجيل الدخول باستخدام Microsoft",
+    "emailError": "الرجاء إدخال بريد إلكتروني صحيح.",
+    "demoAccounts": "حسابات تجريبية",
+    "demoPassword": "كلمة المرور: {password} لجميع الحسابات",
+    "devOnly": "للمطورين فقط"
+  },
+  "counselor": {
+    "dashboard": "لوحة تحكم المرشد",
+    "caseload": "حالاتي",
+    "atRisk": "الطلاب في خطر",
+    "attendanceAlerts": "تنبيهات الحضور",
+    "upcomingCheckins": "المتابعات القادمة",
+    "scheduleCheckin": "جدولة متابعة",
+    "viewProfile": "عرض الملف",
+    "missedDays": "{count} يوم غياب",
+    "gpaAlert": "المعدل أقل من {threshold}",
+    "noAlerts": "لا توجد تنبيهات — جميع الطلاب على المسار الصحيح.",
+    "students": "{count} طالب"
   }
 }

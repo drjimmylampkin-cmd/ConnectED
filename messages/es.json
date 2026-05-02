@@ -19,7 +19,20 @@
     "parent": "Padre",
     "tutor": "Tutor",
     "live": "Sesiones en Vivo",
-    "accessibility": "Accesibilidad"
+    "accessibility": "Accesibilidad",
+    "myChildren": "Mis Hijos",
+    "parentView": "Vista de Padre",
+    "search": "Buscar en ConnectED…",
+    "searchPlaceholder": "Buscar páginas, cursos, tareas…",
+    "signOutConfirmTitle": "¿Cerrar sesión de ConnectED?",
+    "signOutConfirmMessage": "Deberás volver a iniciar sesión para continuar.",
+    "signOutConfirm": "Cerrar sesión",
+    "groups": {
+      "core": "Principal",
+      "communication": "Comunicación",
+      "tools": "Herramientas",
+      "admin": "Administración"
+    }
   },
   "dashboard": {
     "welcome": "¡Bienvenido, {name}!",
@@ -36,7 +49,27 @@
     "daysLeft": "{count}d restantes",
     "overdue": "{count}d atrasado",
     "addTask": "Agregar tarea",
-    "markComplete": "Marcar completa"
+    "markComplete": "Marcar completa",
+    "myCourses": "Mis Cursos",
+    "viewGradebook": "Ver Calificaciones",
+    "noAssignmentsDue": "No hay tareas — ¡disfruta tu día!",
+    "allCaughtUp": "¡Estás al día! Agrega tareas para mantenerte organizado.",
+    "noCoursesYet": "Aún no tienes cursos. Pide a tu maestro el código de inscripción.",
+    "unread": "Nuevo",
+    "viewAllAnnouncements": "Ver todos los anuncios",
+    "gpaTrend": "{direction} {points} pts del mes pasado",
+    "gpaGoal": "Meta: {goal}%",
+    "markRead": "Marcar como leído",
+    "dismiss": "Descartar",
+    "priorityHigh": "Alta",
+    "priorityMedium": "Media",
+    "priorityLow": "Baja",
+    "setPriority": "Establecer prioridad",
+    "setDueDate": "Establecer fecha límite",
+    "deleteTask": "Eliminar tarea: {task}",
+    "taskOverdue": "Vencida",
+    "completeCount": "{done} de {total} completas",
+    "courseProgress": "Progreso del curso: {value}%"
   },
   "teacher": {
     "myClasses": "Mis Clases",
@@ -118,5 +151,34 @@
     "autoTranslate": "Auto-traducir",
     "showOriginal": "Mostrar original",
     "translated": "Traducido"
+  },
+  "login": {
+    "signIn": "Inicia sesión en tu cuenta",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "forgotPassword": "¿Olvidaste tu contraseña?",
+    "keepSignedIn": "Mantener sesión iniciada",
+    "signInButton": "Iniciar sesión",
+    "signingIn": "Iniciando sesión…",
+    "orContinueWith": "o continúa con",
+    "signInGoogle": "Iniciar sesión con Google",
+    "signInMicrosoft": "Iniciar sesión con Microsoft",
+    "emailError": "Ingresa un correo electrónico válido.",
+    "demoAccounts": "CUENTAS DEMO",
+    "demoPassword": "Contraseña: {password} para todas las cuentas",
+    "devOnly": "SOLO DEV"
+  },
+  "counselor": {
+    "dashboard": "Panel del Orientador",
+    "caseload": "Mi Carga de Casos",
+    "atRisk": "Estudiantes en Riesgo",
+    "attendanceAlerts": "Alertas de Asistencia",
+    "upcomingCheckins": "Próximas Revisiones",
+    "scheduleCheckin": "Programar Revisión",
+    "viewProfile": "Ver Perfil",
+    "missedDays": "{count} días de ausencia",
+    "gpaAlert": "GPA por debajo de {threshold}",
+    "noAlerts": "Sin alertas — todos los estudiantes están al día.",
+    "students": "{count} estudiantes"
   }
 }
