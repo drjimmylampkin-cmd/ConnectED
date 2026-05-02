@@ -1,0 +1,10 @@
+.git
+.github
+.next
+node_modules
+*.md
+Dockerfile*
+.dockerignore
+.env*
+!.env.example
+prisma/migrations

@@ -9,7 +9,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken } from '@/lib/auth/jwt';
+import { verifyToken, hashTokenId } from '@/lib/auth/jwt';
 import { createSession, clearSession } from '@/lib/auth/session';
 import { resolvePermissions } from '@/lib/rbac/permissions';
 import { REFRESH_COOKIE } from '@/lib/auth/constants';
@@ -30,10 +30,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const payload = await verifyToken(refreshToken);
 
-    // TODO: verify refresh token is not revoked in DB
-    // const hashed = await hashTokenId(payload.jti);
-    // const session = await db.userSession.findUnique({ where: { refreshToken: hashed } });
-    // if (!session || session.revokedAt) throw new Error('Revoked');
+    // Verify refresh token has not been revoked
+    const hashed = await hashTokenId(payload.jti);
+    try {
+      const { db } = await import('@/lib/db');
+      const session = await db.userSession.findUnique({ where: { refreshToken: hashed } });
+      if (!session || session.revokedAt) throw new Error('Revoked');
+    } catch (dbErr) {
+      // If error message is 'Revoked', re-throw to force re-login
+      if (dbErr instanceof Error && dbErr.message === 'Revoked') throw dbErr;
+      // Otherwise DB is unavailable — allow refresh to proceed
+    }
 
     const permissions = resolvePermissions(payload.roles as RoleName[]);
 

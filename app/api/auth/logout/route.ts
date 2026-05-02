@@ -19,12 +19,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const payload = await verifyToken(token);
       const hashedJti = await hashTokenId(payload.jti);
 
-      // TODO: uncomment when DB is wired up
-      // await db.userSession.updateMany({
-      //   where: { token: hashedJti },
-      //   data: { revokedAt: new Date() },
-      // });
-      void hashedJti;
+      const { db } = await import('@/lib/db');
+      await db.userSession.updateMany({
+        where: { token: hashedJti },
+        data: { revokedAt: new Date() },
+      });
     }
   } catch {
     // Ignore — still clear cookies

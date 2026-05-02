@@ -14,13 +14,11 @@
  *   const users   = await db.user.findMany();       // unscoped (admin use)
  */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 // ─── types ───────────────────────────────────────────────────────────────────
 // Lightweight stand-in until @prisma/client is generated.
-// Replace `PrismaClientType` usages with the real `PrismaClient` import once
+// Replace `PrismaClientType` with the real `PrismaClient` import once
 // `npm run db:generate` has been executed.
-
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type PrismaClientType = any; // replaced by real type after prisma generate
 
 // ─── singleton ───────────────────────────────────────────────────────────────
@@ -90,10 +88,8 @@ const TENANT_MODELS = new Set([
 
 /**
  * Returns a Prisma client that automatically injects `schoolId` into every
- * CREATE/UPSERT/CREATEMANY on tenant-scoped models.
- *
- * Reads must still include `schoolId` explicitly — this prevents accidentally
- * reading cross-tenant data in admin queries.
+ * read (findMany/findFirst/findUnique/count) and write (create/upsert/createMany)
+ * on tenant-scoped models, preventing cross-tenant data leakage at the ORM layer.
  */
 export function withTenant(schoolId: string): PrismaClientType {
   return new Proxy(db, {
@@ -111,11 +107,25 @@ export function withTenant(schoolId: string): PrismaClientType {
           return (...args: any[]) => {
             const [queryArgs = {}] = args as [Record<string, any>?];
 
+            // ── Inject schoolId into reads ──────────────────────────────────
+            if (['findMany', 'findFirst', 'count', 'aggregate', 'groupBy'].includes(method)) {
+              queryArgs.where = { schoolId, ...queryArgs.where };
+            }
+
+            if (method === 'findUnique' || method === 'findUniqueOrThrow') {
+              // findUnique requires a unique where; add schoolId for extra safety
+              queryArgs.where = { ...queryArgs.where, schoolId };
+            }
+
+            // ── Inject schoolId into writes ─────────────────────────────────
             if (method === 'create' || method === 'upsert') {
               const data = (queryArgs.data ?? {}) as Record<string, any>;
               if (!('schoolId' in data)) {
                 queryArgs.data = { ...data, schoolId };
               }
+            }
+            if (method === 'updateMany' || method === 'deleteMany') {
+              queryArgs.where = { schoolId, ...queryArgs.where };
             }
             if (method === 'createMany') {
               const rows = Array.isArray(queryArgs.data) ? queryArgs.data : [queryArgs.data];

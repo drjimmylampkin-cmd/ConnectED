@@ -1,5 +1,6 @@
+import { memo } from 'react';
 import Link from 'next/link';
-import { BookOpen, Clock, Users, MapPin } from 'lucide-react';
+import { Clock, Users, MapPin } from 'lucide-react';
 import type { Course } from '@/lib/data/courses';
 
 const SUBJECT_COLORS: Record<string, { bg: string; fg: string }> = {
@@ -21,7 +22,7 @@ interface Props {
   showActions?: boolean;
 }
 
-export function CourseCard({ course, enrollmentCount, showActions = false }: Props) {
+export const CourseCard = memo(function CourseCard({ course, enrollmentCount, showActions = false }: Props) {
   const color = subjectColor(course.subject);
   const days  = [...new Set(course.schedule.map(s => s.day.slice(0, 3)))].join(' · ');
 
@@ -89,4 +90,4 @@ export function CourseCard({ course, enrollmentCount, showActions = false }: Pro
       </div>
     </Link>
   );
-}
+});

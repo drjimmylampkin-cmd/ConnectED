@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
+import { requireSession, AuthError } from '@/lib/auth/session';
 import { ok, err } from '@/lib/api/response';
 
 export const runtime = 'nodejs';
@@ -20,8 +20,7 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSession();
-    if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+    const session = await requireSession();
 
     const contentType = req.headers.get('content-type') ?? '';
     if (!contentType.includes('multipart/form-data')) {
@@ -45,12 +44,12 @@ export async function POST(req: NextRequest) {
 
     // In production: stream to S3/R2/GCS
     // const buffer = Buffer.from(await file.arrayBuffer());
-    // const key = `schools/${session.schoolId}/uploads/${session.userId}/${Date.now()}-${file.name}`;
+    // const key = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name}`;
     // await s3Client.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: buffer, ContentType: file.type }));
     // const url = `https://${process.env.CDN_HOST}/${key}`;
 
     // Demo: return a mock URL
-    const mockKey = `schools/${session.schoolId}/uploads/${session.userId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const mockKey = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const mockUrl = `/uploads/${mockKey}`;
 
     // Persist file metadata
@@ -59,7 +58,7 @@ export async function POST(req: NextRequest) {
       await db.uploadedFile.create({
         data: {
           schoolId: session.schoolId,
-          uploadedBy: session.userId,
+          uploadedBy: session.sub,
           filename: file.name,
           mimeType: file.type,
           sizeBytes: file.size,
@@ -79,6 +78,9 @@ export async function POST(req: NextRequest) {
       key: mockKey,
     }, 201);
   } catch (e) {
+    if (e instanceof AuthError) {
+      return NextResponse.json(err(e.message), { status: e.statusCode });
+    }
     const message = e instanceof Error ? e.message : 'Internal server error';
     return NextResponse.json(err(message), { status: 500 });
   }

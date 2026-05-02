@@ -166,6 +166,7 @@ model SchoolUser {
 
   @@unique([schoolId, userId])
   @@index([schoolId])
+  @@index([userId])
   @@map("school_users")
 }
 
@@ -360,6 +361,7 @@ model TeacherCourseMap {
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([teacherId, courseId])
+  @@index([courseId])
   @@map("teacher_course_maps")
 }
 
@@ -462,6 +464,7 @@ model ContentProgress {
   content     ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   @@unique([userId, contentId])
+  @@index([userId, status])
   @@map("content_progress")
 }
 
@@ -765,6 +768,7 @@ model UserAchievement {
   badge       Badge    @relation(fields: [badgeId], references: [id])
 
   @@unique([userId, badgeId])
+  @@index([userId])
   @@map("user_achievements")
 }
 
@@ -838,6 +842,7 @@ model Webhook {
 
   school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
+  @@index([schoolId])
   @@map("webhooks")
 }
 
@@ -926,6 +931,8 @@ model DiscussionUpvote {
 
   @@unique([userId, threadId])
   @@unique([userId, replyId])
+  @@index([threadId])
+  @@index([replyId])
   @@map("discussion_upvotes")
 }
 
@@ -940,6 +947,7 @@ model DiscussionAttachment {
 
   thread      DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
+  @@index([threadId])
   @@map("discussion_attachments")
 }
 

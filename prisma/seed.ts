@@ -1,10 +1,18 @@
 /**
- * Prisma seed — populates the database with Chicago Public Schools demo data.
+ * Development / demo seed — populates the database with demo accounts and
+ * Chicago Public Schools sample data.
  *
- * Run with:   npm run db:seed
+ * Run with:   npm run db:seed  (only in development or with DEMO_MODE=true)
+ *
+ * For production, run:  npx tsx prisma/seed.prod.ts
  *
  * Idempotent: uses upsert everywhere so it is safe to re-run on an existing DB.
  */
+
+if (process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
+  console.error('❌  Refusing to run dev seed in production. Use prisma/seed.prod.ts instead.');
+  process.exit(1);
+}
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { PrismaClient, EnrollmentStatus, AssignmentType, ContentType } =

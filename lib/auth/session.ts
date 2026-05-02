@@ -29,7 +29,7 @@ function cookieOpts(maxAge: number) {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     path: '/',
     maxAge,
   };
@@ -102,16 +102,19 @@ export interface CreateSessionInput {
 export async function createSession(
   input: CreateSessionInput,
   cookieWriter?: Pick<ResponseCookies, 'set'>,
-): Promise<{ accessToken: string; refreshToken: string; jti: string; hashedJti: string }> {
+): Promise<{ accessToken: string; refreshToken: string; jti: string; hashedJti: string; hashedRefreshJti: string }> {
   const jti = crypto.randomUUID();
   const hashedJti = await hashTokenId(jti);
+
+  const refreshJti = crypto.randomUUID();
+  const hashedRefreshJti = await hashTokenId(refreshJti);
 
   const accessToken = await signToken(
     { ...input, jti },
     TOKEN_TTL_SECONDS,
   );
   const refreshToken = await signToken(
-    { ...input, jti: crypto.randomUUID() },
+    { ...input, jti: refreshJti },
     REFRESH_TTL_SECONDS,
   );
 
@@ -123,7 +126,7 @@ export async function createSession(
     writer.set(SCHOOL_COOKIE, input.schoolId, cookieOpts(REFRESH_TTL_SECONDS));
   }
 
-  return { accessToken, refreshToken, jti, hashedJti };
+  return { accessToken, refreshToken, jti, hashedJti, hashedRefreshJti };
 }
 
 /**
@@ -132,7 +135,7 @@ export async function createSession(
 export async function clearSession(
   cookieWriter?: Pick<ResponseCookies, 'set'>,
 ): Promise<void> {
-  const expired = { httpOnly: true, secure: isProd, sameSite: 'lax' as const, path: '/', maxAge: 0 };
+  const expired = { httpOnly: true, secure: isProd, sameSite: 'strict' as const, path: '/', maxAge: 0 };
   const writer = cookieWriter ?? (await cookies() as unknown as Pick<ResponseCookies, 'set'>);
   writer.set(AUTH_COOKIE,    '', expired);
   writer.set(REFRESH_COOKIE, '', expired);
