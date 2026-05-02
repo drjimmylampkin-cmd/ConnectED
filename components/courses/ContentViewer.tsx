@@ -1,8 +1,33 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import DOMPurify from 'dompurify';
 import { FileText, Video, Music, File, Link2, CheckCircle, Clock } from 'lucide-react';
 import type { ContentItem } from '@/lib/data/courses';
+
+// Allowed YouTube embed origins — validated with URL parsing, not string includes
+const YOUTUBE_HOSTNAMES = new Set(['www.youtube.com', 'youtube.com', 'youtu.be', 'www.youtu.be']);
+
+function buildYouTubeEmbedUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (!YOUTUBE_HOSTNAMES.has(u.hostname)) return null;
+    // youtu.be/<id> short links
+    if (u.hostname === 'youtu.be' || u.hostname === 'www.youtu.be') {
+      const id = u.pathname.slice(1);
+      if (!id) return null;
+      return `https://www.youtube.com/embed/${id}`;
+    }
+    // youtube.com/watch?v=<id>
+    const id = u.searchParams.get('v');
+    if (id) return `https://www.youtube.com/embed/${id}`;
+    // Already an embed URL — return as-is if path starts with /embed/
+    if (u.pathname.startsWith('/embed/')) return `https://www.youtube.com${u.pathname}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const TYPE_ICON: Record<ContentItem['type'], React.ElementType> = {
   PAGE:       FileText,
@@ -86,6 +111,17 @@ export function ContentViewer({ items, completedIds = new Set(), onComplete }: P
 }
 
 function ContentPane({ item, onComplete }: { item: ContentItem; onComplete?: (id: string) => void }) {
+  // DOMPurify sanitization — memoised so it only re-runs when body changes
+  const safeHtml = useMemo(
+    () => (item.body ? DOMPurify.sanitize(item.body) : ''),
+    [item.body],
+  );
+
+  const embedUrl = useMemo(
+    () => (item.url ? buildYouTubeEmbedUrl(item.url) : null),
+    [item.url],
+  );
+
   return (
     <div className="p-6 h-full flex flex-col">
       <div className="flex items-start justify-between gap-4 mb-4">
@@ -106,16 +142,17 @@ function ContentPane({ item, onComplete }: { item: ContentItem; onComplete?: (id
           <div
             className="prose prose-sm max-w-none"
             style={{ color: 'var(--t-text)' }}
-            dangerouslySetInnerHTML={{ __html: item.body }}
+            dangerouslySetInnerHTML={{ __html: safeHtml }}
           />
         )}
         {item.type === 'VIDEO' && item.url && (
           <div className="aspect-video rounded-xl overflow-hidden bg-black">
-            {item.url.includes('youtube.com') || item.url.includes('youtu.be') ? (
+            {embedUrl ? (
               <iframe
-                src={item.url.replace('watch?v=', 'embed/')}
+                src={embedUrl}
                 className="w-full h-full"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-fullscreen"
                 allowFullScreen
                 title={item.title}
               />
