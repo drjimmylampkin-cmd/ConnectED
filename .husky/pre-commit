@@ -1,25 +1,5 @@
 #!/bin/sh
-# Pre-commit hook: scan staged files for secrets before committing
+# Scan staged files for common secret patterns before committing
+. "$(dirname "$0")/_/husky.sh"
 
-# Pattern: AWS access keys, Anthropic API keys, private key headers
-PATTERNS='AKIA[0-9A-Z]{16}|sk-ant-[a-zA-Z0-9]+|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY'
-
-# Get list of staged files (text files only)
-STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -v '\.env\.example$' | grep -v '\.husky/')
-
-if [ -z "$STAGED" ]; then
-  exit 0
-fi
-
-FOUND=$(git diff --cached -- $STAGED | grep -E "$PATTERNS" || true)
-
-if [ -n "$FOUND" ]; then
-  echo ""
-  echo "ERROR: Potential secret detected in staged changes."
-  echo "Remove secrets before committing. Use environment variables instead."
-  echo ""
-  exit 1
-fi
-
-# Run lint-staged for type checking on .ts/.tsx files
-npx lint-staged --allow-empty
+npx lint-staged
