@@ -29,7 +29,7 @@ function cookieOpts(maxAge: number) {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'strict' as const,
+    sameSite: 'lax' as const,
     path: '/',
     maxAge,
   };
@@ -135,7 +135,7 @@ export async function createSession(
 export async function clearSession(
   cookieWriter?: Pick<ResponseCookies, 'set'>,
 ): Promise<void> {
-  const expired = { httpOnly: true, secure: isProd, sameSite: 'strict' as const, path: '/', maxAge: 0 };
+  const expired = { httpOnly: true, secure: isProd, sameSite: 'lax' as const, path: '/', maxAge: 0 };
   const writer = cookieWriter ?? (await cookies() as unknown as Pick<ResponseCookies, 'set'>);
   writer.set(AUTH_COOKIE,    '', expired);
   writer.set(REFRESH_COOKIE, '', expired);

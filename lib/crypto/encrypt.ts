@@ -7,6 +7,10 @@
  * Key: ENCRYPTION_KEY env var — 32-byte hex string (64 hex chars).
  * Generate with:  openssl rand -hex 32
  *
+ * Key rotation: set ENCRYPTION_KEY_PREVIOUS to the old key when rotating.
+ * decrypt() will try the current key first, then fall back to the previous key.
+ * Re-encrypt values with the new key after migration is complete.
+ *
  * Never store raw plaintext for mfaSecret or Integration.config — always
  * pass these fields through encrypt() before writing and decrypt() after reading.
  */
@@ -15,11 +19,7 @@ const VERSION  = 'v1';
 const ALG      = { name: 'AES-GCM', length: 256 } as const;
 const IV_BYTES = 12; // 96-bit IV — NIST recommended for GCM
 
-function getKeyMaterial(): Uint8Array {
-  const hex = process.env.ENCRYPTION_KEY;
-  if (!hex || hex.length !== 64) {
-    throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)');
-  }
+function hexToBytes(hex: string): Uint8Array {
   const bytes = new Uint8Array(32);
   for (let i = 0; i < 32; i++) {
     bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
@@ -27,8 +27,25 @@ function getKeyMaterial(): Uint8Array {
   return bytes;
 }
 
-async function importKey(): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', getKeyMaterial(), ALG, false, ['encrypt', 'decrypt']);
+function getKeyMaterial(): Uint8Array {
+  const hex = process.env.ENCRYPTION_KEY;
+  if (!hex || hex.length !== 64) {
+    throw new Error('ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes)');
+  }
+  return hexToBytes(hex);
+}
+
+function getPreviousKeyMaterial(): Uint8Array | null {
+  const hex = process.env.ENCRYPTION_KEY_PREVIOUS;
+  if (!hex) return null;
+  if (hex.length !== 64) {
+    throw new Error('ENCRYPTION_KEY_PREVIOUS must be a 64-character hex string (32 bytes)');
+  }
+  return hexToBytes(hex);
+}
+
+async function importKey(material: Uint8Array): Promise<CryptoKey> {
+  return crypto.subtle.importKey('raw', material, ALG, false, ['encrypt', 'decrypt']);
 }
 
 function b64url(buf: ArrayBuffer | Uint8Array): string {
@@ -47,7 +64,7 @@ function fromB64url(s: string): Uint8Array {
  * string safe to store in the database.
  */
 export async function encrypt(plaintext: string): Promise<string> {
-  const key = await importKey();
+  const key = await importKey(getKeyMaterial());
   const iv  = crypto.getRandomValues(new Uint8Array(IV_BYTES));
 
   const encoded    = new TextEncoder().encode(plaintext);
@@ -61,18 +78,14 @@ export async function encrypt(plaintext: string): Promise<string> {
   return `${VERSION}:${b64url(iv)}:${b64url(tag)}:${b64url(body)}`;
 }
 
-/**
- * Decrypt a ciphertext string produced by encrypt().
- * Throws if the format is invalid, the tag doesn't match, or the key is wrong.
- */
-export async function decrypt(ciphertext: string): Promise<string> {
+async function decryptWithKey(ciphertext: string, keyMaterial: Uint8Array): Promise<string> {
   const parts = ciphertext.split(':');
   if (parts.length !== 4 || parts[0] !== VERSION) {
     throw new Error('Invalid ciphertext format');
   }
   const [, ivB64, tagB64, bodyB64] = parts;
 
-  const key    = await importKey();
+  const key    = await importKey(keyMaterial);
   const iv     = fromB64url(ivB64);
   const tag    = fromB64url(tagB64);
   const body   = fromB64url(bodyB64);
@@ -84,6 +97,23 @@ export async function decrypt(ciphertext: string): Promise<string> {
 
   const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, combined);
   return new TextDecoder().decode(plainBuf);
+}
+
+/**
+ * Decrypt a ciphertext string produced by encrypt().
+ * Tries the current ENCRYPTION_KEY first; falls back to ENCRYPTION_KEY_PREVIOUS
+ * to support zero-downtime key rotation.
+ * Throws if the format is invalid or no key can decrypt the value.
+ */
+export async function decrypt(ciphertext: string): Promise<string> {
+  try {
+    return await decryptWithKey(ciphertext, getKeyMaterial());
+  } catch (primaryErr) {
+    const prev = getPreviousKeyMaterial();
+    if (!prev) throw primaryErr;
+    // Try the previous key (rotation in progress)
+    return decryptWithKey(ciphertext, prev);
+  }
 }
 
 /**

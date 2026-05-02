@@ -10,9 +10,8 @@ import { can } from '@/lib/rbac/check';
 import { ok, notFound, forbidden, handleError } from '@/lib/api/response';
 import { parseBody } from '@/lib/api/validate';
 
-// ── In-memory user store (until Prisma is wired) ───────────────────────────────
-// Mirrors the seed data exactly so profile reads return real-looking data.
-const MOCK_USERS: Record<string, {
+// Demo fallback — only used when DATABASE_URL is absent (e.g. demo mode)
+const DEMO_USERS: Record<string, {
   id: string; email: string; firstName: string; lastName: string;
   displayName: string | null; avatarUrl: string | null; phone: string | null;
   locale: string; timezone: string; isActive: boolean;
@@ -39,6 +38,12 @@ const MOCK_USERS: Record<string, {
   },
 };
 
+const USER_SELECT = {
+  id: true, email: true, firstName: true, lastName: true,
+  displayName: true, avatarUrl: true, phone: true,
+  locale: true, timezone: true, isActive: true,
+};
+
 const patchSchema = z.object({
   firstName:   z.string().min(1).max(64).optional(),
   lastName:    z.string().min(1).max(64).optional(),
@@ -56,17 +61,20 @@ export async function GET(
     const session = await requireSession();
     const { id } = await params;
 
-    // Users can read their own profile; school_admin/super_admin can read any
     const isSelf  = session.sub === id;
     const isAdmin = can(session, 'user', 'read', 'school');
     if (!isSelf && !isAdmin) return forbidden();
 
-    const user = MOCK_USERS[id];
+    if (process.env.DATABASE_URL) {
+      const { db } = await import('@/lib/db');
+      const user = await db.user.findUnique({ where: { id }, select: USER_SELECT });
+      if (!user) return notFound('User');
+      return ok(user);
+    }
+
+    // Demo fallback
+    const user = DEMO_USERS[id];
     if (!user) return notFound('User');
-
-    // TODO: replace with real DB query
-    // const user = await db.user.findUnique({ where: { id }, select: { ... } });
-
     return ok(user);
   });
 }
@@ -85,14 +93,18 @@ export async function PATCH(
 
     const body = await parseBody(req, patchSchema);
 
-    const user = MOCK_USERS[id];
+    if (process.env.DATABASE_URL) {
+      const { db } = await import('@/lib/db');
+      const existing = await db.user.findUnique({ where: { id }, select: { id: true } });
+      if (!existing) return notFound('User');
+      const user = await db.user.update({ where: { id }, data: body, select: USER_SELECT });
+      return ok(user);
+    }
+
+    // Demo fallback
+    const user = DEMO_USERS[id];
     if (!user) return notFound('User');
-
-    // Apply updates in-memory (swap for db.user.update in production)
     Object.assign(user, body);
-
-    // TODO: await db.user.update({ where: { id }, data: body });
-
     return ok(user);
   });
 }

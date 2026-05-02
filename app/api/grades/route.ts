@@ -19,6 +19,7 @@ const querySchema = z.object({
 
 type AssignmentRow = {
   id: string;
+  courseId: string;
   title: string;
   type: string;
   category: string;
@@ -129,26 +130,38 @@ export async function GET(request: NextRequest) {
       include: { course: { select: { id: true, title: true, subject: true } } },
     });
 
-    const byCourse = await Promise.all(
-      enrollments.map(async (enr: { course: { id: string; title: string; subject: string } }) => {
-        const course       = enr.course;
-        const assignments  = await db.assignment.findMany({
-          where: { courseId: course.id, isPublished: true },
-        });
-        const courseSubs   = await db.submission.findMany({
-          where: { studentId: targetId, assignmentId: { in: assignments.map((a: AssignmentRow) => a.id) } },
-        });
-        const { numeric, letter, byCategory } = computeGrade(courseSubs, assignments);
-        return {
-          course: { id: course.id, title: course.title, subject: course.subject },
-          numeric, letter, byCategory,
-          assignments: assignments.map((a: AssignmentRow) => ({
-            ...a,
-            submission: courseSubs.find((s: SubmissionRow) => s.assignmentId === a.id) ?? null,
-          })),
-        };
-      }),
-    );
+    // Batch: 1 query for all assignments + 1 query for all submissions (no N+1)
+    const courseIds = enrollments.map((enr: { course: { id: string } }) => enr.course.id);
+    const allAssignments = await db.assignment.findMany({
+      where: { courseId: { in: courseIds }, isPublished: true },
+    });
+    const allSubs = await db.submission.findMany({
+      where: { studentId: targetId, assignmentId: { in: allAssignments.map((a: AssignmentRow) => a.id) } },
+    });
+
+    const assignmentsByCourse = new Map<string, AssignmentRow[]>();
+    for (const a of allAssignments) {
+      const list = assignmentsByCourse.get(a.courseId) ?? [];
+      list.push(a);
+      assignmentsByCourse.set(a.courseId, list);
+    }
+    const subsByAssignment = new Map<string, SubmissionRow>();
+    for (const s of allSubs) subsByAssignment.set(s.assignmentId, s);
+
+    const byCourse = enrollments.map((enr: { course: { id: string; title: string; subject: string } }) => {
+      const course      = enr.course;
+      const assignments = assignmentsByCourse.get(course.id) ?? [];
+      const courseSubs  = assignments.map((a) => subsByAssignment.get(a.id)).filter(Boolean) as SubmissionRow[];
+      const { numeric, letter, byCategory } = computeGrade(courseSubs, assignments);
+      return {
+        course: { id: course.id, title: course.title, subject: course.subject },
+        numeric, letter, byCategory,
+        assignments: assignments.map((a: AssignmentRow) => ({
+          ...a,
+          submission: subsByAssignment.get(a.id) ?? null,
+        })),
+      };
+    });
 
     const graded         = byCourse.filter(c => c.numeric > 0);
     const overallNumeric = graded.length > 0

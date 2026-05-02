@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clearSession } from '@/lib/auth/session';
 import { verifyToken, hashTokenId } from '@/lib/auth/jwt';
 import { AUTH_COOKIE } from '@/lib/auth/constants';
+import { logger } from '@/lib/logger';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.json({ ok: true });
@@ -20,10 +21,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const hashedJti = await hashTokenId(payload.jti);
 
       const { db } = await import('@/lib/db');
+
       await db.userSession.updateMany({
         where: { token: hashedJti },
         data: { revokedAt: new Date() },
       });
+
+      // L1: Write logout to audit log
+      await db.auditLog.create({
+        data: {
+          userId: payload.sub,
+          action: 'auth.logout',
+          resourceType: 'session',
+          resourceId: hashedJti,
+          schoolId: payload.schoolId ?? null,
+          ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null,
+          userAgent: request.headers.get('user-agent') ?? null,
+        },
+      }).catch((e: unknown) =>
+        logger.warn('Failed to write logout audit log', { userId: payload.sub, error: String(e) }),
+      );
     }
   } catch {
     // Ignore — still clear cookies

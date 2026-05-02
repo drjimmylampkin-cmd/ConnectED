@@ -92,6 +92,9 @@ const TENANT_MODELS = new Set([
  * on tenant-scoped models, preventing cross-tenant data leakage at the ORM layer.
  */
 export function withTenant(schoolId: string): PrismaClientType {
+  // M7: Assert schoolId is non-empty to prevent accidentally unscoped queries
+  if (!schoolId) throw new Error('withTenant() called with empty schoolId — tenant scope required');
+
   return new Proxy(db, {
     get(target, prop: string) {
       const modelDelegate = target[prop];

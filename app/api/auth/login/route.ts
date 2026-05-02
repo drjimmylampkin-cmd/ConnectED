@@ -13,6 +13,7 @@ import { createSession } from '@/lib/auth/session';
 import { resolvePermissions } from '@/lib/rbac/permissions';
 import { TOKEN_TTL_SECONDS } from '@/lib/auth/constants';
 import { rateLimit } from '@/lib/rate-limit';
+import { logger } from '@/lib/logger';
 import type { RoleName } from '@/types/auth';
 
 // ── NOTE ─────────────────────────────────────────────────────────────────────
@@ -97,7 +98,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   // Rate limit: 10 attempts per IP per 15 minutes
-  const ip  = (request.headers.get('x-forwarded-for') ?? '127.0.0.1').split(',')[0].trim();
+  const rawIp = (request.headers.get('x-forwarded-for') ?? '127.0.0.1').split(',')[0].trim();
+  const ip = /^[\d.:a-f]+$/i.test(rawIp) ? rawIp : '127.0.0.1';
   const rl  = await rateLimit('login', ip, { limit: 10, windowSec: 900 });
   if (!rl.allowed) {
     return NextResponse.json(
@@ -159,8 +161,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         expiresAt: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
       },
     });
-  } catch {
-    // Non-fatal: session still works via cookie even if DB record missing
+  } catch (e) {
+    logger.warn('Session persist failed — audit trail incomplete', {
+      userId: user.id,
+      error: e instanceof Error ? e.message : String(e),
+    });
   }
 
   return response;

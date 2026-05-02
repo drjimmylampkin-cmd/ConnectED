@@ -13,6 +13,7 @@ export interface RateLimitResult {
   allowed:    boolean;
   remaining:  number;
   resetAt:    number; // unix seconds
+  retryAfter: number; // seconds until the window resets (for Retry-After header)
 }
 
 function getRedisClient() {
@@ -36,7 +37,7 @@ export async function rateLimit(
 ): Promise<RateLimitResult> {
   const client = redis();
   if (!client) {
-    return { allowed: true, remaining: opts.limit - 1, resetAt: 0 };
+    return { allowed: true, remaining: opts.limit - 1, resetAt: 0, retryAfter: 0 };
   }
 
   const key     = `rl:${namespace}:${identifier}`;
@@ -53,13 +54,14 @@ export async function rateLimit(
     pipeline.expire(key, opts.windowSec);
     const results = await pipeline.exec() as Array<[Error | null, unknown]>;
 
-    const count     = (results[2]?.[1] as number) ?? 0;
-    const remaining = Math.max(0, opts.limit - count);
-    const allowed   = count <= opts.limit;
+    const count      = (results[2]?.[1] as number) ?? 0;
+    const remaining  = Math.max(0, opts.limit - count);
+    const allowed    = count <= opts.limit;
+    const retryAfter = allowed ? 0 : Math.max(0, resetAt - now);
 
-    return { allowed, remaining, resetAt };
+    return { allowed, remaining, resetAt, retryAfter };
   } catch {
     // Redis unavailable — fail open to avoid blocking logins
-    return { allowed: true, remaining: opts.limit - 1, resetAt };
+    return { allowed: true, remaining: opts.limit - 1, resetAt, retryAfter: 0 };
   }
 }

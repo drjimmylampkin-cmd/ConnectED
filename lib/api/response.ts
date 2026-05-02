@@ -8,6 +8,8 @@
 import { NextResponse } from 'next/server';
 import { AuthorizationError } from '@/lib/rbac/check';
 import { AuthError } from '@/lib/auth/session';
+import { ValidationError } from '@/lib/api/validate';
+import { logger } from '@/lib/logger';
 
 // ─── success ─────────────────────────────────────────────────────────────────
 
@@ -71,16 +73,26 @@ export function err(message: string, details?: unknown): { ok: false; error: str
 export async function handleError(fn: () => Promise<NextResponse>): Promise<NextResponse> {
   try {
     return await fn();
-  } catch (err) {
-    if (err instanceof AuthError) {
-      return err.statusCode === 401 ? unauthorized(err.message) : forbidden(err.message);
+  } catch (e) {
+    if (e instanceof ValidationError) {
+      return NextResponse.json(
+        { ok: false, error: e.message, issues: e.issues },
+        { status: 400 },
+      );
     }
-    if (err instanceof AuthorizationError) {
-      return forbidden(err.message);
+    if (e instanceof AuthError) {
+      if (e.statusCode === 403) {
+        logger.warn('Authorization denied', { message: e.message });
+      }
+      return e.statusCode === 401 ? unauthorized(e.message) : forbidden(e.message);
     }
-    if (process.env.NODE_ENV === 'development') {
-      console.error('[API Error]', err);
+    if (e instanceof AuthorizationError) {
+      logger.warn('Authorization denied', { message: e.message });
+      return forbidden(e.message);
     }
+    logger.error('Unhandled API error', {
+      error: e instanceof Error ? e.message : String(e),
+    });
     return serverError();
   }
 }

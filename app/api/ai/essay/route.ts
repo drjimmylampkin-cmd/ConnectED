@@ -54,13 +54,18 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!isAIEnabled()) {
     const stream = new ReadableStream({
       async start(controller) {
-        const words = DEMO_FEEDBACK.split(' ');
-        for (const w of words) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
-          await new Promise(r => setTimeout(r, 20));
+        try {
+          const words = DEMO_FEEDBACK.split(' ');
+          for (const w of words) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
+            await new Promise(r => setTimeout(r, 20));
+          }
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
+        } catch {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', text: 'Stream error' })}\n\n`));
+        } finally {
+          controller.close();
         }
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
-        controller.close();
       },
     });
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });

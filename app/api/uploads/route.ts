@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, AuthError } from '@/lib/auth/session';
+import { rateLimit } from '@/lib/rate-limit';
+import { logger } from '@/lib/logger';
 import { ok, err } from '@/lib/api/response';
 
 export const runtime = 'nodejs';
@@ -22,9 +24,27 @@ export async function POST(req: NextRequest) {
   try {
     const session = await requireSession();
 
+    // H6: Rate limit uploads per user
+    const rl = await rateLimit('upload', session.sub, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Upload rate limit exceeded. Try again later.'), {
+        status: 429,
+        headers: { 'Retry-After': String(rl.resetAt - Math.floor(Date.now() / 1000)) },
+      });
+    }
+
     const contentType = req.headers.get('content-type') ?? '';
     if (!contentType.includes('multipart/form-data')) {
       return NextResponse.json(err('Expected multipart/form-data'), { status: 400 });
+    }
+
+    // H4: Reject oversized uploads before parsing the body
+    const contentLength = req.headers.get('content-length');
+    if (contentLength && parseInt(contentLength, 10) > MAX_FILE_BYTES) {
+      return NextResponse.json(
+        err(`Request too large. Maximum size is ${MAX_FILE_BYTES / 1024 / 1024} MB`),
+        { status: 413 },
+      );
     }
 
     const formData = await req.formData();
@@ -39,7 +59,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      return NextResponse.json(err(`File type "${file.type}" is not allowed`), { status: 415 });
+      return NextResponse.json(err('File type not allowed'), { status: 415 });
     }
 
     // In production: stream to S3/R2/GCS
@@ -66,8 +86,13 @@ export async function POST(req: NextRequest) {
           url: mockUrl,
         },
       });
-    } catch {
-      // Non-fatal if DB write fails (schema may not have UploadedFile yet)
+    } catch (e) {
+      // H3: Log metadata write failure (non-fatal — upload succeeded)
+      logger.warn('Failed to persist upload metadata', {
+        userId: session.sub,
+        filename: file.name,
+        error: e instanceof Error ? e.message : String(e),
+      });
     }
 
     return ok({
@@ -81,7 +106,8 @@ export async function POST(req: NextRequest) {
     if (e instanceof AuthError) {
       return NextResponse.json(err(e.message), { status: e.statusCode });
     }
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    // M4: Return generic message — never leak internal error details
+    logger.error('Upload failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Upload failed'), { status: 500 });
   }
 }
