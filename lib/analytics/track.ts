@@ -10,6 +10,8 @@
  *   course.enroll    ai.tutor_message    user.login
  */
 
+import { logger } from '@/lib/logger';
+
 export interface AnalyticsEvent {
   event:      string;
   userId:     string;
@@ -19,14 +21,14 @@ export interface AnalyticsEvent {
   occurredAt: string;
 }
 
-// ─── in-memory buffer (until a real pipeline / ClickHouse is wired) ──────────
+// ─── in-memory fallback (used when DB unavailable) ────────────────────────────
 
 const EVENT_BUFFER: AnalyticsEvent[] = [];
-const MAX_BUFFER = 10_000;
+const MAX_BUFFER = 1_000;
 
 /**
- * Server-side event ingestion.
- * In production, replace the buffer push with a BullMQ job or direct Prisma insert.
+ * Server-side event ingestion. Writes to the DB asynchronously.
+ * Falls back to the in-memory buffer when the DB is unavailable.
  */
 export function track(
   event: string,
@@ -44,20 +46,29 @@ export function track(
     occurredAt: new Date().toISOString(),
   };
 
-  if (EVENT_BUFFER.length >= MAX_BUFFER) EVENT_BUFFER.shift(); // rolling window
-  EVENT_BUFFER.push(entry);
+  logger.debug('analytics.track', { event, userId, schoolId });
 
-  // TODO: replace with:
-  // await db.analyticsEvent.create({ data: entry });
-  // or:  await analyticsQueue.add('track', entry);
-
-  if (process.env.NODE_ENV === 'development') {
-    console.debug('[analytics]', event, properties);
-  }
+  // Fire-and-forget DB write
+  import('@/lib/db').then(({ db }) => {
+    return db.analyticsEvent.create({
+      data: {
+        schoolId,
+        userId,
+        sessionId: sessionId ?? null,
+        event,
+        properties,
+        occurredAt: new Date(entry.occurredAt),
+      },
+    });
+  }).catch(() => {
+    // DB unavailable — buffer in memory
+    if (EVENT_BUFFER.length >= MAX_BUFFER) EVENT_BUFFER.shift();
+    EVENT_BUFFER.push(entry);
+  });
 }
 
-/** Read buffered events — for the admin analytics dashboard. */
-export function getEvents(filters?: {
+/** Read buffered events (fallback only — prefer DB queries in production). */
+export function getBufferedEvents(filters?: {
   schoolId?: string;
   userId?:   string;
   event?:    string;
@@ -82,9 +93,9 @@ export function trackClient(
 ): void {
   if (typeof window === 'undefined') return;
   void fetch('/api/analytics/events', {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ event, properties }),
+    method:    'POST',
+    headers:   { 'Content-Type': 'application/json' },
+    body:      JSON.stringify({ event, properties }),
     keepalive: true,
   }).catch(() => {/* swallow */});
 }

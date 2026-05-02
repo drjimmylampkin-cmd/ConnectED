@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
+import { logger } from '@/lib/logger';
 
 const bodySchema = z.object({
   text:        z.string().min(50).max(10_000),
@@ -54,13 +55,18 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!isAIEnabled()) {
     const stream = new ReadableStream({
       async start(controller) {
-        const words = DEMO_FEEDBACK.split(' ');
-        for (const w of words) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
-          await new Promise(r => setTimeout(r, 20));
+        try {
+          const words = DEMO_FEEDBACK.split(' ');
+          for (const w of words) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
+            await new Promise(r => setTimeout(r, 20));
+          }
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
+        } catch {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', text: 'Stream error' })}\n\n`));
+        } finally {
+          controller.close();
         }
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
-        controller.close();
       },
     });
     return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
@@ -87,7 +93,8 @@ export async function POST(request: NextRequest): Promise<Response> {
         }
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
       } catch (err) {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', text: String(err) })}\n\n`));
+        logger.error('AI essay stream failed', { error: err instanceof Error ? err.message : String(err) });
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', text: 'Essay analysis failed. Please try again.' })}\n\n`));
       } finally {
         controller.close();
       }

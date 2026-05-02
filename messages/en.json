@@ -19,7 +19,20 @@
     "parent": "Parent",
     "tutor": "Tutor",
     "live": "Live Sessions",
-    "accessibility": "Accessibility"
+    "accessibility": "Accessibility",
+    "myChildren": "My Children",
+    "parentView": "Parent View",
+    "search": "Search ConnectED…",
+    "searchPlaceholder": "Search pages, courses, assignments…",
+    "signOutConfirmTitle": "Sign out of ConnectED?",
+    "signOutConfirmMessage": "You'll need to sign back in to continue.",
+    "signOutConfirm": "Sign out",
+    "groups": {
+      "core": "Core",
+      "communication": "Communication",
+      "tools": "Tools",
+      "admin": "Admin"
+    }
   },
   "dashboard": {
     "welcome": "Welcome back, {name}!",
@@ -36,7 +49,27 @@
     "daysLeft": "{count}d left",
     "overdue": "{count}d overdue",
     "addTask": "Add task",
-    "markComplete": "Mark complete"
+    "markComplete": "Mark complete",
+    "myCourses": "My Courses",
+    "viewGradebook": "View Gradebook",
+    "noAssignmentsDue": "No assignments due — enjoy your day!",
+    "allCaughtUp": "You're all caught up! Add tasks to stay organized.",
+    "noCoursesYet": "No courses yet. Ask your teacher for an enrollment code.",
+    "unread": "New",
+    "viewAllAnnouncements": "View all announcements",
+    "gpaTrend": "{direction} {points} pts from last month",
+    "gpaGoal": "Goal: {goal}%",
+    "markRead": "Mark as read",
+    "dismiss": "Dismiss",
+    "priorityHigh": "High",
+    "priorityMedium": "Medium",
+    "priorityLow": "Low",
+    "setPriority": "Set priority",
+    "setDueDate": "Set due date",
+    "deleteTask": "Delete task: {task}",
+    "taskOverdue": "Overdue",
+    "completeCount": "{done} of {total} complete",
+    "courseProgress": "Course progress: {value}%"
   },
   "teacher": {
     "myClasses": "My Classes",
@@ -118,5 +151,34 @@
     "autoTranslate": "Auto-translate",
     "showOriginal": "Show original",
     "translated": "Translated"
+  },
+  "login": {
+    "signIn": "Sign in to your account",
+    "email": "Email address",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "keepSignedIn": "Keep me signed in",
+    "signInButton": "Sign in",
+    "signingIn": "Signing in…",
+    "orContinueWith": "or continue with",
+    "signInGoogle": "Sign in with Google",
+    "signInMicrosoft": "Sign in with Microsoft",
+    "emailError": "Please enter a valid email address.",
+    "demoAccounts": "DEMO ACCOUNTS",
+    "demoPassword": "Password: {password} for all accounts",
+    "devOnly": "DEV ONLY"
+  },
+  "counselor": {
+    "dashboard": "Counselor Dashboard",
+    "caseload": "My Caseload",
+    "atRisk": "At-Risk Students",
+    "attendanceAlerts": "Attendance Alerts",
+    "upcomingCheckins": "Upcoming Check-ins",
+    "scheduleCheckin": "Schedule Check-in",
+    "viewProfile": "View Profile",
+    "missedDays": "{count} days missed",
+    "gpaAlert": "GPA below {threshold}",
+    "noAlerts": "No alerts — all students on track.",
+    "students": "{count} students"
   }
 }

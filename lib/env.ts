@@ -1,0 +1,79 @@
+/**
+ * Startup environment validation.
+ *
+ * Import this module in app/layout.tsx (or any server entry point) so
+ * missing / malformed env vars surface at boot, not at runtime.
+ *
+ * Usage:
+ *   import '@/lib/env';   // throws at module-load time if validation fails
+ *
+ * Add new required vars here as the application grows.
+ */
+
+interface EnvVar {
+  name:     string;
+  required: boolean;
+  validate?: (v: string) => boolean;
+  hint:     string;
+}
+
+const VARS: EnvVar[] = [
+  {
+    name: 'DATABASE_URL',
+    required: true,
+    validate: (v) => v.startsWith('postgresql://') || v.startsWith('postgres://'),
+    hint: 'Must be a valid PostgreSQL connection string.',
+  },
+  {
+    name: 'JWT_SECRET',
+    required: true,
+    validate: (v) => v.length >= 32,
+    hint: 'Must be at least 32 characters. Generate with: openssl rand -hex 32',
+  },
+  {
+    name: 'ENCRYPTION_KEY',
+    required: true,
+    validate: (v) => /^[0-9a-f]{64}$/i.test(v),
+    hint: 'Must be a 64-character hex string (32 bytes). Generate with: openssl rand -hex 32',
+  },
+  {
+    name: 'NEXTAUTH_URL',
+    required: process.env.NODE_ENV === 'production',
+    validate: (v) => v.startsWith('https://') || v.startsWith('http://'),
+    hint: 'Must be the canonical app URL (e.g. https://connected.example.com).',
+  },
+  {
+    name: 'REDIS_URL',
+    required: false,
+    validate: (v) => v.startsWith('redis://') || v.startsWith('rediss://'),
+    hint: 'Optional. Required for rate-limiting. Format: redis[s]://[:password@]host[:port]',
+  },
+];
+
+function validateEnv(): void {
+  // Only validate server-side
+  if (typeof window !== 'undefined') return;
+
+  const errors: string[] = [];
+
+  for (const v of VARS) {
+    const val = process.env[v.name];
+
+    if (!val) {
+      if (v.required) errors.push(`  Missing: ${v.name} — ${v.hint}`);
+      continue;
+    }
+
+    if (v.validate && !v.validate(val)) {
+      errors.push(`  Invalid: ${v.name} — ${v.hint}`);
+    }
+  }
+
+  if (errors.length > 0) {
+    const msg = ['', '❌  Environment validation failed:', ...errors, ''].join('\n');
+    throw new Error(msg);
+  }
+}
+
+// Run once at import time
+validateEnv();

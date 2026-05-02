@@ -325,9 +325,48 @@ body {
   border-radius: 4px;
   font-weight: 600;
   text-decoration: none;
+  outline: 3px solid white;
+  outline-offset: 2px;
 }
 .skip-link:focus {
   top: 16px;
+}
+
+/* Touch-friendly minimum target size (WCAG 2.5.5) */
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Command palette overlay */
+.command-palette-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 15vh;
+}
+
+/* Notification badge */
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #ef4444;
+  color: white;
+  line-height: 1;
 }
 
 [dir="rtl"] .sidebar { right: 0; left: auto; }

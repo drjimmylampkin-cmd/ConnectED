@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { SessionProvider } from '@/components/auth/SessionProvider';
 import { isRtl } from '@/lib/i18n/config';
 import './globals.css';
+import '@/lib/env';
 
 export const metadata: Metadata = {
   title: 'ConnectED — Chicago Public Schools LMS',

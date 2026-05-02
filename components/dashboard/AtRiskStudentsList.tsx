@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -25,7 +26,7 @@ const TIER_VARIANT: Record<string, 'danger' | 'warning' | 'default' | 'success'>
   low: 'success',
 };
 
-export function AtRiskStudentsList({ students, onViewStudent }: AtRiskStudentsListProps) {
+export const AtRiskStudentsList = memo(function AtRiskStudentsList({ students, onViewStudent }: AtRiskStudentsListProps) {
   const sorted = [...students].sort((a, b) => b.score - a.score);
 
   return (
@@ -98,4 +99,4 @@ export function AtRiskStudentsList({ students, onViewStudent }: AtRiskStudentsLi
       )}
     </Card>
   );
-}
+});

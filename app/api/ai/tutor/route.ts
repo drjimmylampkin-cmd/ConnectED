@@ -126,8 +126,8 @@ export async function POST(request: NextRequest): Promise<Response> {
           model:      AI_MODEL,
           max_tokens: MAX_TOKENS.tutor,
           system: [
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            { type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } } as any,
+            // cache_control is a prompt-caching preview field not yet in the SDK types
+            { type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } } as { type: 'text'; text: string },
           ],
           messages,
         });

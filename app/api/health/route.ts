@@ -14,8 +14,19 @@
 export const runtime = 'nodejs';
 
 import { NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
 
 type ServiceStatus = 'ok' | 'degraded' | 'down' | 'skipped';
+
+function safeError(context: string, err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  logger.error(`Health check failed: ${context}`, { error: msg });
+  // Return a category, not raw internals — avoids leaking DB connection strings, hostnames, etc.
+  if (/connect|ECONNREFUSED|timeout/i.test(msg)) return 'Connection failed';
+  if (/auth|credential|password|denied/i.test(msg)) return 'Authentication error';
+  if (/not found|ENOTFOUND/i.test(msg)) return 'Host not found';
+  return 'Service unavailable';
+}
 
 interface ServiceCheck { name: string; status: ServiceStatus; latencyMs?: number; error?: string }
 
@@ -30,7 +41,28 @@ async function checkDatabase(): Promise<ServiceCheck> {
     await db.$disconnect();
     return { name: 'database', status: 'ok', latencyMs: Date.now() - start };
   } catch (err) {
-    return { name: 'database', status: 'down', error: String(err), latencyMs: Date.now() - start };
+    return { name: 'database', status: 'down', error: safeError('database', err), latencyMs: Date.now() - start };
+  }
+}
+
+async function checkAI(): Promise<ServiceCheck> {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return { name: 'ai', status: 'degraded', error: 'ANTHROPIC_API_KEY not configured — AI features disabled' };
+  }
+  const start = Date.now();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Anthropic = require('@anthropic-ai/sdk');
+    const client = new Anthropic.default({ apiKey: process.env.ANTHROPIC_API_KEY });
+    // Minimal token count check — just validates the key is accepted
+    await client.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: 1,
+      messages: [{ role: 'user', content: 'ping' }],
+    });
+    return { name: 'ai', status: 'ok', latencyMs: Date.now() - start };
+  } catch (err) {
+    return { name: 'ai', status: 'degraded', error: safeError('ai', err), latencyMs: Date.now() - start };
   }
 }
 
@@ -46,20 +78,14 @@ async function checkRedis(): Promise<ServiceCheck> {
     await redis.quit();
     return { name: 'redis', status: 'ok', latencyMs: Date.now() - start };
   } catch (err) {
-    return { name: 'redis', status: 'degraded', error: String(err), latencyMs: Date.now() - start };
+    return { name: 'redis', status: 'degraded', error: safeError('redis', err), latencyMs: Date.now() - start };
   }
 }
 
 export async function GET(): Promise<NextResponse> {
   const start = Date.now();
 
-  const [db, redis] = await Promise.all([checkDatabase(), checkRedis()]);
-
-  const ai: ServiceCheck = {
-    name:   'ai',
-    status: process.env.ANTHROPIC_API_KEY ? 'ok' : 'degraded',
-    ...(!process.env.ANTHROPIC_API_KEY && { error: 'ANTHROPIC_API_KEY not configured — AI features disabled' }),
-  };
+  const [db, redis, ai] = await Promise.all([checkDatabase(), checkRedis(), checkAI()]);
 
   const checks: ServiceCheck[] = [
     { name: 'app', status: 'ok', latencyMs: Date.now() - start },

@@ -1,5 +1,7 @@
 'use client';
 
+import { memo } from 'react';
+
 interface GradeDistributionChartProps {
   distribution: Record<string, number>;
   title?: string;
@@ -13,7 +15,7 @@ const GRADE_COLORS: Record<string, string> = {
   'F (<60)': '#6b7280',
 };
 
-export function GradeDistributionChart({ distribution, title = 'Grade Distribution' }: GradeDistributionChartProps) {
+export const GradeDistributionChart = memo(function GradeDistributionChart({ distribution, title = 'Grade Distribution' }: GradeDistributionChartProps) {
   const total = Object.values(distribution).reduce((a, b) => a + b, 0);
   if (total === 0) return null;
 
@@ -56,4 +58,4 @@ export function GradeDistributionChart({ distribution, title = 'Grade Distributi
       </div>
     </div>
   );
-}
+});

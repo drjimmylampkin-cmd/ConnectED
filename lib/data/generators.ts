@@ -1,3 +1,8 @@
+// L5: @faker-js/faker is a devDependency — only safe to import in dev/test/storybook.
+// Pages that use this module (teacher, parent) must not be rendered server-side in production.
+// In production builds, Next.js bundles this client-side, so it works as long as faker
+// is present at build time (npm ci without --omit=dev). Move faker to dependencies if
+// production SSR of these pages is ever required.
 import { faker } from '@faker-js/faker';
 
 faker.seed(42);

@@ -102,16 +102,19 @@ export interface CreateSessionInput {
 export async function createSession(
   input: CreateSessionInput,
   cookieWriter?: Pick<ResponseCookies, 'set'>,
-): Promise<{ accessToken: string; refreshToken: string; jti: string; hashedJti: string }> {
+): Promise<{ accessToken: string; refreshToken: string; jti: string; hashedJti: string; hashedRefreshJti: string }> {
   const jti = crypto.randomUUID();
   const hashedJti = await hashTokenId(jti);
+
+  const refreshJti = crypto.randomUUID();
+  const hashedRefreshJti = await hashTokenId(refreshJti);
 
   const accessToken = await signToken(
     { ...input, jti },
     TOKEN_TTL_SECONDS,
   );
   const refreshToken = await signToken(
-    { ...input, jti: crypto.randomUUID() },
+    { ...input, jti: refreshJti },
     REFRESH_TTL_SECONDS,
   );
 
@@ -123,7 +126,7 @@ export async function createSession(
     writer.set(SCHOOL_COOKIE, input.schoolId, cookieOpts(REFRESH_TTL_SECONDS));
   }
 
-  return { accessToken, refreshToken, jti, hashedJti };
+  return { accessToken, refreshToken, jti, hashedJti, hashedRefreshJti };
 }
 
 /**

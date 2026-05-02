@@ -1,0 +1,5 @@
+#!/bin/sh
+# Scan staged files for common secret patterns before committing
+. "$(dirname "$0")/_/husky.sh"
+
+npx lint-staged
