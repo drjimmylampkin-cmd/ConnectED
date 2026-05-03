@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, AuthError } from '@/lib/auth/session';
+import { err } from '@/lib/api/response';
 
 export async function GET(request: NextRequest) {
+  try {
+    await requireSession();
+  } catch (e) {
+    if (e instanceof AuthError) {
+      return NextResponse.json(err(e.message), { status: e.statusCode });
+    }
+    return NextResponse.json(err('Unauthorized'), { status: 401 });
+  }
+
   const type = request.nextUrl.searchParams.get('type') || 'study-plan';
 
   const responses: Record<string, object> = {

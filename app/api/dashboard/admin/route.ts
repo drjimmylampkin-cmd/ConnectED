@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth';
 import { assertRole } from '@/lib/rbac/check';
 import { getMockAdminDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
     const data = getMockAdminDashboard();
     return ok(data);
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }

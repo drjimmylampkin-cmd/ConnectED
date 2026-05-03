@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest) {
     const allTemplates = [...filtered, ...schoolTemplates];
     return ok(allTemplates);
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }
