@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, use, useMemo } from 'react';
+import DOMPurify from 'dompurify';
 import Link from 'next/link';
 import { ArrowLeft, BookOpen, Users, MapPin, Clock, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { ContentViewer } from '@/components/courses/ContentViewer';
@@ -24,6 +25,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
   const [completed, setCompleted] = useState<Set<string>>(new Set());
   const [loading,   setLoading]   = useState(true);
   const [openUnit,  setOpenUnit]  = useState<string | null>(null);
+
+  const safeSyllabus = useMemo(
+    () => (course?.syllabus ? DOMPurify.sanitize(course.syllabus) : ''),
+    [course?.syllabus],
+  );
 
   useEffect(() => {
     fetch(`/api/courses/${id}`)
@@ -185,7 +191,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         <Tabs.Content value="syllabus">
           <div className="rounded-xl p-6" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}>
             {course.syllabus
-              ? <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: course.syllabus }} />
+              ? <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: safeSyllabus }} />
               : <p className="text-sm text-center py-8" style={{ color: 'var(--t-text-secondary)' }}>No syllabus uploaded yet.</p>}
           </div>
         </Tabs.Content>

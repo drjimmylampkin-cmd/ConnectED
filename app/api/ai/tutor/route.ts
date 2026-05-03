@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
+import { logger } from '@/lib/logger';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
@@ -140,8 +141,8 @@ export async function POST(request: NextRequest): Promise<Response> {
 
         controller.enqueue(encoder.encode(sseMessage({ type: 'done', text: '' })));
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'AI error';
-        controller.enqueue(encoder.encode(sseMessage({ type: 'error', text: msg })));
+        logger.error('AI tutor stream failed', { error: err instanceof Error ? err.message : String(err) });
+        controller.enqueue(encoder.encode(sseMessage({ type: 'error', text: 'Tutor service temporarily unavailable. Please try again.' })));
       } finally {
         controller.close();
       }
