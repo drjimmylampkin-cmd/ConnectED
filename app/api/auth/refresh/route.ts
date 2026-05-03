@@ -17,8 +17,26 @@ import type { RoleName } from '@/types/auth';
 
 export const runtime = 'nodejs';
 
+// Allowlist of paths the refresh endpoint may redirect to after token renewal.
+// Prevents open-redirect attacks via a crafted ?redirect=https://evil.com
+const SAFE_REDIRECT_PREFIXES = ['/', '/student', '/teacher', '/parent', '/admin', '/counselor', '/courses', '/settings'];
+
+function sanitizeRedirect(raw: string | null): string {
+  if (!raw) return '/student';
+  try {
+    // Reject anything that looks like an absolute URL (has a host)
+    const u = new URL(raw, 'http://localhost');
+    if (u.hostname !== 'localhost') return '/student';
+    const path = u.pathname + (u.search ? u.search : '');
+    if (SAFE_REDIRECT_PREFIXES.some(p => path === p || path.startsWith(p + '/'))) return path;
+  } catch {
+    // not a valid URL
+  }
+  return '/student';
+}
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const redirectPath = request.nextUrl.searchParams.get('redirect') ?? '/student';
+  const redirectPath = sanitizeRedirect(request.nextUrl.searchParams.get('redirect'));
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   if (!refreshToken) {
