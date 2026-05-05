@@ -278,6 +278,7 @@ export async function getStudentDashboard(userId: string, schoolId: string): Pro
 export async function getTeacherDashboard(teacherId: string, schoolId: string): Promise<TeacherDashboardData> {
   const { db } = await import('@/lib/db');
 
+  // Load teacher's courses with enrollments and submissions
   const courseLinks = await db.teacherCourseMap.findMany({
     where: { teacherId },
     include: {
@@ -288,7 +289,11 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
             select: { studentId: true, finalGrade: true },
           },
           assignments: {
-            select: { submissions: { select: { status: true, isLate: true } } },
+            select: {
+              submissions: {
+                select: { id: true, status: true, isLate: true, plagiarismScore: true },
+              },
+            },
           },
         },
       },
@@ -296,14 +301,41 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
   });
 
   const courseIds = courseLinks.map(l => l.courseId);
+  // submissionId → courseId for integrity alert course name lookup
+  const subIdToCourseId: Record<string, string> = {};
+  const courseIdToTitle: Record<string, string> = {};
+  for (const link of courseLinks) {
+    courseIdToTitle[link.courseId] = link.course.title;
+    for (const assignment of link.course.assignments) {
+      for (const sub of assignment.submissions) {
+        subIdToCourseId[sub.id] = link.courseId;
+      }
+    }
+  }
+
+  // Plagiarism flags per course (from submission.plagiarismScore)
+  const coursePlagFlags: Record<string, number> = {};
+  for (const link of courseLinks) {
+    for (const assignment of link.course.assignments) {
+      for (const sub of assignment.submissions) {
+        if (sub.plagiarismScore != null && Number(sub.plagiarismScore) > 30) {
+          coursePlagFlags[link.courseId] = (coursePlagFlags[link.courseId] ?? 0) + 1;
+        }
+      }
+    }
+  }
+
+  const allSubmissionIds = Object.keys(subIdToCourseId);
 
   const [aiReports, atRiskRows, totalStudents] = await Promise.all([
-    db.aIDetectionReport.findMany({
-      where: { schoolId },
-      orderBy: { computedAt: 'desc' },
-      take: 10,
-      select: { studentId: true, aiProbability: true, riskLevel: true, computedAt: true },
-    }),
+    allSubmissionIds.length > 0
+      ? db.aIDetectionReport.findMany({
+          where: { schoolId, submissionId: { in: allSubmissionIds } },
+          orderBy: { computedAt: 'desc' },
+          take: 10,
+          select: { studentId: true, aiProbability: true, riskLevel: true, computedAt: true, submissionId: true },
+        })
+      : [],
     db.riskScore.findMany({
       where: { schoolId, tier: { in: ['high', 'critical'] } },
       orderBy: { computedAt: 'desc' },
@@ -312,6 +344,27 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
     }),
     db.enrollment.count({ where: { courseId: { in: courseIds }, status: 'ACTIVE' } }),
   ]);
+
+  // AI flags per course
+  const courseAIFlags: Record<string, number> = {};
+  for (const r of aiReports) {
+    if (r.submissionId) {
+      const cid = subIdToCourseId[r.submissionId];
+      if (cid) courseAIFlags[cid] = (courseAIFlags[cid] ?? 0) + 1;
+    }
+  }
+
+  const atRiskStudentIds = new Set(atRiskRows.map(r => r.studentId));
+
+  // Student → first course title for at-risk display
+  const studentPrimaryCourse: Record<string, string> = {};
+  for (const link of courseLinks) {
+    for (const e of link.course.enrollments) {
+      if (!studentPrimaryCourse[e.studentId]) {
+        studentPrimaryCourse[e.studentId] = link.course.title;
+      }
+    }
+  }
 
   const allStudentIds = [...new Set([
     ...aiReports.map(r => r.studentId),
@@ -334,7 +387,9 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
   return {
     courses: courseLinks.map(link => {
       const course = link.course;
-      const grades = course.enrollments.map(e => e.finalGrade != null ? Number(e.finalGrade) : null).filter((g): g is number => g !== null);
+      const grades = course.enrollments
+        .map(e => (e.finalGrade != null ? Number(e.finalGrade) : null))
+        .filter((g): g is number => g !== null);
       const avgGrade = grades.length > 0 ? grades.reduce((a, b) => a + b, 0) / grades.length : null;
       const allSubs = course.assignments.flatMap(a => a.submissions);
       const submittedSubs = allSubs.filter(s => s.status !== 'DRAFT').length;
@@ -345,9 +400,12 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
         enrollmentCount: course.enrollments.length,
         avgGrade,
         completionRate: allSubs.length > 0 ? (submittedSubs / allSubs.length) * 100 : 100,
-        atRiskCount: 0,
+        atRiskCount: course.enrollments.filter(e => atRiskStudentIds.has(e.studentId)).length,
         pendingSubmissions: allSubs.filter(s => s.status === 'SUBMITTED' || s.status === 'LATE').length,
-        integrityFlags: { ai: 0, plagiarism: 0 },
+        integrityFlags: {
+          ai: courseAIFlags[link.courseId] ?? 0,
+          plagiarism: coursePlagFlags[link.courseId] ?? 0,
+        },
       };
     }),
     schoolStats: { totalStudents, avgClassGrade },
@@ -355,7 +413,7 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
       type: 'ai_detection' as const,
       studentId: r.studentId,
       studentName: studentNames[r.studentId] ?? 'Unknown',
-      courseTitle: '',
+      courseTitle: r.submissionId ? (courseIdToTitle[subIdToCourseId[r.submissionId]] ?? '') : '',
       score: Number(r.aiProbability),
       riskLevel: r.riskLevel,
       createdAt: (r.computedAt as Date).toISOString(),
@@ -365,7 +423,7 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
       name: studentNames[r.studentId] ?? 'Unknown',
       tier: r.tier,
       score: Number(r.score),
-      courseTitle: '',
+      courseTitle: studentPrimaryCourse[r.studentId] ?? '',
     })),
   };
 }
@@ -373,25 +431,67 @@ export async function getTeacherDashboard(teacherId: string, schoolId: string): 
 export async function getAdminDashboard(schoolId: string): Promise<AdminDashboardData> {
   const { db } = await import('@/lib/db');
 
-  const [school, studentCount, teacherCount, courseCount, enrollments, aiByRisk, plagByRisk, atRiskGroups, attendance] =
-    await Promise.all([
-      db.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true } }),
-      db.schoolUser.count({ where: { schoolId, role: 'student' } }),
-      db.schoolUser.count({ where: { schoolId, role: 'teacher' } }),
-      db.course.count({ where: { schoolId, isArchived: false } }),
-      db.enrollment.findMany({
-        where: { course: { schoolId } },
-        select: { finalGrade: true, enrolledAt: true, status: true },
-      }),
-      db.aIDetectionReport.groupBy({ by: ['riskLevel'], _count: { riskLevel: true }, where: { schoolId } }),
-      db.plagiarismReport.groupBy({ by: ['riskLevel'], _count: { riskLevel: true }, where: { schoolId } }),
-      db.riskScore.groupBy({ by: ['tier'], _count: { tier: true }, where: { schoolId } }),
-      db.attendanceRecord.findMany({ where: { schoolId }, select: { status: true, date: true } }),
-    ]);
+  const fiveWeeksAgo = new Date(Date.now() - 5 * 7 * 24 * 3600 * 1000);
+
+  const [
+    school, courseCount, enrollments,
+    aiByRisk, plagByRisk, atRiskGroups, attendance,
+    departments, aiTrendData, plagTrendData,
+    topCourseAISubs, topCoursePlagSubs,
+    studentCount, teacherCount,
+  ] = await Promise.all([
+    db.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true } }),
+    db.course.count({ where: { schoolId, isArchived: false } }),
+    db.enrollment.findMany({
+      where: { course: { schoolId } },
+      select: { finalGrade: true, enrolledAt: true, status: true },
+    }),
+    db.aIDetectionReport.groupBy({ by: ['riskLevel'], _count: { riskLevel: true }, where: { schoolId } }),
+    db.plagiarismReport.groupBy({ by: ['riskLevel'], _count: { riskLevel: true }, where: { schoolId } }),
+    db.riskScore.groupBy({ by: ['tier'], _count: { tier: true }, where: { schoolId } }),
+    db.attendanceRecord.findMany({ where: { schoolId }, select: { status: true } }),
+    // Departments with submission data for completion rates
+    db.department.findMany({
+      where: { schoolId },
+      select: {
+        name: true,
+        courses: {
+          where: { isArchived: false },
+          select: {
+            assignments: { select: { submissions: { select: { status: true } } } },
+          },
+        },
+      },
+    }),
+    // 5-week integrity trend
+    db.aIDetectionReport.findMany({
+      where: { schoolId, computedAt: { gte: fiveWeeksAgo } },
+      select: { computedAt: true },
+    }),
+    db.plagiarismReport.findMany({
+      where: { schoolId, computedAt: { gte: fiveWeeksAgo } },
+      select: { computedAt: true },
+    }),
+    // Top courses by concerns (via submissionId)
+    db.aIDetectionReport.findMany({
+      where: { schoolId, submissionId: { not: null } },
+      select: { submissionId: true },
+    }),
+    db.plagiarismReport.findMany({
+      where: { schoolId },
+      select: { submissionId: true },
+    }),
+    // Student/teacher counts via UserRole → Role (SchoolUser has no role column)
+    db.userRole.count({ where: { schoolId, role: { name: 'student' } } }),
+    db.userRole.count({ where: { schoolId, role: { name: 'teacher' } } }),
+  ]);
 
   if (!school) throw new Error('School not found');
 
-  const gradeDistribution: Record<string, number> = { 'A (90-100)': 0, 'B (80-89)': 0, 'C (70-79)': 0, 'D (60-69)': 0, 'F (<60)': 0 };
+  // Grade distribution
+  const gradeDistribution: Record<string, number> = {
+    'A (90-100)': 0, 'B (80-89)': 0, 'C (70-79)': 0, 'D (60-69)': 0, 'F (<60)': 0,
+  };
   for (const e of enrollments) {
     if (e.finalGrade == null) continue;
     const g = Number(e.finalGrade);
@@ -402,6 +502,7 @@ export async function getAdminDashboard(schoolId: string): Promise<AdminDashboar
     else gradeDistribution['F (<60)']++;
   }
 
+  // Enrollment trend — count new enrollments per calendar month (last 5)
   const now = new Date();
   const enrollmentTrend = Array.from({ length: 5 }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - (4 - i), 1);
@@ -413,37 +514,94 @@ export async function getAdminDashboard(schoolId: string): Promise<AdminDashboar
     return { period, count };
   });
 
+  // Completion rates — assignment submission rate (not enrollment status)
+  const deptSubs = departments.map(dept => {
+    const allSubs = dept.courses.flatMap(c => c.assignments.flatMap(a => a.submissions));
+    const submitted = allSubs.filter(s => s.status !== 'DRAFT').length;
+    return { name: dept.name, allSubs, submitted };
+  });
+  const totalAllSubs = deptSubs.reduce((n, d) => n + d.allSubs.length, 0);
+  const totalSubmitted = deptSubs.reduce((n, d) => n + d.submitted, 0);
+  const overallCompletionRate = totalAllSubs > 0 ? (totalSubmitted / totalAllSubs) * 100 : 100;
+  const byDepartment = deptSubs
+    .filter(d => d.allSubs.length > 0)
+    .map(d => ({ name: d.name, rate: (d.submitted / d.allSubs.length) * 100 }));
+
+  // Attendance rate
   const presentStatuses = new Set(['PRESENT', 'LATE', 'REMOTE']);
   const presentCount = attendance.filter(r => presentStatuses.has(r.status)).length;
   const attendanceRate = attendance.length > 0 ? (presentCount / attendance.length) * 100 : 100;
 
-  const toRiskMap = (groups: Array<{ riskLevel: string; _count: { riskLevel: number } }>) =>
+  // Retention rate — separate from completion rate
+  const retentionRate = enrollments.length > 0
+    ? (enrollments.filter(e => e.status !== 'DROPPED').length / enrollments.length) * 100
+    : 100;
+
+  // Integrity trend — bucket by week
+  const trend = Array.from({ length: 5 }, (_, i) => {
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay() - (4 - i) * 7);
+    weekStart.setHours(0, 0, 0, 0);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 7);
+    const inWindow = (d: Date) => d >= weekStart && d < weekEnd;
+    return {
+      period: weekStart.toLocaleString('en-US', { month: 'short', day: 'numeric' }),
+      aiCount: aiTrendData.filter(r => inWindow(new Date(r.computedAt as Date))).length,
+      plagiarismCount: plagTrendData.filter(r => inWindow(new Date(r.computedAt as Date))).length,
+    };
+  });
+
+  // Top courses by concerns — resolve submissionId → course via Submission
+  const flaggedSubIds = [
+    ...topCourseAISubs.map(r => r.submissionId!).filter(Boolean),
+    ...topCoursePlagSubs.map(r => r.submissionId).filter(Boolean),
+  ];
+  let topCoursesByConcerns: Array<{ courseTitle: string; flags: number }> = [];
+  if (flaggedSubIds.length > 0) {
+    const flaggedSubs = await db.submission.findMany({
+      where: { id: { in: flaggedSubIds } },
+      select: { id: true, assignment: { select: { course: { select: { id: true, title: true } } } } },
+    });
+    const courseFlagMap = new Map<string, { title: string; count: number }>();
+    for (const sub of flaggedSubs) {
+      const c = sub.assignment.course;
+      const entry = courseFlagMap.get(c.id);
+      if (entry) entry.count++;
+      else courseFlagMap.set(c.id, { title: c.title, count: 1 });
+    }
+    topCoursesByConcerns = [...courseFlagMap.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5)
+      .map(c => ({ courseTitle: c.title, flags: c.count }));
+  }
+
+  type RiskGroup = { riskLevel: string; _count: { riskLevel: number } };
+  const toRiskMap = (groups: RiskGroup[]) =>
     Object.fromEntries(groups.map(g => [g.riskLevel, g._count.riskLevel]));
   const toTierMap = (groups: Array<{ tier: string; _count: { tier: number } }>) =>
     Object.fromEntries(groups.map(g => [g.tier, g._count.tier]));
-
   const tierMap = toTierMap(atRiskGroups);
 
   return {
-    school: { id: school.id, name: school.name, totalStudents: studentCount, totalTeachers: teacherCount, totalCourses: courseCount },
+    school: {
+      id: school.id,
+      name: school.name,
+      totalStudents: studentCount,
+      totalTeachers: teacherCount,
+      totalCourses: courseCount,
+    },
     enrollmentTrend,
     gradeDistribution,
-    completionRates: {
-      overall: enrollments.length > 0
-        ? (enrollments.filter(e => e.status !== 'DROPPED').length / enrollments.length) * 100
-        : 100,
-      byDepartment: [],
-    },
+    completionRates: { overall: overallCompletionRate, byDepartment },
     attendanceRate,
-    retentionRate: enrollments.length > 0
-      ? (enrollments.filter(e => e.status !== 'DROPPED').length / enrollments.length) * 100
-      : 100,
+    retentionRate,
     integrityAnalytics: {
       aiDetectionTotal: aiByRisk.reduce((s, g) => s + g._count.riskLevel, 0),
       aiDetectionByRisk: toRiskMap(aiByRisk),
-      plagiarismTotal: plagByRisk.reduce((s: number, g: { riskLevel: string; _count: { riskLevel: number } }) => s + g._count.riskLevel, 0),
-      plagiarismByRisk: toRiskMap(plagByRisk as Array<{ riskLevel: string; _count: { riskLevel: number } }>),
-      trend: [],
+      plagiarismTotal: (plagByRisk as RiskGroup[]).reduce((s, g) => s + g._count.riskLevel, 0),
+      plagiarismByRisk: toRiskMap(plagByRisk as RiskGroup[]),
+      trend,
     },
     atRiskStudents: {
       critical: tierMap['critical'] ?? 0,
@@ -451,7 +609,7 @@ export async function getAdminDashboard(schoolId: string): Promise<AdminDashboar
       medium: tierMap['medium'] ?? 0,
       low: tierMap['low'] ?? 0,
     },
-    topCoursesByConcerns: [],
+    topCoursesByConcerns,
   };
 }
 

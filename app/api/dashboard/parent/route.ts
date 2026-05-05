@@ -22,8 +22,12 @@ export async function GET(req: NextRequest) {
 
     // Parents can only view their own linked children; admins/counselors can view any student
     if (!hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
-      // In production, verify parent-child relationship in DB
-      // For now, trust the session for parent role
+      const { db } = await import('@/lib/db');
+      const link = await db.studentParentMap.findUnique({
+        where: { studentId_parentId: { studentId, parentId: session.userId } },
+        select: { id: true },
+      });
+      if (!link) return NextResponse.json(err('Forbidden'), { status: 403 });
     }
 
     try {
