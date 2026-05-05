@@ -261,9 +261,9 @@ function computeHistoryDeviation(
   const sentLenDeviation = Math.abs(currentAvgSentLen - baseline.avgSentenceLength) /
     Math.max(baseline.sentenceLengthStdDev, 1);
   const wordLenDeviation = Math.abs(currentAvgWordLen - baseline.avgWordLength) /
-    Math.max(0.2, 0.2);
+    0.5; // typical word-length std dev in chars; baseline does not track this
   const ttrDeviation = Math.abs(currentTtr - baseline.typeTokenRatio) /
-    Math.max(0.1, 0.1);
+    0.1; // typical TTR std dev; baseline does not track this
 
   // Average z-score normalized to 0–1
   const avgDeviation = (sentLenDeviation + wordLenDeviation + ttrDeviation) / 3;

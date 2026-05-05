@@ -29,7 +29,7 @@ const bodySchema = z.object({
 const DEMO_RISK = {
   score: 0.32,
   tier: 'low',
-  factors: { attendance: 0.15, grades: 0.30, submissions: 0.25, engagement: 0.20 },
+  factors: { attendance: 0.20, grades: 0.35, submissions: 0.25, engagement: 0.20 },
   recommendations: [
     'Schedule a weekly check-in to review upcoming assignments',
     'Share the AI Tutor for targeted practice on weak topics',
