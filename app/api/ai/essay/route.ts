@@ -56,6 +56,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const stream = new ReadableStream({
       async start(controller) {
         try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'meta', _demo: true })}\n\n`));
           const words = DEMO_FEEDBACK.split(' ');
           for (const w of words) {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
@@ -69,7 +70,13 @@ export async function POST(request: NextRequest): Promise<Response> {
         }
       },
     });
-    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'X-Data-Source': 'demo',
+      },
+    });
   }
 
   const anthropic    = await getAnthropicClient();

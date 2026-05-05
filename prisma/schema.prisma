@@ -1028,7 +1028,9 @@ model StudentWritingBaseline {
   avgSentenceLength     Decimal  @db.Decimal(6, 2)
   sentenceLengthStdDev  Decimal  @db.Decimal(6, 2)
   avgWordLength         Decimal  @db.Decimal(5, 2)
+  wordLengthStdDev      Decimal  @db.Decimal(5, 2)   // EMA of within-submission word-length std dev
   typeTokenRatio        Decimal  @db.Decimal(5, 4)   // vocabulary richness
+  ttrStdDev             Decimal  @db.Decimal(5, 4)   // EMA of |ttr − baseline.ttr| across submissions
   avgPerplexity         Decimal  @db.Decimal(8, 2)
   burstinessIndex       Decimal  @db.Decimal(5, 4)
   topTrigrams           Json     @default("[]")       // [{trigram, frequency}]

@@ -46,7 +46,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     track('ai.risk_computed', session.sub, session.schoolId ?? '', { studentId: body.studentId });
 
-    if (!isAIEnabled()) return ok(DEMO_RISK);
+    if (!isAIEnabled()) return ok({ ...DEMO_RISK, _demo: true });
 
     const anthropic    = await getAnthropicClient();
     const systemPrompt = buildSystemPrompt('risk');
