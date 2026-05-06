@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { analyzeTextForAI } from '@/lib/integrity/ai-detection';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     }
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
     const threads = await db.messageThread.findMany({
       where: {
         schoolId: session.schoolId,
-        participants: { has: session.userId },
+        participants: { has: session.sub },
         isArchived: false,
       },
       orderBy: { lastMessageAt: 'desc' },
@@ -53,8 +54,8 @@ export async function GET(req: NextRequest) {
       nextCursor: hasMore ? threads[limit - 1].id : null,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }
 
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     const { db } = await import('@/lib/db');
 
     // participants is stored as a plain UUID array on the thread row.
-    const allParticipants = [session.userId, ...body.recipientIds];
+    const allParticipants = [session.sub, ...body.recipientIds];
     const thread = await db.messageThread.create({
       data: {
         schoolId: session.schoolId,
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
         participants: allParticipants,
         messages: {
           create: {
-            senderId: session.userId,
+            senderId: session.sub,
             body: body.body,
           },
         },
@@ -97,7 +98,7 @@ export async function POST(req: NextRequest) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     }
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }

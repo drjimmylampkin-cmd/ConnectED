@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth';
 import { assertCan, hasRole } from '@/lib/rbac/check';
 import { getStudentDashboard, getMockStudentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -14,9 +15,9 @@ export async function GET(req: NextRequest) {
     assertCan(session, 'analytics', 'read', 'own');
 
     const { searchParams } = new URL(req.url);
-    let targetStudentId = searchParams.get('studentId') ?? session.userId;
+    let targetStudentId = searchParams.get('studentId') ?? session.sub;
 
-    if (targetStudentId !== session.userId) {
+    if (targetStudentId !== session.sub) {
       if (!hasRole(session, 'teacher', 'school_admin', 'super_admin', 'counselor', 'parent')) {
         return NextResponse.json(err('Forbidden'), { status: 403 });
       }
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
       return ok(getMockStudentDashboard(targetStudentId));
     }
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }

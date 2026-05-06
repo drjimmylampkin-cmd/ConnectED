@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSession, AuthError } from '@/lib/auth/session';
+import { err } from '@/lib/api/response';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -10,6 +12,14 @@ function rejectInProd(): NextResponse | null {
 }
 
 export async function GET(request: NextRequest) {
+  try {
+    await requireSession();
+  } catch (e) {
+    if (e instanceof AuthError) {
+      return NextResponse.json(err(e.message), { status: e.statusCode });
+    }
+    return NextResponse.json(err('Unauthorized'), { status: 401 });
+  }
   const guard = rejectInProd();
   if (guard) return guard;
 

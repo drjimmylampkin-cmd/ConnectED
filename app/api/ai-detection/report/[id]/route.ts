@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -26,7 +27,7 @@ export async function GET(
     if (!report) return NextResponse.json(err('Not found'), { status: 404 });
 
     // Students can only view their own reports
-    if (session.roles.includes('student') && report.studentId !== session.userId) {
+    if (session.roles.includes('student') && report.studentId !== session.sub) {
       return NextResponse.json(err('Forbidden'), { status: 403 });
     }
     // Teachers/admins must be in same school
@@ -36,8 +37,8 @@ export async function GET(
 
     return ok(report);
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }
 
@@ -70,7 +71,7 @@ export async function PATCH(
       data: {
         teacherOverride: body.teacherOverride,
         teacherNote: body.teacherNote,
-        reviewedBy: session.userId,
+        reviewedBy: session.sub,
         reviewedAt: new Date(),
         status: 'reviewed',
       },
@@ -81,7 +82,7 @@ export async function PATCH(
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     }
-    const message = e instanceof Error ? e.message : 'Internal server error';
-    return NextResponse.json(err(message), { status: 500 });
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
   }
 }
