@@ -13,6 +13,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
   text:        z.string().min(50).max(10_000),
@@ -43,6 +44,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   let session;
   try { session = await requireSession(); } catch { return new Response('Unauthorized', { status: 401 }); }
 
+  const rl = await rateLimit('ai.essay', session.sub, { limit: 20, windowSec: 3600 });
+  if (!rl.allowed) {
+    return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
+  }
+
   let body;
   try { body = bodySchema.parse(await request.json()); } catch { return new Response('Bad Request', { status: 400 }); }
 
@@ -56,6 +62,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const stream = new ReadableStream({
       async start(controller) {
         try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'meta', _demo: true })}\n\n`));
           const words = DEMO_FEEDBACK.split(' ');
           for (const w of words) {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
@@ -69,7 +76,13 @@ export async function POST(request: NextRequest): Promise<Response> {
         }
       },
     });
-    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'X-Data-Source': 'demo',
+      },
+    });
   }
 
   const anthropic    = await getAnthropicClient();

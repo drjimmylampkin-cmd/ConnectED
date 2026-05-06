@@ -141,6 +141,11 @@ const ATTENDANCE = {
   write:         p('attendance', 'write', 'school'),
 };
 
+const NOTIFICATION = {
+  readOwn:       p('notification', 'read',  'own'),
+  writeOwn:      p('notification', 'write', 'own'),
+};
+
 // ─── role → permission map ────────────────────────────────────────────────────
 
 export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
@@ -162,6 +167,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ...Object.values(WRITING),
     ...Object.values(VIDEO),
     ...Object.values(ATTENDANCE),
+    ...Object.values(NOTIFICATION),
   ],
 
   school_admin: [
@@ -182,6 +188,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     WRITING.useOwn, WRITING.manage,
     VIDEO.joinSchool, VIDEO.host, VIDEO.manage,
     ATTENDANCE.readSchool, ATTENDANCE.write,
+    NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
   ],
 
   teacher: [
@@ -201,6 +208,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     WRITING.useOwn,
     VIDEO.joinSchool, VIDEO.host,
     ATTENDANCE.readSchool, ATTENDANCE.write,
+    NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
   ],
 
   student: [
@@ -219,6 +227,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     WRITING.useOwn,
     VIDEO.joinOwn,
     ATTENDANCE.readOwn,
+    NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
   ],
 
   parent: [
@@ -231,6 +240,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ANALYTICS.readOwn,
     INTEGRITY.readOwn,
     ATTENDANCE.readOwn,
+    NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
   ],
 
   counselor: [
@@ -242,6 +252,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     MESSAGE.readOwn, MESSAGE.writeOwn,
     INTEGRITY.readSchool,
     ATTENDANCE.readSchool,
+    NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
   ],
 
   guest: [

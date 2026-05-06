@@ -17,6 +17,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string }
 
@@ -67,6 +68,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     return new Response('Unauthorized', { status: 401 });
   }
 
+  const rl = await rateLimit('ai.tutor', session.sub, { limit: 30, windowSec: 3600 });
+  if (!rl.allowed) {
+    return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
+  }
+
   let body;
   try {
     const raw = await request.json() as unknown;
@@ -86,7 +92,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     const stream = new ReadableStream({
       async start(controller) {
-        // Simulate streaming token by token
+        controller.enqueue(encoder.encode(sseMessage({ type: 'meta', _demo: true })));
         const words = demoText.split(' ');
         for (const word of words) {
           controller.enqueue(encoder.encode(sseMessage({ type: 'delta', text: word + ' ' })));
@@ -102,6 +108,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         'Content-Type':  'text/event-stream',
         'Cache-Control': 'no-cache',
         'Connection':    'keep-alive',
+        'X-Data-Source': 'demo',
       },
     });
   }

@@ -5,6 +5,7 @@ import { assertCan } from '@/lib/rbac/check';
 import { checkForPlagiarism } from '@/lib/integrity/plagiarism';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -22,6 +23,13 @@ export async function POST(req: NextRequest) {
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
 
     assertCan(session, 'integrity', 'read', 'school');
+
+    const rl = await rateLimit('integrity.plagiarism', session.userId, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Too many requests'), {
+        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
+      });
+    }
 
     const body = BodySchema.parse(await req.json());
 

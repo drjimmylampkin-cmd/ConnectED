@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, AuthError } from '@/lib/auth/session';
 import { err } from '@/lib/api/response';
 
+const isDev = process.env.NODE_ENV !== 'production';
+
+function rejectInProd(): NextResponse | null {
+  if (!isDev) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     await requireSession();
@@ -11,6 +20,8 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json(err('Unauthorized'), { status: 401 });
   }
+  const guard = rejectInProd();
+  if (guard) return guard;
 
   const type = request.nextUrl.searchParams.get('type') || 'study-plan';
 
@@ -131,6 +142,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = rejectInProd();
+  if (guard) return guard;
+
   let body: Record<string, unknown>;
   try {
     body = await request.json();

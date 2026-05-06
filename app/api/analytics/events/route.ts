@@ -10,6 +10,7 @@ import { assertCan } from '@/lib/rbac/check';
 import { ok, handleError } from '@/lib/api/response';
 import { parseBody } from '@/lib/api/validate';
 import { track, getEvents } from '@/lib/analytics/track';
+import { rateLimit } from '@/lib/rate-limit';
 
 const eventSchema = z.object({
   event:      z.string().min(1).max(128),
@@ -19,6 +20,10 @@ const eventSchema = z.object({
 export async function POST(request: NextRequest) {
   return handleError(async () => {
     const session = await requireSession();
+
+    const rl = await rateLimit('analytics.events', session.sub, { limit: 500, windowSec: 900 });
+    if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
+
     const body    = await parseBody(request, eventSchema);
 
     track(
