@@ -32,7 +32,9 @@ export interface StudentWritingBaseline {
   avgSentenceLength: number;
   sentenceLengthStdDev: number;
   avgWordLength: number;
+  wordLengthStdDev: number;   // EMA of within-submission word-length std dev
   typeTokenRatio: number;
+  ttrStdDev: number;          // EMA of |ttr − baseline.ttr| across submissions
   avgPerplexity: number;
   burstinessIndex: number;
   submissionCount: number;
@@ -261,9 +263,9 @@ function computeHistoryDeviation(
   const sentLenDeviation = Math.abs(currentAvgSentLen - baseline.avgSentenceLength) /
     Math.max(baseline.sentenceLengthStdDev, 1);
   const wordLenDeviation = Math.abs(currentAvgWordLen - baseline.avgWordLength) /
-    Math.max(0.2, 0.2);
+    Math.max(baseline.wordLengthStdDev, 0.2);
   const ttrDeviation = Math.abs(currentTtr - baseline.typeTokenRatio) /
-    Math.max(0.1, 0.1);
+    Math.max(baseline.ttrStdDev, 0.02);
 
   // Average z-score normalized to 0–1
   const avgDeviation = (sentLenDeviation + wordLenDeviation + ttrDeviation) / 3;
@@ -481,13 +483,24 @@ export function computeBaselineUpdate(
   const sentenceLengths = sentences.map(s => s.split(/\s+/).length);
   const avgSentLen = mean(sentenceLengths);
   const sentLenStdDev = stdDev(sentenceLengths);
-  const avgWordLen = mean(words.map(w => w.length));
+  const wordLengths = words.map(w => w.length);
+  const avgWordLen = mean(wordLengths);
+  const wordLengthStdDev = stdDev(wordLengths);
   const ttr = new Set(words).size / Math.max(words.length, 1);
   const perplexity = computePerplexityProxy(words) * 100;
   const burstiness = 1 - computeBurstiness(sentences);
 
   if (!existingBaseline || existingBaseline.submissionCount === 0) {
-    return { avgSentenceLength: avgSentLen, sentenceLengthStdDev: sentLenStdDev, avgWordLength: avgWordLen, typeTokenRatio: ttr, avgPerplexity: perplexity, burstinessIndex: burstiness };
+    return {
+      avgSentenceLength: avgSentLen,
+      sentenceLengthStdDev: sentLenStdDev,
+      avgWordLength: avgWordLen,
+      wordLengthStdDev,
+      typeTokenRatio: ttr,
+      ttrStdDev: 0.05,  // no cross-submission data yet; use a conservative initial value
+      avgPerplexity: perplexity,
+      burstinessIndex: burstiness,
+    };
   }
 
   // Exponential moving average with 0.3 weight on new sample
@@ -496,7 +509,13 @@ export function computeBaselineUpdate(
     avgSentenceLength: existingBaseline.avgSentenceLength * (1 - alpha) + avgSentLen * alpha,
     sentenceLengthStdDev: existingBaseline.sentenceLengthStdDev * (1 - alpha) + sentLenStdDev * alpha,
     avgWordLength: existingBaseline.avgWordLength * (1 - alpha) + avgWordLen * alpha,
+    wordLengthStdDev: existingBaseline.wordLengthStdDev * (1 - alpha) + wordLengthStdDev * alpha,
     typeTokenRatio: existingBaseline.typeTokenRatio * (1 - alpha) + ttr * alpha,
+    // EMA variance: weight past variance and current squared deviation from the pre-update mean
+    ttrStdDev: Math.sqrt(
+      (1 - alpha) * existingBaseline.ttrStdDev ** 2 +
+      alpha * (ttr - existingBaseline.typeTokenRatio) ** 2,
+    ),
     avgPerplexity: existingBaseline.avgPerplexity * (1 - alpha) + perplexity * alpha,
     burstinessIndex: existingBaseline.burstinessIndex * (1 - alpha) + burstiness * alpha,
   };

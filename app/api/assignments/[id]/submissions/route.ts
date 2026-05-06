@@ -11,6 +11,7 @@ import { can, assertCan } from '@/lib/rbac/check';
 import { ok, created, notFound, conflict, forbidden, handleError } from '@/lib/api/response';
 import { parseBody } from '@/lib/api/validate';
 import { ASSIGNMENTS, SUBMISSIONS, getSubmissionsByAssignment, type Submission } from '@/lib/data/assessments';
+import { rateLimit } from '@/lib/rate-limit';
 
 const submitSchema = z.object({
   body:     z.string().min(1).max(50_000).optional(),
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   return handleError(async () => {
     const session = await requireSession();
     if (!can(session, 'submission', 'create', 'own')) return forbidden();
+
+    const rl = await rateLimit('submissions.create', session.sub, { limit: 30, windowSec: 3600 });
+    if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
 
     const { id }       = await params;
     const assignment   = ASSIGNMENTS.find(a => a.id === id);

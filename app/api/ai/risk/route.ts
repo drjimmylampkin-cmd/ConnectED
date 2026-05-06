@@ -16,6 +16,7 @@ import { assertCan } from '@/lib/rbac/check';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { ok, handleError } from '@/lib/api/response';
 import { track } from '@/lib/analytics/track';
+import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
   studentId:        z.string().uuid(),
@@ -29,7 +30,7 @@ const bodySchema = z.object({
 const DEMO_RISK = {
   score: 0.32,
   tier: 'low',
-  factors: { attendance: 0.15, grades: 0.30, submissions: 0.25, engagement: 0.20 },
+  factors: { attendance: 0.20, grades: 0.35, submissions: 0.25, engagement: 0.20 },
   recommendations: [
     'Schedule a weekly check-in to review upcoming assignments',
     'Share the AI Tutor for targeted practice on weak topics',
@@ -42,11 +43,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const session = await requireSession();
     assertCan(session, 'analytics', 'read', 'school');
 
+    const rl = await rateLimit('ai.risk', session.sub, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
+
     const body = bodySchema.parse(await request.json());
 
     track('ai.risk_computed', session.sub, session.schoolId ?? '', { studentId: body.studentId });
 
-    if (!isAIEnabled()) return ok(DEMO_RISK);
+    if (!isAIEnabled()) return ok({ ...DEMO_RISK, _demo: true });
 
     const anthropic    = await getAnthropicClient();
     const systemPrompt = buildSystemPrompt('risk');

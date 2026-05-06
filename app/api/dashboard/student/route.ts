@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertCan, hasRole } from '@/lib/rbac/check';
-import { getMockStudentDashboard } from '@/lib/analytics/dashboard';
+import { getStudentDashboard, getMockStudentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 
 export const runtime = 'nodejs';
@@ -13,7 +13,6 @@ export async function GET(req: NextRequest) {
 
     assertCan(session, 'analytics', 'read', 'own');
 
-    // Teachers/admins can request any student's dashboard; students only their own
     const { searchParams } = new URL(req.url);
     let targetStudentId = searchParams.get('studentId') ?? session.userId;
 
@@ -23,8 +22,13 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const data = getMockStudentDashboard(targetStudentId);
-    return ok(data);
+    try {
+      const data = await getStudentDashboard(targetStudentId, session.schoolId ?? '');
+      return ok(data);
+    } catch {
+      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
+      return ok(getMockStudentDashboard(targetStudentId));
+    }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Internal server error';
     return NextResponse.json(err(message), { status: 500 });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSession } from '@/lib/auth';
+import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
 
 export const runtime = 'nodejs';
@@ -14,6 +15,8 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    assertCan(session, 'notification', 'read', 'own');
 
     const { searchParams } = new URL(req.url);
     const unreadOnly = searchParams.get('unreadOnly') === 'true';
@@ -45,6 +48,8 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    assertCan(session, 'notification', 'write', 'own');
 
     const body = MarkReadSchema.parse(await req.json());
     const { db } = await import('@/lib/db');

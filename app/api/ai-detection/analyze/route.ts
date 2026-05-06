@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { analyzeTextForAI } from '@/lib/integrity/ai-detection';
 import { ok, err } from '@/lib/api/response';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -20,6 +21,13 @@ export async function POST(req: NextRequest) {
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
 
     assertCan(session, 'integrity', 'read', 'school');
+
+    const rl = await rateLimit('integrity.ai-detection', session.userId, { limit: 20, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Too many requests'), {
+        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
+      });
+    }
 
     const body = BodySchema.parse(await req.json());
 
@@ -44,7 +52,9 @@ export async function POST(req: NextRequest) {
         avgSentenceLength: Number(baseline.avgSentenceLength),
         sentenceLengthStdDev: Number(baseline.sentenceLengthStdDev),
         avgWordLength: Number(baseline.avgWordLength),
+        wordLengthStdDev: Number(baseline.wordLengthStdDev),
         typeTokenRatio: Number(baseline.typeTokenRatio),
+        ttrStdDev: Number(baseline.ttrStdDev),
         avgPerplexity: Number(baseline.avgPerplexity),
         burstinessIndex: Number(baseline.burstinessIndex),
         submissionCount: baseline.submissionCount,
