@@ -13,6 +13,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { track } from '@/lib/analytics/track';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
   text:        z.string().min(50).max(10_000),
@@ -42,6 +43,11 @@ Keep up the great work — you're developing a strong analytical voice! 📝`;
 export async function POST(request: NextRequest): Promise<Response> {
   let session;
   try { session = await requireSession(); } catch { return new Response('Unauthorized', { status: 401 }); }
+
+  const rl = await rateLimit('ai.essay', session.sub, { limit: 20, windowSec: 3600 });
+  if (!rl.allowed) {
+    return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
+  }
 
   let body;
   try { body = bodySchema.parse(await request.json()); } catch { return new Response('Bad Request', { status: 400 }); }

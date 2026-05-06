@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -63,6 +64,13 @@ export async function POST(req: NextRequest) {
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
 
     assertCan(session, 'discussion', 'write', 'own');
+
+    const rl = await rateLimit('discussions.create', session.userId, { limit: 20, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Too many requests'), {
+        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
+      });
+    }
 
     const body = CreateThreadSchema.parse(await req.json());
     const { db } = await import('@/lib/db');

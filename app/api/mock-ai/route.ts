@@ -1,6 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const isDev = process.env.NODE_ENV !== 'production';
+
+function rejectInProd(): NextResponse | null {
+  if (!isDev) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+  return null;
+}
+
 export async function GET(request: NextRequest) {
+  const guard = rejectInProd();
+  if (guard) return guard;
+
   const type = request.nextUrl.searchParams.get('type') || 'study-plan';
 
   const responses: Record<string, object> = {
@@ -120,6 +132,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = rejectInProd();
+  if (guard) return guard;
+
   let body: Record<string, unknown>;
   try {
     body = await request.json();

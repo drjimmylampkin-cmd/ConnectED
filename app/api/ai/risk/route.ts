@@ -16,6 +16,7 @@ import { assertCan } from '@/lib/rbac/check';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { ok, handleError } from '@/lib/api/response';
 import { track } from '@/lib/analytics/track';
+import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
   studentId:        z.string().uuid(),
@@ -41,6 +42,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
     const session = await requireSession();
     assertCan(session, 'analytics', 'read', 'school');
+
+    const rl = await rateLimit('ai.risk', session.sub, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
 
     const body = bodySchema.parse(await request.json());
 

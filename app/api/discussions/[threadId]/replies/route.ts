@@ -4,6 +4,7 @@ import { requireSession, AuthError } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -68,6 +69,13 @@ export async function POST(
     const session = await requireSession();
 
     assertCan(session, 'discussion', 'write', 'own');
+
+    const rl = await rateLimit('discussions.reply', session.sub, { limit: 60, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Too many requests'), {
+        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
+      });
+    }
 
     let parsed: z.infer<typeof ReplySchema>;
     try {
