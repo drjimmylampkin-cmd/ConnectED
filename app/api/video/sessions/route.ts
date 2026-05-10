@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
+import { IntegrationConfigError } from '@/lib/integrations/types';
+import { runIntegrationOperation } from '@/lib/integrations/registry';
 import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -66,6 +68,35 @@ export async function POST(req: NextRequest) {
     const body = CreateSessionSchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
+    let externalMeetingId = body.externalMeetingId ?? null;
+    let externalJoinUrl = body.externalJoinUrl ?? null;
+
+    if (body.platform !== 'INTERNAL') {
+      if (!session.schoolId) return NextResponse.json(err('School context is required for video integrations'), { status: 503 });
+      const provider = body.platform.toLowerCase() as 'zoom' | 'teams' | 'meet';
+      const startsAt = new Date(body.scheduledAt).toISOString();
+      const result = await runIntegrationOperation({
+        schoolId: session.schoolId,
+        type: provider,
+        operation: 'action',
+        actorId: session.sub,
+        payload: {
+          topic: body.title,
+          subject: body.title,
+          summary: body.title,
+          start_time: startsAt,
+          startDateTime: startsAt,
+          endDateTime: new Date(new Date(body.scheduledAt).getTime() + body.durationMinutes * 60_000).toISOString(),
+          duration: body.durationMinutes,
+          agenda: body.description,
+        },
+      });
+      if (!result.ok) return NextResponse.json(err(result.error ?? result.message), { status: result.statusCode ?? 502 });
+      const data = (result.data ?? {}) as Record<string, unknown>;
+      externalMeetingId = String(data.id ?? data.meetingId ?? data.eventId ?? externalMeetingId ?? '');
+      externalJoinUrl = String(data.join_url ?? data.joinUrl ?? data.joinWebUrl ?? data.htmlLink ?? externalJoinUrl ?? '');
+    }
+
     const videoSession = await db.videoSession.create({
       data: {
         schoolId: session.schoolId,
@@ -74,8 +105,8 @@ export async function POST(req: NextRequest) {
         title: body.title,
         description: body.description ?? null,
         platform: body.platform,
-        externalMeetingId: body.externalMeetingId ?? null,
-        externalJoinUrl: body.externalJoinUrl ?? null,
+        externalMeetingId: externalMeetingId || null,
+        externalJoinUrl: externalJoinUrl || null,
         scheduledAt: new Date(body.scheduledAt),
         durationMinutes: body.durationMinutes,
         settings: body.settings,
@@ -84,6 +115,9 @@ export async function POST(req: NextRequest) {
 
     return ok(videoSession, 201);
   } catch (e) {
+    if (e instanceof IntegrationConfigError) {
+      return NextResponse.json(err(e.message), { status: e.statusCode });
+    }
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     }

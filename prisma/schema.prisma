@@ -41,6 +41,7 @@ model School {
   integrations    Integration[]
   webhooks        Webhook[]
   auditLogs       AuditLog[]
+  integrationSyncRuns IntegrationSyncRun[]
 
   @@index([slug])
   @@map("schools")
@@ -702,7 +703,7 @@ model RiskScore {
   modelVersion   String    @db.VarChar(32)
 
   student        User      @relation(fields: [studentId], references: [id])
-  studentProfile StudentProfile @relation(fields: [studentId], references: [userId])
+  studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_studentProfileId_fkey")
 
   @@index([schoolId, tier, computedAt])
   @@map("risk_scores")
@@ -819,14 +820,40 @@ model Integration {
   name        String   @db.VarChar(128)
   config      Json                        // encrypted at application layer
   isActive    Boolean  @default(true)
+  status      String   @default("disabled") @db.VarChar(32)
   lastSyncAt  DateTime?
+  lastHealthAt DateTime?
+  lastError   String?  @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  syncRuns    IntegrationSyncRun[]
 
   @@unique([schoolId, type])
+  @@index([schoolId, status])
   @@map("integrations")
+}
+
+
+model IntegrationSyncRun {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String   @db.Uuid
+  integrationId String   @db.Uuid
+  type          String   @db.VarChar(32)
+  operation     String   @db.VarChar(32)
+  status        String   @default("queued") @db.VarChar(32)
+  result        Json?
+  error         String?  @db.Text
+  startedAt     DateTime @default(now())
+  finishedAt    DateTime?
+
+  school      School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, type, startedAt])
+  @@index([integrationId, startedAt])
+  @@map("integration_sync_runs")
 }
 
 model Webhook {
