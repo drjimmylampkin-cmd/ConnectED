@@ -67,6 +67,37 @@ export function track(
   });
 }
 
+
+/** Query persisted analytics events from PostgreSQL. */
+export async function getEvents(filters: {
+  schoolId?: string;
+  userId?: string;
+  event?: string;
+  since?: Date;
+  limit?: number;
+} = {}): Promise<AnalyticsEvent[]> {
+  const { db } = await import('@/lib/db');
+  const rows = await db.analyticsEvent.findMany({
+    where: {
+      ...(filters.schoolId ? { schoolId: filters.schoolId } : {}),
+      ...(filters.userId ? { userId: filters.userId } : {}),
+      ...(filters.event ? { event: filters.event } : {}),
+      ...(filters.since ? { occurredAt: { gte: filters.since } } : {}),
+    },
+    orderBy: { occurredAt: 'desc' },
+    take: Math.min(filters.limit ?? 1000, 5000),
+  });
+
+  return rows.map((row) => ({
+    event: row.event,
+    userId: row.userId,
+    schoolId: row.schoolId,
+    sessionId: row.sessionId ?? undefined,
+    properties: row.properties as Record<string, unknown>,
+    occurredAt: row.occurredAt.toISOString(),
+  }));
+}
+
 /** Read buffered events (fallback only — prefer DB queries in production). */
 export function getEvents(filters?: {
   schoolId?: string;

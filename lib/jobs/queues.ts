@@ -8,6 +8,7 @@
  *   - risk         nightly risk score re-computation
  *   - webhooks     fan-out webhook deliveries with retry
  *   - sis          SIS import jobs (CSV / API sync)
+ *   - integrations long-running provider sync/import/send/action jobs with retry
  *
  * Usage (after Redis is provisioned):
  *   import { getQueue } from '@/lib/jobs/queues';
@@ -22,7 +23,8 @@ export type QueueName =
   | 'grading'
   | 'risk'
   | 'webhooks'
-  | 'sis';
+  | 'sis'
+  | 'integrations';
 
 export interface JobData {
   analytics:    { events: unknown[] };
@@ -31,6 +33,7 @@ export interface JobData {
   risk:         { schoolId: string; studentIds?: string[] };
   webhooks:     { webhookId: string; event: string; payload: unknown };
   sis:          { schoolId: string; fileKey: string; format: 'csv' | 'api' };
+  integrations: { schoolId: string; integrationId: string; type: string; operation: 'sync' | 'import' | 'send' | 'action'; payload?: unknown; actorId?: string | null };
 }
 
 // ─── mock queue (no Redis) ���───────────────────────────────────────────────────
@@ -44,8 +47,8 @@ class MockQueue {
     }
     return { id: crypto.randomUUID(), name: jobName };
   }
-  async addBulk(jobs: Array<{ name: string; data: unknown }>) {
-    return Promise.all(jobs.map(j => this.add(j.name, j.data)));
+  async addBulk(jobs: Array<{ name: string; data: unknown; opts?: unknown }>) {
+    return Promise.all(jobs.map(j => this.add(j.name, j.data, j.opts)));
   }
 }
 
@@ -104,4 +107,17 @@ export async function enqueueAIGrading(submissionId: string, assignmentId: strin
 
 export async function enqueueRiskRecompute(schoolId: string, studentIds?: string[]) {
   return getQueue('risk').add('recompute', { schoolId, studentIds });
+}
+
+
+export async function enqueueIntegrationJob(
+  operation: 'sync' | 'import' | 'send' | 'action',
+  data: JobData['integrations'],
+) {
+  return getQueue('integrations').add(operation, data, {
+    attempts: 5,
+    backoff: { type: 'exponential', delay: 30_000 },
+    removeOnComplete: { age: 60 * 60 * 24 * 14, count: 1_000 },
+    removeOnFail: { age: 60 * 60 * 24 * 30, count: 5_000 },
+  });
 }

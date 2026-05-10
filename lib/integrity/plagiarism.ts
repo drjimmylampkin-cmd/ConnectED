@@ -16,22 +16,21 @@
  */
 
 // ─── Types ───────────────────────────────────────────────────────────────────
+export interface MatchedExcerpt {
+  text: string;
+  sourceText?: string;
+  similarity: number;
+  startIndex: number;
+  endIndex: number;
+}
 
 export interface MatchedSource {
-  sourceType: 'student_submission' | 'web' | 'academic';
-  sourceId?: string;       // submission id if student-to-student
+  sourceType: 'web' | 'academic' | 'student_submission' | 'publication' | 'other';
+  sourceId?: string;
   url?: string;
   title: string;
   matchPct: number;
   excerpts: MatchedExcerpt[];
-}
-
-export interface MatchedExcerpt {
-  text: string;
-  sourceText: string;
-  similarity: number;   // 0–1
-  startIndex: number;
-  endIndex: number;
 }
 
 export interface PlagiarismCheckInput {
@@ -41,16 +40,17 @@ export interface PlagiarismCheckInput {
   schoolId: string;
   courseId: string;
   assignmentId: string;
-  previousSubmissionTexts?: Array<{ submissionId: string; studentId: string; text: string }>;
 }
 
 export interface PlagiarismCheckResult {
-  similarityScore: number;           // 0–100 overall
+  submissionId: string;
+  similarityScore: number;
   riskLevel: 'low' | 'medium' | 'high' | 'critical';
   matchedSources: MatchedSource[];
   highlightedText: Array<{ start: number; end: number; matchedSourceIndex: number; similarity: number }>;
   summary: string;
   engineVersion: string;
+  provider: string;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -72,122 +72,62 @@ function shingleHash(text: string, shingleSize = 5): Set<string> {
   const shingles = new Set<string>();
   for (let i = 0; i <= words.length - shingleSize; i++) {
     shingles.add(words.slice(i, i + shingleSize).join(' '));
+export class PlagiarismProviderUnavailableError extends Error {
+  readonly statusCode = 503;
+  constructor(message = 'Plagiarism provider is not configured') {
+    super(message);
+    this.name = 'PlagiarismProviderUnavailableError';
   }
-  return shingles;
 }
 
-/**
- * Jaccard similarity between two shingle sets.
- */
-function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0;
-  const intersection = new Set([...a].filter(x => b.has(x)));
-  const union = new Set([...a, ...b]);
-  return intersection.size / union.size;
+interface PlagiarismProvider {
+  name: string;
+  check(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult>;
 }
 
-/**
- * Find longest common subsequences of words (for excerpt matching).
- */
-function findMatchedExcerpts(
-  sourceText: string,
-  targetText: string,
-  minLength = 8,
-): Array<{ sourceStart: number; targetStart: number; length: number; words: string[] }> {
-  const sourceWords = normalizeText(sourceText).split(' ');
-  const targetWords = normalizeText(targetText).split(' ');
-  const matches: Array<{ sourceStart: number; targetStart: number; length: number; words: string[] }> = [];
-  const usedTargetIndices = new Set<number>();
-
-  for (let si = 0; si < sourceWords.length - minLength; si++) {
-    for (let ti = 0; ti < targetWords.length - minLength; ti++) {
-      if (usedTargetIndices.has(ti)) continue;
-
-      let len = 0;
-      while (
-        si + len < sourceWords.length &&
-        ti + len < targetWords.length &&
-        sourceWords[si + len] === targetWords[ti + len]
-      ) {
-        len++;
-      }
-
-      if (len >= minLength) {
-        matches.push({
-          sourceStart: si,
-          targetStart: ti,
-          length: len,
-          words: sourceWords.slice(si, si + len),
-        });
-        for (let k = ti; k < ti + len; k++) usedTargetIndices.add(k);
-        si += len - 1;
-        break;
-      }
-    }
-  }
-
-  return matches;
+function riskLevel(score: number): PlagiarismCheckResult['riskLevel'] {
+  if (score >= 80) return 'critical';
+  if (score >= 50) return 'high';
+  if (score >= 25) return 'medium';
+  return 'low';
 }
 
-/**
- * Map word-level match back to character offsets in original text.
- */
-function wordsToCharOffset(
-  text: string,
-  wordStart: number,
-  wordLength: number,
-): { start: number; end: number } | null {
-  const normalWords = normalizeText(text).split(' ');
-  const originalWords = text.split(/\s+/);
+class TurnitinProvider implements PlagiarismProvider {
+  name = 'turnitin';
+  constructor(private readonly apiKey: string, private readonly baseUrl: string) {}
 
-  if (wordStart >= originalWords.length) return null;
-
-  let charOffset = 0;
-  for (let i = 0; i < wordStart; i++) {
-    charOffset = text.indexOf(originalWords[i], charOffset) + originalWords[i].length + 1;
-  }
-
-  const startOffset = text.indexOf(originalWords[wordStart], Math.max(0, charOffset - 2));
-  if (startOffset === -1) return null;
-
-  let endOffset = startOffset;
-  for (let i = wordStart; i < Math.min(wordStart + wordLength, originalWords.length); i++) {
-    const idx = text.indexOf(originalWords[i], endOffset);
-    if (idx !== -1) endOffset = idx + originalWords[i].length;
-  }
-
-  return { start: startOffset, end: endOffset };
-}
-
-// ─── Student-to-Student Similarity ──────────────────────────────────────────
-
-function checkAgainstSubmissions(
-  targetText: string,
-  submissions: PlagiarismCheckInput['previousSubmissionTexts'],
-  targetSubmissionId: string,
-): MatchedSource[] {
-  if (!submissions || submissions.length === 0) return [];
-
-  const targetShingles = shingleHash(targetText);
-  const sources: MatchedSource[] = [];
-
-  for (const sub of submissions) {
-    if (sub.submissionId === targetSubmissionId) continue;
-
-    const subShingles = shingleHash(sub.text);
-    const similarity = jaccardSimilarity(targetShingles, subShingles);
-
-    if (similarity < 0.08) continue;
-
-    const rawMatches = findMatchedExcerpts(sub.text, targetText);
-    const excerpts: MatchedExcerpt[] = rawMatches.slice(0, 5).map(m => {
-      const offset = wordsToCharOffset(targetText, m.targetStart, m.length);
+  async check(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), Number(process.env.PLAGIARISM_TIMEOUT_MS ?? 20000));
+    try {
+      const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/similarity/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({
+          submissionId: input.submissionId,
+          assignmentId: input.assignmentId,
+          studentId: input.studentId,
+          text: input.text,
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new PlagiarismProviderUnavailableError(`Turnitin provider returned ${response.status}`);
+      const data = await response.json() as {
+        similarityScore: number;
+        matchedSources?: MatchedSource[];
+        highlightedText?: Array<{ start: number; end: number; matchedSourceIndex: number; similarity: number }>;
+        reportUrl?: string;
+      };
+      const similarityScore = Math.max(0, Math.min(100, Number(data.similarityScore)));
       return {
-        text: m.words.join(' '),
-        sourceText: m.words.join(' '),
-        similarity: Math.min(1, (m.length / 10) * 0.9),
-        startIndex: offset?.start ?? 0,
-        endIndex: offset?.end ?? 0,
+        submissionId: input.submissionId,
+        similarityScore,
+        riskLevel: riskLevel(similarityScore),
+        matchedSources: data.matchedSources ?? [],
+        highlightedText: data.highlightedText ?? [],
+        summary: `Similarity score returned by ${this.name}. Teacher review required before any academic integrity decision.`,
+        engineVersion: 'turnitin-adapter-v1',
+        provider: this.name,
       };
     });
 
@@ -232,9 +172,10 @@ function buildHighlights(
           similarity: excerpt.similarity,
         });
       }
+    } finally {
+      clearTimeout(timeout);
     }
   }
-  return highlights;
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
@@ -261,22 +202,13 @@ export async function checkForPlagiarism(
     summary,
     engineVersion: ENGINE_VERSION,
   };
+function configuredProvider(): PlagiarismProvider {
+  if (process.env.TURNITIN_API_KEY && process.env.TURNITIN_BASE_URL) {
+    return new TurnitinProvider(process.env.TURNITIN_API_KEY, process.env.TURNITIN_BASE_URL);
+  }
+  throw new PlagiarismProviderUnavailableError('Configure TURNITIN_API_KEY and TURNITIN_BASE_URL, or another plagiarism provider adapter, before running plagiarism checks.');
 }
 
-function buildSummary(
-  score: number,
-  riskLevel: PlagiarismCheckResult['riskLevel'],
-  sources: MatchedSource[],
-): string {
-  if (score < 15) {
-    return `No significant similarity detected. The submission appears to be original work.`;
-  }
-  const sourceCount = sources.length;
-  if (riskLevel === 'medium') {
-    return `${score}% similarity detected across ${sourceCount} source(s). Some passages may warrant review, though partial matches can occur naturally with common topic vocabulary.`;
-  }
-  if (riskLevel === 'high') {
-    return `${score}% similarity detected across ${sourceCount} source(s). Multiple passages show substantial overlap. Teacher review is recommended.`;
-  }
-  return `${score}% similarity detected — this is above the critical threshold. Immediate review against ${sourceCount} matched source(s) is strongly recommended before grading.`;
+export async function checkForPlagiarism(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult> {
+  return configuredProvider().check(input);
 }

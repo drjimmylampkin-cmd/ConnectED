@@ -11,6 +11,7 @@ import { AuthError } from '@/lib/auth/session';
 import { ValidationError } from '@/lib/api/validate';
 import { TenantError } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
+import { IntegrationConfigError } from '@/lib/integrations/types';
 
 // ─── success ─────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,9 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
       }
       return e.statusCode === 401 ? unauthorized(e.message) : forbidden(e.message);
     }
+    if (e instanceof IntegrationConfigError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: e.statusCode });
+    }
     if (e instanceof AuthorizationError) {
       logger.warn('Authorization denied', { message: e.message });
       return forbidden(e.message);
@@ -94,6 +98,9 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
     if (e instanceof TenantError) {
       logger.warn('Tenant context missing', { message: e.message });
       return forbidden(e.message);
+    if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
+      const status = (e as { statusCode: number }).statusCode;
+      return NextResponse.json({ ok: false, error: e.message }, { status });
     }
     logger.error('Unhandled API error', {
       error: e instanceof Error ? e.message : String(e),

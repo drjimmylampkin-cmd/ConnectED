@@ -10,40 +10,22 @@
 
 import { type NextRequest, NextResponse } from 'next/server';
 import { authMiddleware } from '@/middleware/auth';
+import { validateCsrfOrigin } from '@/lib/security/csrf';
 
 // ─── CSRF ─────────────────────────────────────────────────────────────────────
 
-// Routes that do not require CSRF protection (public, read-only, or already
-// protected by other means such as rate-limiting + credential check).
-const CSRF_EXEMPT = new Set([
-  '/api/auth/login',
-  '/api/auth/refresh',
-  '/api/auth/logout',
-  '/api/health',
-  '/api/analytics/events',
-]);
-
-const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
 function csrfCheck(request: NextRequest): NextResponse | null {
-  const { pathname, method } = { pathname: request.nextUrl.pathname, method: request.method };
+  const result = validateCsrfOrigin({
+    method: request.method,
+    pathname: request.nextUrl.pathname,
+    origin: request.headers.get('origin'),
+    referer: request.headers.get('referer'),
+    requestOrigin: request.nextUrl.origin,
+    configuredAppUrl: process.env.NEXTAUTH_URL,
+  });
 
-  if (!pathname.startsWith('/api/')) return null;
-  if (!MUTATING_METHODS.has(method)) return null;
-  if (CSRF_EXEMPT.has(pathname)) return null;
-
-  const origin  = request.headers.get('origin');
-  const referer = request.headers.get('referer');
-
-  // Server-to-server requests omit Origin — allow them
-  if (!origin && !referer) return null;
-
-  const appHost = process.env.NEXTAUTH_URL ?? request.nextUrl.origin;
-  const allowed = new URL(appHost).origin;
-
-  const requestOrigin = origin ?? (referer ? new URL(referer).origin : null);
-  if (requestOrigin && requestOrigin !== allowed) {
-    return NextResponse.json({ ok: false, error: 'CSRF check failed' }, { status: 403 });
+  if (!result.ok) {
+    return NextResponse.json({ ok: false, error: result.reason }, { status: 403 });
   }
 
   return null;
@@ -59,9 +41,9 @@ function buildCsp(nonce: string): string {
     ? `'self' 'nonce-${nonce}' 'unsafe-eval'`
     : `'self' 'nonce-${nonce}'`;
 
-  // style-src: unsafe-inline retained for inline style= attributes which are
-  // pervasive in this codebase; nonce added for <style> tags.
-  const styleSrc = `'self' 'unsafe-inline' 'nonce-${nonce}'`;
+  const styleSrc = isDev
+    ? `'self' 'unsafe-inline' 'nonce-${nonce}'`
+    : `'self' 'nonce-${nonce}'`;
 
   return [
     "default-src 'self'",
@@ -86,12 +68,20 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const csrfError = csrfCheck(request);
   if (csrfError) return csrfError;
 
-  // 2. Auth
-  const response = await authMiddleware(request);
-
-  // 3. Correlation ID — propagate existing or generate new
+  // 2. Correlation ID — propagate existing or generate new before auth so
+  // route handlers receive it on the forwarded request headers.
   const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID();
-  const nonce     = Buffer.from(crypto.randomUUID()).toString('base64');
+
+  // Edge-safe base64 nonce generation (Buffer is unavailable in Edge runtime).
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = btoa(String.fromCharCode(...Array.from(nonceBytes)));
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-request-id', requestId);
+  requestHeaders.set('x-nonce', nonce);
+
+  // 3. Auth
+  const response = await authMiddleware(request, requestHeaders);
 
   // 4. Security headers on non-redirect responses
   if (response.status < 300) {

@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     assertCan(session, 'analytics', 'read', 'school');
 
     const params  = request.nextUrl.searchParams;
-    const events  = getEvents({
+    const events  = await getEvents({
       schoolId: session.schoolId ?? undefined,
       event:    params.get('event') ?? undefined,
       limit:    Number(params.get('limit') ?? 500),

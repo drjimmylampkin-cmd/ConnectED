@@ -104,6 +104,33 @@ export async function POST(req: NextRequest) {
       await db.uploadedFile.update({
         where: { id: row.id },
         data:  { url: finalUrl },
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+      return NextResponse.json(err('Object storage is not configured. Configure S3/R2/GCS upload adapter before accepting files.'), { status: 503 });
+    }
+
+    const storageKey = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const storageUrl = `/uploads/${storageKey}`;
+
+    // Persist file metadata
+    try {
+      const { db } = await import('@/lib/db');
+      await db.uploadedFile.create({
+        data: {
+          schoolId: session.schoolId,
+          uploadedBy: session.sub,
+          filename: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          storageKey,
+          url: storageUrl,
+        },
+      });
+    } catch (e) {
+      // H3: Log metadata write failure (non-fatal — upload succeeded)
+      logger.warn('Failed to persist upload metadata', {
+        userId: session.sub,
+        filename: file.name,
+        error: e instanceof Error ? e.message : String(e),
       });
     }
 
@@ -115,6 +142,11 @@ export async function POST(req: NextRequest) {
       sizeBytes: file.size,
       key:       putResult.storageKey,
       provider:  putResult.provider,
+      url: storageUrl,
+      filename: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      key: storageKey,
     }, 201);
   } catch (e) {
     if (e instanceof AuthError) {

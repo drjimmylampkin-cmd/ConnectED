@@ -20,6 +20,7 @@ export interface Permission {
 // The decoded JWT payload stored in cookies / returned from verifyToken
 export interface SessionPayload {
   sub: string;          // user UUID
+  userId: string;       // backwards-compatible alias for sub
   jti: string;          // token UUID — matches hashed value in user_sessions
   email: string;
   firstName: string;

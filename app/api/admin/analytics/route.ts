@@ -13,6 +13,7 @@ import { assertCan } from '@/lib/rbac/check';
 import { requireSessionSchoolId } from '@/lib/tenant';
 import { ok, handleError } from '@/lib/api/response';
 import { getEvents } from '@/lib/analytics/track';
+import { db } from '@/lib/db';
 
 export async function GET() {
   return handleError(async () => {
@@ -24,7 +25,7 @@ export async function GET() {
     const today    = new Date(now); today.setHours(0, 0, 0, 0);
     const weekAgo  = new Date(now.getTime() - 7 * 86_400_000);
 
-    const allEvents   = getEvents({ schoolId, limit: 5000 });
+    const allEvents   = await getEvents({ schoolId, limit: 5000 });
     const todayEvents = allEvents.filter(e => new Date(e.occurredAt) >= today);
     const weekEvents  = allEvents.filter(e => new Date(e.occurredAt) >= weekAgo);
 
@@ -40,29 +41,65 @@ export async function GET() {
       .slice(0, 10)
       .map(([event, count]) => ({ event, count }));
 
-    // Mock aggregate metrics (would come from DB in production)
+    const [school, totalUsers, roleGroups, courseGroups, submissionGroups, riskGroups] = await Promise.all([
+      db.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true } }),
+      db.schoolUser.count({ where: { schoolId, isActive: true } }),
+      db.userRole.groupBy({
+        by: ['roleId'],
+        where: { schoolId },
+        _count: { _all: true },
+      }),
+      db.course.groupBy({
+        by: ['isPublished', 'isArchived'],
+        where: { schoolId },
+        _count: { _all: true },
+      }),
+      db.submission.groupBy({
+        by: ['status', 'isLate'],
+        where: { assignment: { course: { schoolId } } },
+        _count: { _all: true },
+      }),
+      db.riskScore.groupBy({
+        by: ['tier'],
+        where: { schoolId },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const roles = await db.role.findMany({
+      where: { id: { in: roleGroups.map((g) => g.roleId) } },
+      select: { id: true, name: true },
+    });
+    const roleNames = new Map(roles.map((role) => [role.id, role.name]));
+    const byRole = Object.fromEntries(roleGroups.map((group) => [roleNames.get(group.roleId) ?? group.roleId, group._count._all]));
+
+    const courses = {
+      total: courseGroups.reduce((sum, group) => sum + group._count._all, 0),
+      published: courseGroups.filter((group) => group.isPublished).reduce((sum, group) => sum + group._count._all, 0),
+      archived: courseGroups.filter((group) => group.isArchived).reduce((sum, group) => sum + group._count._all, 0),
+    };
+
+    const submissions = {
+      total: submissionGroups.reduce((sum, group) => sum + group._count._all, 0),
+      graded: submissionGroups.filter((group) => group.status === 'GRADED').reduce((sum, group) => sum + group._count._all, 0),
+      pending: submissionGroups.filter((group) => ['SUBMITTED', 'LATE'].includes(group.status)).reduce((sum, group) => sum + group._count._all, 0),
+      late: submissionGroups.filter((group) => group.isLate || group.status === 'LATE').reduce((sum, group) => sum + group._count._all, 0),
+    };
+
+    const risk = { low: 0, medium: 0, high: 0, critical: 0, ...Object.fromEntries(riskGroups.map((group) => [group.tier, group._count._all])) };
+
     return ok({
-      school: { id: schoolId, name: 'Abraham Lincoln High School' },
+      school: { id: schoolId, name: school?.name ?? 'Unknown school' },
       period: { from: weekAgo.toISOString(), to: now.toISOString() },
       users: {
-        total: 6,
+        total: totalUsers,
         activeToday,
         activeWeek,
-        byRole: { student: 2, teacher: 2, school_admin: 1, parent: 1 },
+        byRole,
       },
-      courses: { total: 3, published: 3, archived: 0 },
-      submissions: {
-        total:   2,
-        graded:  2,
-        pending: 0,
-        late:    0,
-      },
-      risk: {
-        low:      1,
-        medium:   1,
-        high:     0,
-        critical: 0,
-      },
+      courses,
+      submissions,
+      risk,
       topEvents,
       recentActivity: weekEvents.slice(-20).reverse(),
     });

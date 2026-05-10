@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, AuthError } from '@/lib/auth/session';
 import { err } from '@/lib/api/response';
 
-const isDev = process.env.NODE_ENV !== 'production';
+const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
 function rejectInProd(): NextResponse | null {
-  if (!isDev) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!isDemoMode) {
+    return NextResponse.json({ error: 'Demo AI route is unavailable unless NEXT_PUBLIC_DEMO_MODE=true' }, { status: 404 });
   }
   return null;
 }

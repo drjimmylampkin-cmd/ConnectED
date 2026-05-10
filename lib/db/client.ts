@@ -23,6 +23,50 @@ import { cryptoMiddleware } from '@/lib/crypto/prisma-middleware';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type PrismaClientType = any; // replaced by real type after prisma generate
 
+async function encryptSensitiveFields(params: any): Promise<void> {
+  const data = params.args?.data;
+  if (!data) return;
+  const { encrypt, encryptJson, isEncryptedValue } = await import('@/lib/crypto/encrypt');
+
+  const encryptUserData = async (row: Record<string, any>) => {
+    if (typeof row.mfaSecret === 'string' && !isEncryptedValue(row.mfaSecret)) {
+      row.mfaSecret = await encrypt(row.mfaSecret);
+    }
+  };
+
+  const encryptIntegrationData = async (row: Record<string, any>) => {
+    if ('config' in row && !isEncryptedValue(row.config)) {
+      row.config = await encryptJson(row.config);
+    }
+  };
+
+  const rows = Array.isArray(data) ? data : [data];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    if (params.model === 'User') await encryptUserData(row);
+    if (params.model === 'Integration') await encryptIntegrationData(row);
+  }
+}
+
+async function decryptSensitiveResult(model: string | undefined, result: any): Promise<any> {
+  if (!result) return result;
+  const rows = Array.isArray(result) ? result : [result];
+  const { decrypt, decryptJson, isEncryptedValue, rotateEncryptedValueIfNeeded } = await import('@/lib/crypto/encrypt');
+
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    if (model === 'User' && isEncryptedValue(row.mfaSecret)) {
+      const rotated = await rotateEncryptedValueIfNeeded(row.mfaSecret);
+      row.mfaSecret = await decrypt(rotated.value);
+    }
+    if (model === 'Integration' && isEncryptedValue(row.config)) {
+      const rotated = await rotateEncryptedValueIfNeeded(row.config);
+      row.config = await decryptJson(rotated.value);
+    }
+  }
+  return result;
+}
+
 // ─── singleton ───────────────────────────────────────────────────────────────
 
 declare global {
@@ -46,6 +90,21 @@ function createPrismaClient(): PrismaClientType {
   // ── At-rest encryption for User.mfaSecret, Integration.config, Webhook.secret
   // Registered before soft-delete so encryption sees the original `data` payload.
   client.$use(cryptoMiddleware);
+  // ── Encryption middleware ───────────────────────────────────────────────────
+  client.$use(async (params: any, next: (p: any) => Promise<any>) => {
+    if (['create', 'update', 'upsert', 'createMany', 'updateMany'].includes(params.action)) {
+      await encryptSensitiveFields(params);
+      if (params.action === 'upsert') {
+        await encryptSensitiveFields({ model: params.model, args: { data: params.args?.create } });
+        await encryptSensitiveFields({ model: params.model, args: { data: params.args?.update } });
+      }
+    }
+    const result = await next(params);
+    if (['findUnique', 'findFirst', 'findMany', 'create', 'update', 'upsert'].includes(params.action)) {
+      return decryptSensitiveResult(params.model, result);
+    }
+    return result;
+  });
 
   // ── Soft-delete middleware ─────────────────────────────────────────────────
   client.$use(async (params: any, next: (p: any) => Promise<any>) => {
@@ -88,7 +147,7 @@ if (process.env.NODE_ENV !== 'production') {
 
 const TENANT_MODELS = new Set([
   'Course', 'Department', 'AcademicTerm', 'SchoolUser',
-  'Announcement', 'Integration', 'Webhook', 'AuditLog',
+  'Announcement', 'Integration', 'IntegrationSyncRun', 'Webhook', 'AuditLog',
   'AnalyticsEvent', 'RiskScore', 'AIConversation',
 ]);
 

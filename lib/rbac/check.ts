@@ -21,8 +21,9 @@ export function can(
   action: string,
   scope: PermissionScope = 'own',
 ): boolean {
-  // Super admins bypass all checks
-  if ((session.roles as string[]).includes('super_admin')) return true;
+  // Do not implicitly bypass authorization based on a role name alone.
+  // Even platform admins must carry the explicit permission claim for the
+  // requested resource/action/scope in the signed session.
 
   const SCOPE_RANK: Record<PermissionScope, number> = { own: 0, school: 1, global: 2 };
   const required = SCOPE_RANK[scope];
