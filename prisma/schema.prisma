@@ -684,13 +684,20 @@ model MessageThread {
 }
 
 model Message {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  threadId    String   @db.Uuid
-  senderId    String   @db.Uuid
-  body        String   @db.Text
-  isRead      Boolean  @default(false)
-  readAt      DateTime?
-  createdAt   DateTime @default(now())
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId        String   @db.Uuid
+  senderId        String   @db.Uuid
+  body            String   @db.Text
+  // Optional sender locale (BCP-47, e.g. "en", "es", "ar") and translated
+  // body. Populated by the auto-translate pipeline when the recipient's
+  // locale differs from the sender's. Both columns are nullable so legacy
+  // rows continue to render against `body` only.
+  originalLocale  String?  @db.VarChar(8)
+  translatedBody  String?  @db.Text
+  translatedLocale String? @db.VarChar(8)
+  isRead          Boolean  @default(false)
+  readAt          DateTime?
+  createdAt       DateTime @default(now())
 
   thread      MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender      User          @relation(fields: [senderId], references: [id], onDelete: Cascade)

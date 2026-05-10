@@ -66,7 +66,7 @@ async function createMany(rows: CreateOne[]): Promise<void> {
   }
 }
 
-function dedupe(ids: Array<string | null | undefined>): string[] {
+export function dedupe(ids: Array<string | null | undefined>): string[] {
   const out = new Set<string>();
   for (const id of ids) {
     if (typeof id === 'string' && id.length > 0) out.add(id);
@@ -74,7 +74,7 @@ function dedupe(ids: Array<string | null | undefined>): string[] {
   return [...out];
 }
 
-function snippet(body: string, max = 140): string {
+export function snippet(body: string, max = 140): string {
   const single = body.replace(/\s+/g, ' ').trim();
   return single.length <= max ? single : single.slice(0, max - 1) + '…';
 }
