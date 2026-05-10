@@ -1,10 +1,15 @@
 /**
  * POST /api/ai/risk
  *
- * Computes an AI-driven academic risk score for a student.
- * Returns structured JSON: { score, tier, factors, recommendations }
+ * Computes academic risk for a student. Pulls real signals from the
+ * database (attendance, graded submissions, missed assignments, late
+ * submissions, login engagement), produces a deterministic weighted
+ * score, persists a RiskScore row, and asks Claude (when configured)
+ * for narrative intervention recommendations with strict JSON
+ * validation and a safe fallback when AI is unavailable.
  *
- * Access: teacher, counselor, school_admin, super_admin only.
+ * Access: roles with `analytics:read:school` (teacher, counselor,
+ * school_admin, super_admin).
  */
 
 export const runtime = 'nodejs';
@@ -14,34 +19,39 @@ import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
 import { requireSessionSchoolId } from '@/lib/tenant';
-import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
+import { db } from '@/lib/db';
+import {
+  computeRiskSignals,
+  scoreRisk,
+  generateRecommendations,
+  MODEL_VERSION,
+  type RiskSignals,
+  type RiskScore,
+} from '@/lib/risk';
 import { ok, handleError } from '@/lib/api/response';
 import { track } from '@/lib/analytics/track';
 import { rateLimit } from '@/lib/rate-limit';
 
 const bodySchema = z.object({
-  studentId:        z.string().uuid(),
-  attendancePct:    z.number().min(0).max(100).default(90),
-  avgGrade:         z.number().min(0).max(100).default(80),
-  missedAssignments: z.number().int().min(0).default(0),
-  lateSubmissions:  z.number().int().min(0).default(0),
-  loginDaysLast14:  z.number().int().min(0).max(14).default(10),
+  studentId:    z.string().uuid(),
+  lookbackDays: z.number().int().min(7).max(180).optional(),
 });
 
-const DEMO_RISK = {
-  score: 0.32,
-  tier: 'low',
-  factors: { attendance: 0.20, grades: 0.35, submissions: 0.25, engagement: 0.20 },
-  recommendations: [
-    'Schedule a weekly check-in to review upcoming assignments',
-    'Share the AI Tutor for targeted practice on weak topics',
-    'Connect student with peer study group for collaborative learning',
-  ],
-};
+interface RiskResponse {
+  studentId:       string;
+  signals:         RiskSignals;
+  score:           number;
+  tier:            RiskScore['tier'];
+  factors:         RiskScore['factors'];
+  recommendations: string[];
+  modelVersion:    string;
+  computedAt:      string;
+  persisted:       boolean;
+}
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
-    const session = await requireSession();
+    const session  = await requireSession();
     assertCan(session, 'analytics', 'read', 'school');
     const schoolId = requireSessionSchoolId(session);
 
@@ -50,32 +60,62 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const body = bodySchema.parse(await request.json());
 
-    track('ai.risk_computed', session.sub, schoolId, { studentId: body.studentId });
+    // Caller cannot compute risk for a student outside their school. The
+    // student lookup confirms tenant membership before any DB reads.
+    const member = await db.schoolUser.findFirst({
+      where: { userId: body.studentId, schoolId, isActive: true },
+      select: { id: true },
+    });
+    if (!member) throw Object.assign(new Error('Student not found in this school'), { statusCode: 404 });
 
-    if (!isAIEnabled()) return ok({ ...DEMO_RISK, _demo: true });
+    const signals = await computeRiskSignals(body.studentId, schoolId, {
+      lookbackDays: body.lookbackDays,
+    });
+    const score = scoreRisk(signals);
+    const recommendations = await generateRecommendations(signals, score);
 
-    const anthropic    = await getAnthropicClient();
-    const systemPrompt = buildSystemPrompt('risk');
+    let persisted = false;
+    try {
+      await db.riskScore.create({
+        data: {
+          studentId:    body.studentId,
+          schoolId,
+          score:        score.score,
+          factors:      score.factors,
+          tier:         score.tier,
+          modelVersion: MODEL_VERSION,
+        },
+      });
+      persisted = true;
+    } catch (err) {
+      // RiskScore.studentId has a FK to StudentProfile.userId, so a request
+      // for a non-student user (or one without a profile) returns the score
+      // but skips persistence rather than failing the whole call.
+      const { logger } = await import('@/lib/logger');
+      logger.warn('RiskScore persistence skipped', {
+        studentId: body.studentId,
+        error:     err instanceof Error ? err.message : String(err),
+      });
+    }
 
-    const userMessage = `
-Student academic data:
-- Attendance: ${body.attendancePct}%
-- Average grade: ${body.avgGrade}%
-- Missed assignments this term: ${body.missedAssignments}
-- Late submissions this term: ${body.lateSubmissions}
-- Days logged in (last 14 days): ${body.loginDaysLast14}/14
-
-Compute the academic risk score and return JSON only.`.trim();
-
-    const response = await anthropic.messages.create({
-      model: AI_MODEL, max_tokens: MAX_TOKENS.risk,
-      system: [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } } as never],
-      messages: [{ role: 'user', content: userMessage }],
+    track('ai.risk_computed', session.sub, schoolId, {
+      studentId:    body.studentId,
+      tier:         score.tier,
+      score:        score.score,
+      persisted,
     });
 
-    const raw = response.content[0].type === 'text' ? response.content[0].text : '{}';
-    const parsed = JSON.parse(raw) as typeof DEMO_RISK;
-
-    return ok(parsed);
+    const response: RiskResponse = {
+      studentId:       body.studentId,
+      signals,
+      score:           score.score,
+      tier:            score.tier,
+      factors:         score.factors,
+      recommendations,
+      modelVersion:    MODEL_VERSION,
+      computedAt:      signals.computedAt.toISOString(),
+      persisted,
+    };
+    return ok(response);
   });
 }
