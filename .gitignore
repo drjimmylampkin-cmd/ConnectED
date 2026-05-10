@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Local-fs uploads (development; S3 in production)
+.uploads/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
