@@ -10,6 +10,7 @@ import { AuthorizationError } from '@/lib/rbac/check';
 import { AuthError } from '@/lib/auth/session';
 import { ValidationError } from '@/lib/api/validate';
 import { logger } from '@/lib/logger';
+import { IntegrationConfigError } from '@/lib/integrations/types';
 
 // ─── success ─────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,9 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
         logger.warn('Authorization denied', { message: e.message });
       }
       return e.statusCode === 401 ? unauthorized(e.message) : forbidden(e.message);
+    }
+    if (e instanceof IntegrationConfigError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: e.statusCode });
     }
     if (e instanceof AuthorizationError) {
       logger.warn('Authorization denied', { message: e.message });

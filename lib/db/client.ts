@@ -142,7 +142,7 @@ if (process.env.NODE_ENV !== 'production') {
 
 const TENANT_MODELS = new Set([
   'Course', 'Department', 'AcademicTerm', 'SchoolUser',
-  'Announcement', 'Integration', 'Webhook', 'AuditLog',
+  'Announcement', 'Integration', 'IntegrationSyncRun', 'Webhook', 'AuditLog',
   'AnalyticsEvent', 'RiskScore', 'AIConversation',
 ]);
 

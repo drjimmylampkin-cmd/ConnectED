@@ -4,6 +4,8 @@ import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { checkForPlagiarism } from '@/lib/integrity/plagiarism';
 import { ok, err } from '@/lib/api/response';
+import { IntegrationConfigError } from '@/lib/integrations/types';
+import { runIntegrationOperation } from '@/lib/integrations/registry';
 import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
 
@@ -28,6 +30,47 @@ export async function POST(req: NextRequest) {
     if (!rl.allowed) return NextResponse.json(err('Too many requests'), { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
 
     const body = BodySchema.parse(await req.json());
+
+    if (process.env.NODE_ENV === 'production') {
+      if (!session.schoolId) return NextResponse.json(err('School context is required for Turnitin'), { status: 503 });
+      const providerResult = await runIntegrationOperation({
+        schoolId: session.schoolId,
+        type: 'turnitin',
+        operation: 'send',
+        actorId: session.sub,
+        payload: body,
+      });
+      return ok(providerResult);
+    }
+
+    // Fetch other submissions for same assignment to check student-to-student similarity
+    let previousSubmissions: Array<{ submissionId: string; studentId: string; text: string }> = [];
+    try {
+      const { db } = await import('@/lib/db');
+      const submissions = await db.submission.findMany({
+        where: {
+          assignmentId: body.assignmentId,
+          studentId: { not: body.studentId },
+          status: { in: ['SUBMITTED', 'GRADED', 'RETURNED'] },
+        },
+        select: { id: true, studentId: true, body: true },
+        take: 50,
+      });
+      previousSubmissions = submissions
+        .filter(s => s.body !== null)
+        .map(s => ({ submissionId: s.id, studentId: s.studentId, text: s.body! }));
+    } catch {
+      // Gracefully degrade
+    }
+
+    const result = await checkForPlagiarism({
+      text: body.text,
+      submissionId: body.submissionId,
+      studentId: body.studentId,
+      schoolId: session.schoolId,
+      courseId: body.courseId,
+      assignmentId: body.assignmentId,
+      previousSubmissionTexts: previousSubmissions,
     const { db } = await import('@/lib/db');
     const submission = await db.submission.findFirst({
       where: { id: body.submissionId, studentId: body.studentId, assignmentId: body.assignmentId, assignment: { courseId: body.courseId, course: { schoolId: session.schoolId } } },
@@ -51,6 +94,11 @@ export async function POST(req: NextRequest) {
 
     return ok({ ...result, reportId: report.id });
   } catch (e) {
+    if (e instanceof IntegrationConfigError) {
+      return NextResponse.json(err(e.message), { status: e.statusCode });
+    }
+    if (e instanceof z.ZodError) {
+      return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     if (e instanceof z.ZodError) return NextResponse.json(err('Validation error', e.errors), { status: 422 });
     if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
       return NextResponse.json(err(e.message), { status: (e as { statusCode: number }).statusCode });
