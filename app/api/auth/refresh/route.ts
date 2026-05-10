@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, hashTokenId } from '@/lib/auth/jwt';
 import { createSession, clearSession } from '@/lib/auth/session';
 import { resolvePermissions } from '@/lib/rbac/permissions';
-import { REFRESH_COOKIE } from '@/lib/auth/constants';
+import { REFRESH_COOKIE, REFRESH_TTL_SECONDS } from '@/lib/auth/constants';
 import type { RoleName } from '@/types/auth';
 
 export const runtime = 'nodejs';
@@ -28,7 +28,7 @@ function sanitizeRedirect(raw: string | null): string {
     const u = new URL(raw, 'http://localhost');
     if (u.hostname !== 'localhost') return '/student';
     const path = u.pathname + (u.search ? u.search : '');
-    if (SAFE_REDIRECT_PREFIXES.some(p => path === p || path.startsWith(p + '/'))) return path;
+    if (SAFE_REDIRECT_PREFIXES.some(p => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')))) return path;
   } catch {
     // not a valid URL
   }
@@ -48,22 +48,19 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const payload = await verifyToken(refreshToken);
 
-    // Verify refresh token has not been revoked
+    // Verify refresh token has not been revoked. Refresh is fail-closed: if
+    // the durable session row is unavailable, the user must sign in again.
     const hashed = await hashTokenId(payload.jti);
-    try {
-      const { db } = await import('@/lib/db');
-      const session = await db.userSession.findUnique({ where: { refreshToken: hashed } });
-      if (!session || session.revokedAt) throw new Error('Revoked');
-    } catch (dbErr) {
-      // If error message is 'Revoked', re-throw to force re-login
-      if (dbErr instanceof Error && dbErr.message === 'Revoked') throw dbErr;
-      // Otherwise DB is unavailable — allow refresh to proceed
+    const { db } = await import('@/lib/db');
+    const existingSession = await db.userSession.findUnique({ where: { refreshToken: hashed } });
+    if (!existingSession || existingSession.revokedAt || existingSession.expiresAt < new Date()) {
+      throw new Error('Revoked');
     }
 
     const permissions = resolvePermissions(payload.roles as RoleName[]);
 
     const response = NextResponse.redirect(new URL(redirectPath, request.url));
-    await createSession(
+    const rotated = await createSession(
       {
         sub: payload.sub,
         email: payload.email,
@@ -75,6 +72,33 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
       response.cookies,
     );
+
+    await db.$transaction([
+      db.userSession.update({ where: { id: existingSession.id }, data: { revokedAt: new Date() } }),
+      db.userSession.create({
+        data: {
+          userId: payload.sub,
+          token: rotated.hashedJti,
+          refreshToken: rotated.hashedRefreshJti,
+          schoolId: payload.schoolId,
+          userAgent: request.headers.get('user-agent') ?? undefined,
+          ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || undefined,
+          expiresAt: new Date(Date.now() + REFRESH_TTL_SECONDS * 1000),
+        },
+      }),
+      db.auditLog.create({
+        data: {
+          schoolId: payload.schoolId,
+          actorId: payload.sub,
+          targetId: payload.sub,
+          resource: 'auth',
+          action: 'refresh',
+          diff: { revokedSessionId: existingSession.id },
+          ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null,
+          userAgent: request.headers.get('user-agent') ?? null,
+        },
+      }),
+    ]);
 
     return response;
   } catch {

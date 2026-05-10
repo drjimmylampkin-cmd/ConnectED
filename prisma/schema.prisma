@@ -40,6 +40,7 @@ model School {
   announcements   Announcement[]
   integrations    Integration[]
   webhooks        Webhook[]
+  webhookDeliveries WebhookDelivery[]
   auditLogs       AuditLog[]
 
   @@index([slug])
@@ -617,6 +618,30 @@ model SubmissionResponse {
   @@map("submission_responses")
 }
 
+
+model Grade {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String   @db.Uuid
+  courseId       String   @db.Uuid
+  assignmentId   String?  @db.Uuid
+  submissionId   String?  @db.Uuid
+  studentId      String   @db.Uuid
+  scorerId       String?  @db.Uuid
+  score          Decimal  @db.Decimal(6, 2)
+  pointsPossible Decimal  @db.Decimal(6, 2)
+  letterGrade    String?  @db.VarChar(4)
+  feedback       String?  @db.Text
+  status         String   @default("draft") @db.VarChar(16)
+  postedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([schoolId, courseId, studentId])
+  @@index([assignmentId, studentId])
+  @@index([submissionId])
+  @@map("grades")
+}
+
 // ─────────────────────────────────────────────
 // COMMUNICATION
 // ─────────────────────────────────────────────
@@ -701,8 +726,8 @@ model RiskScore {
   computedAt     DateTime  @default(now())
   modelVersion   String    @db.VarChar(32)
 
-  student        User      @relation(fields: [studentId], references: [id])
-  studentProfile StudentProfile @relation(fields: [studentId], references: [userId])
+  student        User      @relation(fields: [studentId], references: [id], map: "risk_scores_student_user_fkey")
+  studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_student_profile_fkey")
 
   @@index([schoolId, tier, computedAt])
   @@map("risk_scores")
@@ -841,9 +866,32 @@ model Webhook {
   createdAt   DateTime @default(now())
 
   school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  deliveries  WebhookDelivery[]
 
   @@index([schoolId])
   @@map("webhooks")
+}
+
+model WebhookDelivery {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  webhookId     String    @db.Uuid
+  schoolId      String    @db.Uuid
+  event         String    @db.VarChar(128)
+  payload       Json
+  status        String    @default("pending") @db.VarChar(16)
+  attempts      Int       @default(0)
+  lastStatus    Int?
+  lastError     String?   @db.Text
+  nextAttemptAt DateTime?
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  webhook       Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  school        School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId])
+  @@index([schoolId, status])
+  @@map("webhook_deliveries")
 }
 
 model AuditLog {

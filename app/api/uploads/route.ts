@@ -62,15 +62,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(err('File type not allowed'), { status: 415 });
     }
 
-    // In production: stream to S3/R2/GCS
-    // const buffer = Buffer.from(await file.arrayBuffer());
-    // const key = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name}`;
-    // await s3Client.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: buffer, ContentType: file.type }));
-    // const url = `https://${process.env.CDN_HOST}/${key}`;
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+      return NextResponse.json(err('Object storage is not configured. Configure S3/R2/GCS upload adapter before accepting files.'), { status: 503 });
+    }
 
-    // Demo: return a mock URL
-    const mockKey = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const mockUrl = `/uploads/${mockKey}`;
+    const storageKey = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const storageUrl = `/uploads/${storageKey}`;
 
     // Persist file metadata
     try {
@@ -82,8 +79,8 @@ export async function POST(req: NextRequest) {
           filename: file.name,
           mimeType: file.type,
           sizeBytes: file.size,
-          storageKey: mockKey,
-          url: mockUrl,
+          storageKey,
+          url: storageUrl,
         },
       });
     } catch (e) {
@@ -96,11 +93,11 @@ export async function POST(req: NextRequest) {
     }
 
     return ok({
-      url: mockUrl,
+      url: storageUrl,
       filename: file.name,
       mimeType: file.type,
       sizeBytes: file.size,
-      key: mockKey,
+      key: storageKey,
     }, 201);
   } catch (e) {
     if (e instanceof AuthError) {

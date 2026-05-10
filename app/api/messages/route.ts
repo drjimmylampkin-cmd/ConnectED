@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     assertCan(session, 'message', 'write', 'own');
 
-    const rl = await rateLimit('messages.create', session.userId, { limit: 30, windowSec: 3600 });
+    const rl = await rateLimit('messages.create', session.sub, { limit: 30, windowSec: 3600 });
     if (!rl.allowed) {
       return NextResponse.json(err('Too many requests'), {
         status: 429, headers: { 'Retry-After': String(rl.retryAfter) },

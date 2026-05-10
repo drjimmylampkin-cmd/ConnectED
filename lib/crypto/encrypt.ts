@@ -99,6 +99,27 @@ async function decryptWithKey(ciphertext: string, keyMaterial: Uint8Array): Prom
   return new TextDecoder().decode(plainBuf);
 }
 
+
+export function isEncryptedValue(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith(`${VERSION}:`);
+}
+
+export async function decryptWithKeyStatus(ciphertext: string): Promise<{ plaintext: string; usedPreviousKey: boolean }> {
+  try {
+    return { plaintext: await decryptWithKey(ciphertext, getKeyMaterial()), usedPreviousKey: false };
+  } catch (primaryErr) {
+    const prev = getPreviousKeyMaterial();
+    if (!prev) throw primaryErr;
+    return { plaintext: await decryptWithKey(ciphertext, prev), usedPreviousKey: true };
+  }
+}
+
+export async function rotateEncryptedValueIfNeeded(ciphertext: string): Promise<{ value: string; rotated: boolean }> {
+  const result = await decryptWithKeyStatus(ciphertext);
+  if (!result.usedPreviousKey) return { value: ciphertext, rotated: false };
+  return { value: await encrypt(result.plaintext), rotated: true };
+}
+
 /**
  * Decrypt a ciphertext string produced by encrypt().
  * Tries the current ENCRYPTION_KEY first; falls back to ENCRYPTION_KEY_PREVIOUS
@@ -106,14 +127,7 @@ async function decryptWithKey(ciphertext: string, keyMaterial: Uint8Array): Prom
  * Throws if the format is invalid or no key can decrypt the value.
  */
 export async function decrypt(ciphertext: string): Promise<string> {
-  try {
-    return await decryptWithKey(ciphertext, getKeyMaterial());
-  } catch (primaryErr) {
-    const prev = getPreviousKeyMaterial();
-    if (!prev) throw primaryErr;
-    // Try the previous key (rotation in progress)
-    return decryptWithKey(ciphertext, prev);
-  }
+  return (await decryptWithKeyStatus(ciphertext)).plaintext;
 }
 
 /**

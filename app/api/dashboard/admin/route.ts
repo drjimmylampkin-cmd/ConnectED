@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertRole } from '@/lib/rbac/check';
-import { getAdminDashboard, getMockAdminDashboard } from '@/lib/analytics/dashboard';
+import { getAdminDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
 
@@ -16,13 +16,8 @@ export async function GET(req: NextRequest) {
 
     if (!session.schoolId) return NextResponse.json(err('School context required'), { status: 400 });
 
-    try {
-      const data = await getAdminDashboard(session.schoolId);
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockAdminDashboard());
-    }
+    const data = await getAdminDashboard(session.schoolId);
+    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

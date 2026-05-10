@@ -4,6 +4,7 @@ import { getSession } from '@/lib/auth';
 import { assertCan } from '@/lib/rbac/check';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { buildAIReviewAuditData } from '@/lib/integrity/review';
 
 export const runtime = 'nodejs';
 
@@ -59,7 +60,7 @@ export async function PATCH(
     // Verify the report belongs to the caller's school before mutating.
     const existing = await db.aIDetectionReport.findUnique({
       where: { id },
-      select: { schoolId: true },
+      select: { schoolId: true, studentId: true, status: true, teacherOverride: true, teacherNote: true },
     });
     if (!existing) return NextResponse.json(err('Not found'), { status: 404 });
     if (existing.schoolId !== session.schoolId) {
@@ -75,6 +76,18 @@ export async function PATCH(
         reviewedAt: new Date(),
         status: 'reviewed',
       },
+    });
+
+    await db.auditLog.create({
+      data: buildAIReviewAuditData({
+        session,
+        reportId: id,
+        studentId: existing.studentId,
+        before: existing,
+        after: report,
+        ipAddress: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+        userAgent: req.headers.get('user-agent') ?? null,
+      }),
     });
 
     return ok(report);
