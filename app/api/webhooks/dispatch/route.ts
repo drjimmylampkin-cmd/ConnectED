@@ -1,14 +1,20 @@
 /**
  * POST /api/webhooks/dispatch
  *
- * Internal endpoint — called by job processors to fan out a webhook event
- * to all registered webhook URLs for the school.
+ * Internal endpoint — called by other server code (or directly by an admin
+ * tool) to fan out a webhook event to all subscribed webhooks for a school.
  *
- * Generates an HMAC-SHA-256 signature header (X-ConnectED-Signature) so
- * consumers can verify authenticity.
+ * Behaviour depends on REDIS_URL:
+ *   - REDIS_URL set     → enqueues a job per webhook on the `webhooks`
+ *                         BullMQ queue. The worker (lib/jobs/worker.ts)
+ *                         performs HMAC-SHA-256 signing, retries with
+ *                         exponential backoff, and updates Webhook.failCount.
+ *   - REDIS_URL unset   → falls back to in-request synchronous fan-out via
+ *                         dispatchWebhook(). Useful in dev / preview but
+ *                         offers no retries.
  *
- * In production this runs inside a BullMQ worker, NOT as a public endpoint.
- * Guard with an internal secret header.
+ * Guards: requires X-Internal-Secret matching INTERNAL_WEBHOOK_SECRET in
+ * production. Off in dev for ergonomics.
  */
 
 export const runtime = 'nodejs';
@@ -16,6 +22,8 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { handleError, badRequest, unauthorized, ok } from '@/lib/api/response';
+import { db } from '@/lib/db';
+import { dispatchWebhook, enqueueForEvent } from '@/lib/webhooks';
 
 const bodySchema = z.object({
   schoolId: z.string().uuid(),
@@ -23,35 +31,13 @@ const bodySchema = z.object({
   payload:  z.record(z.unknown()),
 });
 
-// In-memory webhook registry (replace with DB query in production)
-const WEBHOOKS = [
-  {
-    id:      '00000000-0000-0000-0000-000000000091',
-    schoolId:'00000000-0000-0000-0000-000000000099',
-    url:     'https://webhook.site/placeholder',
-    events:  ['submission.graded', 'enrollment.created'],
-    secret:  'whsec_demo1234567890',
-    isActive: true,
-  },
-];
-
-async function hmacSign(secret: string, body: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
-  return 'sha256=' + Buffer.from(sig).toString('hex');
-}
-
 export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
-    // Internal secret guard
     const internalSecret = request.headers.get('x-internal-secret');
-    if (internalSecret !== process.env.INTERNAL_WEBHOOK_SECRET && process.env.NODE_ENV === 'production') {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      internalSecret !== process.env.INTERNAL_WEBHOOK_SECRET
+    ) {
       return unauthorized('Invalid internal secret');
     }
 
@@ -62,35 +48,34 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return badRequest('Invalid request body');
     }
 
-    const hooks = WEBHOOKS.filter(
-      h => h.schoolId === body.schoolId && h.isActive && h.events.includes(body.event),
-    );
+    if (process.env.REDIS_URL) {
+      const { enqueued } = await enqueueForEvent(body.schoolId, body.event, body.payload);
+      return ok({ mode: 'queued', enqueued });
+    }
 
-    const timestamp = Date.now().toString();
-    const rawPayload = JSON.stringify({ event: body.event, payload: body.payload, timestamp });
+    // Synchronous fallback — used only when REDIS_URL is unset.
+    const hooks = await db.webhook.findMany({
+      where: {
+        schoolId: body.schoolId,
+        isActive: true,
+        events:   { has: body.event },
+      },
+      select: { id: true },
+    });
 
     const results = await Promise.allSettled(
-      hooks.map(async hook => {
-        const signature = await hmacSign(hook.secret, rawPayload);
-        const res = await fetch(hook.url, {
-          method:  'POST',
-          headers: {
-            'Content-Type':           'application/json',
-            'X-ConnectED-Signature':  signature,
-            'X-ConnectED-Event':      body.event,
-            'X-ConnectED-Timestamp':  timestamp,
-          },
-          body: rawPayload,
-          signal: AbortSignal.timeout(5000),
-        });
-        return { hookId: hook.id, status: res.status, ok: res.ok };
-      }),
+      (hooks as Array<{ id: string }>).map(h =>
+        dispatchWebhook(h.id, body.event, body.payload),
+      ),
     );
 
     return ok({
+      mode: 'sync',
       dispatched: hooks.length,
       results: results.map((r, i) =>
-        r.status === 'fulfilled' ? r.value : { hookId: hooks[i].id, error: String((r as PromiseRejectedResult).reason) },
+        r.status === 'fulfilled'
+          ? r.value
+          : { webhookId: hooks[i].id, ok: false, status: null, url: '', error: String((r as PromiseRejectedResult).reason) },
       ),
     });
   });

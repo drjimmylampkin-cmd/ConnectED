@@ -38,7 +38,7 @@ export interface JobData {
 class MockQueue {
   private name: QueueName;
   constructor(name: QueueName) { this.name = name; }
-  async add(jobName: string, data: unknown) {
+  async add(jobName: string, data: unknown, _opts?: unknown) {
     if (process.env.NODE_ENV === 'development') {
       console.debug(`[queue:${this.name}] add "${jobName}"`, data);
     }
@@ -86,7 +86,16 @@ export async function enqueueNotification(
 }
 
 export async function enqueueWebhook(webhookId: string, event: string, payload: unknown) {
-  return getQueue('webhooks').add('deliver', { webhookId, event, payload });
+  return getQueue('webhooks').add(
+    'deliver',
+    { webhookId, event, payload },
+    {
+      attempts: 5,
+      backoff:  { type: 'exponential', delay: 2_000 },
+      removeOnComplete: { age: 86_400 },                    // keep success records 1 day
+      removeOnFail:     { age: 7 * 86_400 },                // keep failures 1 week
+    },
+  );
 }
 
 export async function enqueueAIGrading(submissionId: string, assignmentId: string, rubricId?: string) {
