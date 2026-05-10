@@ -59,6 +59,25 @@ export async function getSession(): Promise<SessionPayload | null> {
 export async function requireSession(): Promise<SessionPayload> {
   const session = await getSession();
   if (!session) throw new AuthError('Unauthorized', 401);
+
+  // Demo mode intentionally has no durable session store. Production route
+  // handlers must prove that the JWT jti is present as a hashed, unrevoked
+  // user_sessions.token row so stolen/self-signed cookies cannot bypass logout
+  // or revocation.
+  if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
+    try {
+      const { db } = await import('@/lib/db');
+      const hashedJti = await hashTokenId(session.jti);
+      const stored = await db.userSession.findUnique({ where: { token: hashedJti } });
+      if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+        throw new AuthError('Session revoked', 401);
+      }
+    } catch (error) {
+      if (error instanceof AuthError) throw error;
+      throw new AuthError('Session verification unavailable', 401);
+    }
+  }
+
   return session;
 }
 

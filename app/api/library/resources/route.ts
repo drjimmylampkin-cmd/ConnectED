@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
       schoolId: session.schoolId,
       isActive: true,
       accessLevel: { in: accessLevels },
-      ...(type ? { type: type as Parameters<typeof db.libraryResource.findMany>[0]['where'] extends { type?: infer T } ? T : never } : {}),
+      ...(type ? { type } : {}),
       ...(subject ? { subject: { contains: subject, mode: 'insensitive' as const } } : {}),
       ...(search ? {
         OR: [

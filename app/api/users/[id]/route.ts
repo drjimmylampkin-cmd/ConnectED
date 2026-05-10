@@ -10,34 +10,6 @@ import { can } from '@/lib/rbac/check';
 import { ok, notFound, forbidden, handleError } from '@/lib/api/response';
 import { parseBody } from '@/lib/api/validate';
 
-// Demo fallback — only used when DATABASE_URL is absent (e.g. demo mode)
-const DEMO_USERS: Record<string, {
-  id: string; email: string; firstName: string; lastName: string;
-  displayName: string | null; avatarUrl: string | null; phone: string | null;
-  locale: string; timezone: string; isActive: boolean;
-}> = {
-  '00000000-0000-0000-0000-000000000001': {
-    id: '00000000-0000-0000-0000-000000000001', email: 'student@cps.edu',
-    firstName: 'Jordan', lastName: 'Williams', displayName: null,
-    avatarUrl: null, phone: null, locale: 'en', timezone: 'America/Chicago', isActive: true,
-  },
-  '00000000-0000-0000-0000-000000000002': {
-    id: '00000000-0000-0000-0000-000000000002', email: 'teacher@cps.edu',
-    firstName: 'Maria', lastName: 'Chen', displayName: null,
-    avatarUrl: null, phone: '(773) 555-0102', locale: 'en', timezone: 'America/Chicago', isActive: true,
-  },
-  '00000000-0000-0000-0000-000000000003': {
-    id: '00000000-0000-0000-0000-000000000003', email: 'admin@cps.edu',
-    firstName: 'David', lastName: 'Okafor', displayName: null,
-    avatarUrl: null, phone: '(773) 555-0103', locale: 'en', timezone: 'America/Chicago', isActive: true,
-  },
-  '00000000-0000-0000-0000-000000000004': {
-    id: '00000000-0000-0000-0000-000000000004', email: 'parent@cps.edu',
-    firstName: 'Sandra', lastName: 'Williams', displayName: null,
-    avatarUrl: null, phone: '(773) 555-0104', locale: 'en', timezone: 'America/Chicago', isActive: true,
-  },
-};
-
 const USER_SELECT = {
   id: true, email: true, firstName: true, lastName: true,
   displayName: true, avatarUrl: true, phone: true,
@@ -65,15 +37,8 @@ export async function GET(
     const isAdmin = can(session, 'user', 'read', 'school');
     if (!isSelf && !isAdmin) return forbidden();
 
-    if (process.env.DATABASE_URL) {
-      const { db } = await import('@/lib/db');
-      const user = await db.user.findUnique({ where: { id }, select: USER_SELECT });
-      if (!user) return notFound('User');
-      return ok(user);
-    }
-
-    // Demo fallback
-    const user = DEMO_USERS[id];
+    const { db } = await import('@/lib/db');
+    const user = await db.user.findUnique({ where: { id }, select: USER_SELECT });
     if (!user) return notFound('User');
     return ok(user);
   });
@@ -93,18 +58,10 @@ export async function PATCH(
 
     const body = await parseBody(req, patchSchema);
 
-    if (process.env.DATABASE_URL) {
-      const { db } = await import('@/lib/db');
-      const existing = await db.user.findUnique({ where: { id }, select: { id: true } });
-      if (!existing) return notFound('User');
-      const user = await db.user.update({ where: { id }, data: body, select: USER_SELECT });
-      return ok(user);
-    }
-
-    // Demo fallback
-    const user = DEMO_USERS[id];
-    if (!user) return notFound('User');
-    Object.assign(user, body);
+    const { db } = await import('@/lib/db');
+    const existing = await db.user.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return notFound('User');
+    const user = await db.user.update({ where: { id }, data: body, select: USER_SELECT });
     return ok(user);
   });
 }

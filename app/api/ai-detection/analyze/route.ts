@@ -21,9 +21,10 @@ export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
 
+    if (!session.schoolId) return NextResponse.json(err('School context required'), { status: 400 });
     assertCan(session, 'integrity', 'read', 'school');
 
-    const rl = await rateLimit('integrity.ai-detection', session.userId, { limit: 20, windowSec: 3600 });
+    const rl = await rateLimit('integrity.ai-detection', session.sub, { limit: 20, windowSec: 3600 });
     if (!rl.allowed) {
       return NextResponse.json(err('Too many requests'), {
         status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
@@ -32,16 +33,16 @@ export async function POST(req: NextRequest) {
 
     const body = BodySchema.parse(await req.json());
 
-    // Fetch baseline from DB if available (gracefully degrade if not)
-    let baseline = null;
-    try {
-      const { db } = await import('@/lib/db');
-      baseline = await db.studentWritingBaseline.findUnique({
-        where: { studentId: body.studentId },
-      });
-    } catch {
-      // DB not available in dev — proceed without baseline
-    }
+    const { db } = await import('@/lib/db');
+    const student = await db.studentProfile.findFirst({
+      where: { userId: body.studentId, user: { schools: { some: { schoolId: session.schoolId } } } },
+      select: { userId: true },
+    });
+    if (!student) return NextResponse.json(err('Student not found in this school'), { status: 404 });
+
+    const baseline = await db.studentWritingBaseline.findUnique({
+      where: { studentId: body.studentId },
+    });
 
     const result = await analyzeTextForAI({
       text: body.text,
@@ -62,10 +63,7 @@ export async function POST(req: NextRequest) {
       } : null,
     });
 
-    // Persist the report
-    try {
-      const { db } = await import('@/lib/db');
-      await db.aIDetectionReport.create({
+    const report = await db.aIDetectionReport.create({
         data: {
           submissionId: body.submissionId ?? null,
           discussionReplyId: body.discussionReplyId ?? null,
@@ -88,11 +86,8 @@ export async function POST(req: NextRequest) {
           engineVersion: result.engineVersion,
         },
       });
-    } catch {
-      // Non-fatal: analysis result still returned even if DB write fails
-    }
 
-    return ok(result);
+    return ok({ ...result, reportId: report.id, disclaimer: 'Signal-based review tool only; this is not a definitive accusation and requires teacher review.' });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });

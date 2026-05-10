@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
         where: {
           OR: [{ schoolId: session.schoolId }, { isSystem: true }],
           isActive: true,
-          ...(type ? { type: type as Parameters<typeof db.writingTemplate.findMany>[0]['where'] extends { type?: infer T } ? T : never } : {}),
+          ...(type ? { type } : {}),
         },
         orderBy: { useCount: 'desc' },
       });
