@@ -12,7 +12,7 @@
 // Dynamic import keeps the SDK out of the Edge Runtime bundle.
 // Route handlers that use this should declare: export const runtime = 'nodejs';
 
-export const AI_MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-opus-4-5';
+export const AI_MODEL = process.env.ANTHROPIC_MODEL ?? 'claude-haiku-4-5-20251001';
 
 export const MAX_TOKENS = {
   tutor:    2048,
