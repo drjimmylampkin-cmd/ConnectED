@@ -52,9 +52,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   let body;
   try { body = bodySchema.parse(await request.json()); } catch { return new Response('Bad Request', { status: 400 }); }
 
-  track('ai.essay_feedback', session.sub, session.schoolId ?? '', {
-    wordCount: body.text.split(/\s+/).length,
-  });
+  if (session.schoolId) {
+    track('ai.essay_feedback', session.sub, session.schoolId, {
+      wordCount: body.text.split(/\s+/).length,
+    });
+  }
 
   const encoder = new TextEncoder();
 

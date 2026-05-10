@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
+import { requireSessionSchoolId } from '@/lib/tenant';
 import { getAnthropicClient, buildSystemPrompt, AI_MODEL, MAX_TOKENS, isAIEnabled } from '@/lib/ai/client';
 import { ok, handleError } from '@/lib/api/response';
 import { track } from '@/lib/analytics/track';
@@ -42,13 +43,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
     const session = await requireSession();
     assertCan(session, 'analytics', 'read', 'school');
+    const schoolId = requireSessionSchoolId(session);
 
     const rl = await rateLimit('ai.risk', session.sub, { limit: 10, windowSec: 3600 });
     if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
 
     const body = bodySchema.parse(await request.json());
 
-    track('ai.risk_computed', session.sub, session.schoolId ?? '', { studentId: body.studentId });
+    track('ai.risk_computed', session.sub, schoolId, { studentId: body.studentId });
 
     if (!isAIEnabled()) return ok({ ...DEMO_RISK, _demo: true });
 

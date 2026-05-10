@@ -81,9 +81,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     return new Response('Bad Request', { status: 400 });
   }
 
-  track('ai.tutor_message', session.sub, session.schoolId ?? '', {
-    subject: body.subject, historyLen: body.history.length,
-  });
+  if (session.schoolId) {
+    track('ai.tutor_message', session.sub, session.schoolId, {
+      subject: body.subject, historyLen: body.history.length,
+    });
+  }
 
   // ── Demo mode (no API key) ───────────────────────���─────────────────────────
   if (!isAIEnabled()) {

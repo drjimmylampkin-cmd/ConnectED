@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { AuthorizationError } from '@/lib/rbac/check';
 import { AuthError } from '@/lib/auth/session';
 import { ValidationError } from '@/lib/api/validate';
+import { TenantError } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 
 // ─── success ─────────────────────────────────────────────────────────────────
@@ -88,6 +89,10 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
     }
     if (e instanceof AuthorizationError) {
       logger.warn('Authorization denied', { message: e.message });
+      return forbidden(e.message);
+    }
+    if (e instanceof TenantError) {
+      logger.warn('Tenant context missing', { message: e.message });
       return forbidden(e.message);
     }
     logger.error('Unhandled API error', {

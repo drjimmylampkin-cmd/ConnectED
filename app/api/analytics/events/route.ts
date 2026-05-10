@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
+import { requireSessionSchoolId } from '@/lib/tenant';
 import { ok, handleError } from '@/lib/api/response';
 import { parseBody } from '@/lib/api/validate';
 import { track, getEvents } from '@/lib/analytics/track';
@@ -25,11 +26,12 @@ export async function POST(request: NextRequest) {
     if (!rl.allowed) throw Object.assign(new Error('Too many requests'), { statusCode: 429 });
 
     const body    = await parseBody(request, eventSchema);
+    const schoolId = requireSessionSchoolId(session);
 
     track(
       body.event,
       session.sub,
-      session.schoolId ?? '',
+      schoolId,
       { ...body.properties, userAgent: request.headers.get('user-agent') ?? '' },
     );
 

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
+import { requireSessionSchoolId } from '@/lib/tenant';
 import { ok, created, conflict, handleError } from '@/lib/api/response';
 import { parseBody, parseQuery, paginationSchema, paginate } from '@/lib/api/validate';
 import { db } from '@/lib/db';
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     assertCan(session, 'user', 'read', 'school');
 
     const q        = parseQuery(request.nextUrl.searchParams, querySchema);
-    const schoolId = session.schoolId ?? '00000000-0000-0000-0000-000000000099';
+    const schoolId = requireSessionSchoolId(session);
     const page     = q.page  as number;
     const limit    = q.limit as number;
 
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
     assertCan(session, 'user', 'write', 'school');
 
     const body     = await parseBody(request, createSchema);
-    const schoolId = session.schoolId ?? '00000000-0000-0000-0000-000000000099';
+    const schoolId = requireSessionSchoolId(session);
     const email    = body.email.toLowerCase();
 
     const existing = await db.user.findUnique({ where: { email } });
