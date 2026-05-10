@@ -14,6 +14,8 @@
  *   const users   = await db.user.findMany();       // unscoped (admin use)
  */
 
+import { cryptoMiddleware } from '@/lib/crypto/prisma-middleware';
+
 // ─── types ───────────────────────────────────────────────────────────────────
 // Lightweight stand-in until @prisma/client is generated.
 // Replace `PrismaClientType` with the real `PrismaClient` import once
@@ -85,6 +87,9 @@ function createPrismaClient(): PrismaClientType {
         : ['error'],
   });
 
+  // ── At-rest encryption for User.mfaSecret, Integration.config, Webhook.secret
+  // Registered before soft-delete so encryption sees the original `data` payload.
+  client.$use(cryptoMiddleware);
   // ── Encryption middleware ───────────────────────────────────────────────────
   client.$use(async (params: any, next: (p: any) => Promise<any>) => {
     if (['create', 'update', 'upsert', 'createMany', 'updateMany'].includes(params.action)) {

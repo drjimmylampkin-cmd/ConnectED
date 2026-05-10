@@ -47,6 +47,17 @@ export async function requireSchoolId(): Promise<string> {
 }
 
 /**
+ * Synchronous tenant-id resolver against a session payload. Use this in API
+ * routes where the session has already been resolved — it's cheaper than
+ * reading headers/cookies and does not rely on middleware having injected
+ * the x-school-id header.
+ */
+export function requireSessionSchoolId(session: { schoolId: string | null }): string {
+  if (!session.schoolId) throw new TenantError('No active school context');
+  return session.schoolId;
+}
+
+/**
  * Get the current userId from the x-user-id header (injected by middleware).
  */
 export async function getUserId(): Promise<string | null> {
@@ -65,7 +76,7 @@ export async function getUserRoles(): Promise<string[]> {
 }
 
 export class TenantError extends Error {
-  readonly statusCode = 400;
+  readonly statusCode = 403;
   constructor(message: string) {
     super(message);
     this.name = 'TenantError';

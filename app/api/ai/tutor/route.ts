@@ -20,6 +20,74 @@ const bodySchema = z.object({
   }),
 });
 
+// ─── demo responses when API key is absent ─────────────────────────��──────────
+
+const DEMO_RESPONSES: Record<string, string> = {
+  default:
+    "Great question! Let me break this down for you.\n\nFirst, let's identify the core concept. The key idea here is to approach this step-by-step:\n\n1. **Understand the problem** — read it carefully and identify what's being asked\n2. **Identify relevant concepts** — what formulas or principles apply?\n3. **Work through it systematically** — one step at a time\n\nCan you tell me which specific part is giving you trouble? That will help me give you a more targeted explanation! 📚",
+  quadratic:
+    "Excellent — quadratic equations are a foundational topic! 🎯\n\nA quadratic equation has the form **ax² + bx + c = 0**. To solve it, you have three main methods:\n\n**1. Factoring** (fastest when it works)\n   x² + 5x + 6 = 0  →  (x + 2)(x + 3) = 0  →  x = -2 or x = -3\n\n**2. Quadratic Formula** (always works)\n   x = (-b ± √(b²-4ac)) / 2a\n\n**3. Completing the Square** (builds deep understanding)\n\nWhich method would you like to practice? Try solving **x² - 7x + 10 = 0** using factoring — what do you get?",
+};
+
+function getDemoResponse(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('quadratic') || lower.includes('equation') || lower.includes('factor')) {
+    return DEMO_RESPONSES.quadratic;
+  }
+  return DEMO_RESPONSES.default;
+}
+
+// ─── SSE helpers ────────────────────────────���───────────────────────���─────────
+
+function sseMessage(data: Record<string, unknown>): string {
+  return `data: ${JSON.stringify(data)}\n\n`;
+}
+
+// ─── handler ──────────────────────────────────────────────────────────────────
+
+export async function POST(request: NextRequest): Promise<Response> {
+  let session;
+  try {
+    session = await requireSession();
+  } catch {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
+  const rl = await rateLimit('ai.tutor', session.sub, { limit: 30, windowSec: 3600 });
+  if (!rl.allowed) {
+    return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
+  }
+
+  let body;
+  try {
+    const raw = await request.json() as unknown;
+    body = bodySchema.parse(raw);
+  } catch {
+    return new Response('Bad Request', { status: 400 });
+  }
+
+  if (session.schoolId) {
+    track('ai.tutor_message', session.sub, session.schoolId, {
+      subject: body.subject, historyLen: body.history.length,
+    });
+  }
+
+  // ── Demo mode (no API key) ───────────────────────���─────────────────────────
+  if (!isAIEnabled()) {
+    const demoText = getDemoResponse(body.message);
+    const encoder  = new TextEncoder();
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        controller.enqueue(encoder.encode(sseMessage({ type: 'meta', _demo: true })));
+        const words = demoText.split(' ');
+        for (const word of words) {
+          controller.enqueue(encoder.encode(sseMessage({ type: 'delta', text: word + ' ' })));
+          await new Promise(r => setTimeout(r, 30));
+        }
+        controller.enqueue(encoder.encode(sseMessage({ type: 'done', text: '' })));
+        controller.close();
+      },
 export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
     const session = await requireSession();

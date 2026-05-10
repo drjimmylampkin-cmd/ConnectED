@@ -7,6 +7,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
+import { requireSessionSchoolId } from '@/lib/tenant';
 import { ok, created, handleError } from '@/lib/api/response';
 import { parseBody, parseQuery, paginationSchema, paginate } from '@/lib/api/validate';
 import { db } from '@/lib/db';
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
   return handleError(async () => {
     const session   = await requireSession();
     const q         = parseQuery(request.nextUrl.searchParams, querySchema);
-    const schoolId  = session.schoolId ?? '00000000-0000-0000-0000-000000000099';
+    const schoolId  = requireSessionSchoolId(session);
     const roles     = session.roles as string[];
 
     // Build where clause based on role
@@ -97,12 +98,12 @@ export async function POST(request: NextRequest) {
     assertCan(session, 'course', 'write', 'school');
 
     const body     = await parseBody(request, createSchema);
-    const schoolId = session.schoolId ?? '00000000-0000-0000-0000-000000000099';
+    const schoolId = requireSessionSchoolId(session);
 
     const course = await db.course.create({
       data: {
         schoolId,
-        termId:        body.termId       ?? '00000000-0000-0000-0000-000000000088',
+        termId:        body.termId       ?? null,
         departmentId:  body.departmentId ?? null,
         code:          body.code,
         title:         body.title,

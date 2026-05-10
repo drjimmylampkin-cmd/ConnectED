@@ -9,6 +9,7 @@ import { NextResponse } from 'next/server';
 import { AuthorizationError } from '@/lib/rbac/check';
 import { AuthError } from '@/lib/auth/session';
 import { ValidationError } from '@/lib/api/validate';
+import { TenantError } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { IntegrationConfigError } from '@/lib/integrations/types';
 
@@ -94,6 +95,9 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
       logger.warn('Authorization denied', { message: e.message });
       return forbidden(e.message);
     }
+    if (e instanceof TenantError) {
+      logger.warn('Tenant context missing', { message: e.message });
+      return forbidden(e.message);
     if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
       const status = (e as { statusCode: number }).statusCode;
       return NextResponse.json({ ok: false, error: e.message }, { status });

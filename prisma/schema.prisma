@@ -1341,3 +1341,25 @@ enum AttendanceStatus {
   EXCUSED
   REMOTE
 }
+
+// ─────────────────────────────────────────────
+// UPLOADS
+// ─────────────────────────────────────────────
+
+model UploadedFile {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String   @db.Uuid
+  uploadedBy      String   @db.Uuid
+  filename        String   @db.VarChar(512)
+  mimeType        String   @db.VarChar(128)
+  sizeBytes       BigInt
+  storageProvider String   @default("local") @db.VarChar(16)   // "s3" | "local"
+  storageKey      String   @db.Text                            // S3 key or relative path
+  url             String   @db.Text                            // CDN URL or /api/uploads/<id>
+  isDeleted       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([uploadedBy, createdAt])
+  @@map("uploaded_files")
+}

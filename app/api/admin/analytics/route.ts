@@ -10,6 +10,7 @@
 
 import { requireSession } from '@/lib/auth/session';
 import { assertCan } from '@/lib/rbac/check';
+import { requireSessionSchoolId } from '@/lib/tenant';
 import { ok, handleError } from '@/lib/api/response';
 import { getEvents } from '@/lib/analytics/track';
 import { db } from '@/lib/db';
@@ -19,7 +20,7 @@ export async function GET() {
     const session = await requireSession();
     assertCan(session, 'analytics', 'read', 'school');
 
-    const schoolId = session.schoolId ?? '';
+    const schoolId = requireSessionSchoolId(session);
     const now      = new Date();
     const today    = new Date(now); today.setHours(0, 0, 0, 0);
     const weekAgo  = new Date(now.getTime() - 7 * 86_400_000);

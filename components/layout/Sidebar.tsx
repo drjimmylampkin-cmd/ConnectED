@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -125,19 +125,16 @@ export function Sidebar({ locale }: { locale: string }) {
 
   const homeUrl = getHomeUrl(userRoles);
 
-  // Global Cmd+K handler
-  useState(() => {
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setPaletteOpen(v => !v);
       }
     }
-    if (typeof window !== 'undefined') {
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
-    }
-  });
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   function isActive(item: NavItem): boolean {
     if (item.exact) return pathname === item.href;

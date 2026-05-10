@@ -27,6 +27,11 @@ export async function POST(req: NextRequest) {
     assertCan(session, 'integrity', 'read', 'school');
 
     const rl = await rateLimit('integrity.plagiarism', session.sub, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) {
+      return NextResponse.json(err('Too many requests'), {
+        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
+      });
+    }
     if (!rl.allowed) return NextResponse.json(err('Too many requests'), { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
 
     const body = BodySchema.parse(await req.json());

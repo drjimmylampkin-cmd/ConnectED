@@ -21,6 +21,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('studentId query param is required'), { status: 400 });
     }
 
+    // Parents can only view students linked to them; admins/counselors may view any
+    // student in their school.
+    if (!hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
     // Enforce parent-child scope: parents can only view students linked to them in DB.
     // Admins and counselors may view any student in their school.
     if (hasRole(session, 'parent') && !hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
@@ -32,6 +35,17 @@ export async function GET(req: NextRequest) {
       if (!link) return NextResponse.json(err('Forbidden'), { status: 403 });
     }
 
+    if (!session.schoolId) {
+      return NextResponse.json(err('No active school context'), { status: 403 });
+    }
+
+    try {
+      const data = await getParentDashboard(studentId, session.schoolId);
+      return ok(data);
+    } catch {
+      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
+      return ok(getMockParentDashboard(studentId));
+    }
     const data = await getParentDashboard(studentId, session.schoolId ?? '');
     return ok(data);
   } catch (e) {

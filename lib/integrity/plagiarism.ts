@@ -1,3 +1,21 @@
+/**
+ * Plagiarism Detection Engine
+ *
+ * Performs document similarity analysis against other submissions in the
+ * same school/course/assignment, using 5-gram word shingles + Jaccard
+ * similarity, plus an 8-word longest-common-substring scan to extract
+ * matched excerpts.
+ *
+ * Web/academic similarity is intentionally NOT performed here. A previous
+ * version asked Claude to "judge" web plagiarism by intuition; without
+ * live web access, the model fabricates source titles and confidence
+ * scores. Those fabrications were being persisted to plagiarismReport
+ * JSON. To add a real web check, integrate Copyleaks, Originality.ai,
+ * or Turnitin via /lib/integrations and write a separate `checkWithExternalAPI`
+ * function that returns verifiable URLs.
+ */
+
+// ─── Types ───────────────────────────────────────────────────────────────────
 export interface MatchedExcerpt {
   text: string;
   sourceText?: string;
@@ -35,6 +53,25 @@ export interface PlagiarismCheckResult {
   provider: string;
 }
 
+// ─── Constants ───────────────────────────────────────────────────────────────
+
+const ENGINE_VERSION = '2.0.0';
+
+// ─── Text Processing ─────────────────────────────────────────────────────────
+
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function shingleHash(text: string, shingleSize = 5): Set<string> {
+  const words = normalizeText(text).split(' ');
+  const shingles = new Set<string>();
+  for (let i = 0; i <= words.length - shingleSize; i++) {
+    shingles.add(words.slice(i, i + shingleSize).join(' '));
 export class PlagiarismProviderUnavailableError extends Error {
   readonly statusCode = 503;
   constructor(message = 'Plagiarism provider is not configured') {
@@ -92,12 +129,79 @@ class TurnitinProvider implements PlagiarismProvider {
         engineVersion: 'turnitin-adapter-v1',
         provider: this.name,
       };
+    });
+
+    sources.push({
+      sourceType: 'student_submission',
+      sourceId: sub.submissionId,
+      title: `Student submission (ID: ${sub.submissionId.slice(0, 8)}...)`,
+      matchPct: Math.round(similarity * 100),
+      excerpts,
+    });
+  }
+
+  return sources.sort((a, b) => b.matchPct - a.matchPct).slice(0, 5);
+}
+
+// ─── Composite Score ─────────────────────────────────────────────────────────
+
+function computeOverallScore(studentSources: MatchedSource[]): number {
+  if (studentSources.length === 0) return 0;
+  return Math.min(100, Math.round(Math.max(...studentSources.map(s => s.matchPct))));
+}
+
+function deriveRiskLevel(score: number): PlagiarismCheckResult['riskLevel'] {
+  if (score >= 40) return 'critical';
+  if (score >= 25) return 'high';
+  if (score >= 15) return 'medium';
+  return 'low';
+}
+
+function buildHighlights(
+  text: string,
+  sources: MatchedSource[],
+): PlagiarismCheckResult['highlightedText'] {
+  const highlights: PlagiarismCheckResult['highlightedText'] = [];
+  for (let si = 0; si < sources.length; si++) {
+    for (const excerpt of sources[si].excerpts) {
+      if (excerpt.startIndex > 0 && excerpt.endIndex > excerpt.startIndex) {
+        highlights.push({
+          start: excerpt.startIndex,
+          end: excerpt.endIndex,
+          matchedSourceIndex: si,
+          similarity: excerpt.similarity,
+        });
+      }
     } finally {
       clearTimeout(timeout);
     }
   }
 }
 
+// ─── Public API ──────────────────────────────────────────────────────────────
+
+export async function checkForPlagiarism(
+  input: PlagiarismCheckInput,
+): Promise<PlagiarismCheckResult> {
+  const studentSources = checkAgainstSubmissions(
+    input.text,
+    input.previousSubmissionTexts,
+    input.submissionId,
+  );
+
+  const similarityScore = computeOverallScore(studentSources);
+  const riskLevel = deriveRiskLevel(similarityScore);
+  const highlights = buildHighlights(input.text, studentSources);
+  const summary = buildSummary(similarityScore, riskLevel, studentSources);
+
+  return {
+    similarityScore,
+    riskLevel,
+    matchedSources: studentSources,
+    highlightedText: highlights,
+    summary,
+    engineVersion: ENGINE_VERSION,
+  };
 function configuredProvider(): PlagiarismProvider {
   if (process.env.TURNITIN_API_KEY && process.env.TURNITIN_BASE_URL) {
     return new TurnitinProvider(process.env.TURNITIN_API_KEY, process.env.TURNITIN_BASE_URL);

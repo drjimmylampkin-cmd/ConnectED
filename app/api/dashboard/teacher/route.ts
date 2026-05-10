@@ -14,6 +14,17 @@ export async function GET(req: NextRequest) {
 
     assertRole(session, 'teacher', 'school_admin', 'super_admin');
 
+    if (!session.schoolId) {
+      return NextResponse.json(err('No active school context'), { status: 403 });
+    }
+
+    try {
+      const data = await getTeacherDashboard(session.sub, session.schoolId);
+      return ok(data);
+    } catch {
+      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
+      return ok(getMockTeacherDashboard());
+    }
     const data = await getTeacherDashboard(session.sub, session.schoolId ?? '');
     return ok(data);
   } catch (e) {
