@@ -53,11 +53,11 @@ function getSecret(): string {
  * @param ttl      Lifetime in seconds (default: TOKEN_TTL_SECONDS).
  */
 export async function signToken(
-  payload: Omit<SessionPayload, 'iat' | 'exp'>,
+  payload: Omit<SessionPayload, 'iat' | 'exp' | 'userId'> & { userId?: string },
   ttl: number = TOKEN_TTL_SECONDS,
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const fullPayload: SessionPayload = { ...payload, iat: now, exp: now + ttl };
+  const fullPayload: SessionPayload = { ...payload, userId: payload.userId ?? payload.sub, iat: now, exp: now + ttl };
 
   const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const body   = b64url(new TextEncoder().encode(JSON.stringify(fullPayload)));
@@ -86,6 +86,7 @@ export async function verifyToken(token: string): Promise<SessionPayload> {
   if (!valid) throw new Error('Invalid token signature');
 
   const payload: SessionPayload = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
+  payload.userId = payload.userId ?? payload.sub;
   if (payload.exp < Math.floor(Date.now() / 1000)) throw new Error('Token expired');
 
   return payload;

@@ -23,15 +23,11 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
-
+    if (!session.schoolId) return NextResponse.json(err('School context required'), { status: 400 });
     assertCan(session, 'integrity', 'read', 'school');
 
-    const rl = await rateLimit('integrity.plagiarism', session.userId, { limit: 10, windowSec: 3600 });
-    if (!rl.allowed) {
-      return NextResponse.json(err('Too many requests'), {
-        status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
-      });
-    }
+    const rl = await rateLimit('integrity.plagiarism', session.sub, { limit: 10, windowSec: 3600 });
+    if (!rl.allowed) return NextResponse.json(err('Too many requests'), { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
 
     const body = BodySchema.parse(await req.json());
 
@@ -75,34 +71,37 @@ export async function POST(req: NextRequest) {
       courseId: body.courseId,
       assignmentId: body.assignmentId,
       previousSubmissionTexts: previousSubmissions,
+    const { db } = await import('@/lib/db');
+    const submission = await db.submission.findFirst({
+      where: { id: body.submissionId, studentId: body.studentId, assignmentId: body.assignmentId, assignment: { courseId: body.courseId, course: { schoolId: session.schoolId } } },
+      select: { id: true },
+    });
+    if (!submission) return NextResponse.json(err('Submission not found in this school'), { status: 404 });
+
+    const result = await checkForPlagiarism({ ...body, schoolId: session.schoolId });
+    const report = await db.plagiarismReport.create({
+      data: {
+        submissionId: body.submissionId,
+        schoolId: session.schoolId,
+        similarityScore: result.similarityScore,
+        riskLevel: result.riskLevel,
+        matchedSources: result.matchedSources,
+        highlightedText: result.highlightedText,
+        status: 'pending',
+        engineVersion: result.engineVersion,
+      },
     });
 
-    // Persist the report
-    try {
-      const { db } = await import('@/lib/db');
-      await db.plagiarismReport.create({
-        data: {
-          submissionId: body.submissionId,
-          schoolId: session.schoolId,
-          similarityScore: result.similarityScore,
-          riskLevel: result.riskLevel,
-          matchedSources: result.matchedSources,
-          highlightedText: result.highlightedText,
-          status: 'pending',
-          engineVersion: result.engineVersion,
-        },
-      });
-    } catch {
-      // Non-fatal
-    }
-
-    return ok(result);
+    return ok({ ...result, reportId: report.id });
   } catch (e) {
     if (e instanceof IntegrationConfigError) {
       return NextResponse.json(err(e.message), { status: e.statusCode });
     }
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
+    if (e instanceof z.ZodError) return NextResponse.json(err('Validation error', e.errors), { status: 422 });
+    if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
+      return NextResponse.json(err(e.message), { status: (e as { statusCode: number }).statusCode });
     }
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

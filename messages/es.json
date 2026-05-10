@@ -180,5 +180,115 @@
     "gpaAlert": "GPA por debajo de {threshold}",
     "noAlerts": "Sin alertas — todos los estudiantes están al día.",
     "students": "{count} estudiantes"
+  },
+  "frontend": {
+    "states": {
+      "loading": "Loading records",
+      "loadingDescription": "Fetching current data from ConnectED APIs.",
+      "unauthorized": "Unauthorized",
+      "unauthorizedDescription": "Sign in with an account that has access to this area.",
+      "error": "Unable to load data",
+      "empty": "No records found",
+      "emptyDescription": "There are no persisted records for this view yet."
+    },
+    "actions": {
+      "refresh": "Refresh",
+      "create": "Create"
+    },
+    "forms": {
+      "jsonDescription": "Submit JSON that matches the server-side Zod schema for this resource."
+    },
+    "student": {
+      "title": "Student dashboard",
+      "description": "Your courses, grades, assignments, and announcements from persisted school records."
+    },
+    "teacher": {
+      "title": "Teacher classroom",
+      "description": "Classroom activity, submissions, and grading work from live APIs."
+    },
+    "parent": {
+      "title": "Parent view",
+      "description": "Linked student progress and family communication from school records."
+    },
+    "tutor": {
+      "title": "AI tutor history",
+      "description": "Audited tutor conversations with retrieved sources and citations."
+    },
+    "admin": {
+      "title": "Admin dashboard",
+      "description": "Users, courses, submissions, risk, and analytics computed from persisted records."
+    },
+    "counselor": {
+      "title": "Counselor dashboard",
+      "description": "Risk scores and intervention signals from persisted student records."
+    },
+    "courses": {
+      "title": "Courses",
+      "description": "Tenant-scoped course catalog from the ConnectED API."
+    },
+    "courseDetail": {
+      "title": "Course details",
+      "description": "Course record and related metadata loaded from the API."
+    },
+    "calendar": {
+      "title": "Calendar",
+      "description": "Upcoming due dates and scheduled academic records."
+    },
+    "messages": {
+      "title": "Messages",
+      "description": "Persisted message threads available to your account."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Current notifications from ConnectED records."
+    },
+    "discussions": {
+      "title": "Discussions",
+      "description": "Course discussion threads with persisted replies and activity."
+    },
+    "gradebook": {
+      "title": "Gradebook",
+      "description": "Persisted grade records scoped to your role."
+    },
+    "speedgrader": {
+      "title": "SpeedGrader",
+      "description": "Submitted work ready for teacher review and grading."
+    },
+    "progress": {
+      "title": "Progress reports",
+      "description": "Metrics snapshots and progress rollups computed from persisted records."
+    },
+    "attendance": {
+      "title": "Attendance",
+      "description": "Attendance records scoped by school, course, and student."
+    },
+    "library": {
+      "title": "Library",
+      "description": "Approved library resources from persisted records."
+    },
+    "writing": {
+      "title": "Writing center",
+      "description": "Writing documents and templates saved in ConnectED."
+    },
+    "integrity": {
+      "title": "Academic integrity",
+      "description": "AI detection and plagiarism review reports requiring teacher judgment."
+    },
+    "video": {
+      "title": "Video sessions",
+      "description": "Scheduled and recorded learning sessions from provider-backed records."
+    },
+    "live": {
+      "title": "Live sessions",
+      "description": "Currently live sessions and join metadata from video records."
+    },
+    "profile": {
+      "title": "Profile",
+      "description": "Your authenticated session and profile data."
+    },
+    "accessibility": {
+      "title": "Accessibility hub",
+      "description": "Current account context for accessibility preferences."
+    }
   }
 }

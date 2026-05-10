@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertRole } from '@/lib/rbac/check';
-import { getTeacherDashboard, getMockTeacherDashboard } from '@/lib/analytics/dashboard';
+import { getTeacherDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
 
@@ -14,13 +14,8 @@ export async function GET(req: NextRequest) {
 
     assertRole(session, 'teacher', 'school_admin', 'super_admin');
 
-    try {
-      const data = await getTeacherDashboard(session.userId, session.schoolId ?? '');
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockTeacherDashboard());
-    }
+    const data = await getTeacherDashboard(session.sub, session.schoolId ?? '');
+    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

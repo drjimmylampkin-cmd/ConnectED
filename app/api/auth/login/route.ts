@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSession } from '@/lib/auth/session';
 import { resolvePermissions } from '@/lib/rbac/permissions';
-import { TOKEN_TTL_SECONDS } from '@/lib/auth/constants';
+import { REFRESH_TTL_SECONDS } from '@/lib/auth/constants';
 import { rateLimit } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import type { RoleName } from '@/types/auth';
@@ -150,17 +150,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Persist session (best-effort — don't fail login if DB is transiently down)
   try {
     const { db } = await import('@/lib/db');
-    await db.userSession.create({
-      data: {
-        userId: user.id,
-        token: hashedJti,
-        refreshToken: hashedRefreshJti,
-        schoolId: activeSchoolId,
-        userAgent: request.headers.get('user-agent') ?? undefined,
-        ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || undefined,
-        expiresAt: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
-      },
-    });
+    await db.$transaction([
+      db.userSession.create({
+        data: {
+          userId: user.id,
+          token: hashedJti,
+          refreshToken: hashedRefreshJti,
+          schoolId: activeSchoolId,
+          userAgent: request.headers.get('user-agent') ?? undefined,
+          ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || undefined,
+          expiresAt: new Date(Date.now() + REFRESH_TTL_SECONDS * 1000),
+        },
+      }),
+      db.auditLog.create({
+        data: {
+          schoolId: activeSchoolId,
+          actorId: user.id,
+          targetId: user.id,
+          resource: 'auth',
+          action: 'login',
+          diff: { method: 'password' },
+          ipAddress: (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || null,
+          userAgent: request.headers.get('user-agent') ?? null,
+        },
+      }),
+    ]);
   } catch (e) {
     logger.warn('Session persist failed — audit trail incomplete', {
       userId: user.id,

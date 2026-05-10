@@ -1,12 +1,7 @@
 /**
- * Sliding-window rate limiter backed by ioredis (Upstash-compatible).
- *
- * Usage:
- *   const result = await rateLimit('login', ip, { limit: 5, windowSec: 60 });
- *   if (!result.allowed) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
- *
- * Falls back to allowing all requests when REDIS_URL is not configured,
- * so the app continues to work in demo / dev mode without Redis.
+ * Sliding-window rate limiter backed by Redis when configured, with a bounded
+ * in-memory fallback for tests/development. Production should set REDIS_URL or
+ * UPSTASH_REDIS_REST_URL so limits are shared across instances.
  */
 
 export interface RateLimitResult {
@@ -30,15 +25,44 @@ function redis() {
   return _redis;
 }
 
+const memoryBuckets = new Map<string, number[]>();
+const MAX_MEMORY_BUCKETS = 5000;
+
+function inMemoryRateLimit(namespace: string, identifier: string, opts: { limit: number; windowSec: number }): RateLimitResult {
+  const key = `rl:${namespace}:${identifier}`;
+  const nowMs = Date.now();
+  const windowStartMs = nowMs - opts.windowSec * 1000;
+  const entries = (memoryBuckets.get(key) ?? []).filter((ts) => ts > windowStartMs);
+  entries.push(nowMs);
+  memoryBuckets.set(key, entries);
+
+  if (memoryBuckets.size > MAX_MEMORY_BUCKETS) {
+    const firstKey = memoryBuckets.keys().next().value as string | undefined;
+    if (firstKey) memoryBuckets.delete(firstKey);
+  }
+
+  const oldest = entries[0] ?? nowMs;
+  const resetAt = Math.ceil((oldest + opts.windowSec * 1000) / 1000);
+  const allowed = entries.length <= opts.limit;
+  return {
+    allowed,
+    remaining: Math.max(0, opts.limit - entries.length),
+    resetAt,
+    retryAfter: allowed ? 0 : Math.max(1, resetAt - Math.floor(nowMs / 1000)),
+  };
+}
+
+export function resetInMemoryRateLimit(): void {
+  memoryBuckets.clear();
+}
+
 export async function rateLimit(
   namespace: string,
   identifier: string,
   opts: { limit: number; windowSec: number },
 ): Promise<RateLimitResult> {
   const client = redis();
-  if (!client) {
-    return { allowed: true, remaining: opts.limit - 1, resetAt: 0, retryAfter: 0 };
-  }
+  if (!client) return inMemoryRateLimit(namespace, identifier, opts);
 
   const key     = `rl:${namespace}:${identifier}`;
   const now     = Math.floor(Date.now() / 1000);
@@ -46,7 +70,6 @@ export async function rateLimit(
   const resetAt = now + opts.windowSec;
 
   try {
-    // Sliding log: zrangebyscore + zadd + expire in a pipeline
     const pipeline = client.pipeline();
     pipeline.zremrangebyscore(key, '-inf', windowStart);
     pipeline.zadd(key, now, `${now}-${crypto.randomUUID().slice(0, 8)}`);
@@ -57,11 +80,13 @@ export async function rateLimit(
     const count      = (results[2]?.[1] as number) ?? 0;
     const remaining  = Math.max(0, opts.limit - count);
     const allowed    = count <= opts.limit;
-    const retryAfter = allowed ? 0 : Math.max(0, resetAt - now);
+    const retryAfter = allowed ? 0 : Math.max(1, resetAt - now);
 
     return { allowed, remaining, resetAt, retryAfter };
   } catch {
-    // Redis unavailable — fail open to avoid blocking logins
-    return { allowed: true, remaining: opts.limit - 1, resetAt, retryAfter: 0 };
+    if (process.env.RATE_LIMIT_FAIL_CLOSED === 'true') {
+      return { allowed: false, remaining: 0, resetAt, retryAfter: opts.windowSec };
+    }
+    return inMemoryRateLimit(namespace, identifier, opts);
   }
 }

@@ -15,7 +15,6 @@
  */
 
 import crypto from 'crypto';
-import { getAnthropicClient, AI_MODEL, MAX_TOKENS } from '@/lib/ai/client';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -335,62 +334,16 @@ function extractFlaggedExcerpts(text: string, sentences: string[], aiProbability
   return excerpts;
 }
 
-// ─── AI-Powered Explanation (Claude) ────────────────────────────────────────
+// ─── Deterministic Explanation ──────────────────────────────────────────────
 
-async function generateAIExplanation(
-  text: string,
+function generateDeterministicExplanation(
   signals: AIDetectionResult['signals'],
   aiProbability: number,
-): Promise<{ explanation: string; recommendations: string[] }> {
-  try {
-    const client = await getAnthropicClient();
-
-    const signalSummary = Object.entries(signals)
-      .map(([k, v]) => `${k}: ${(v * 100).toFixed(1)}%`)
-      .join(', ');
-
-    const response = await client.messages.create({
-      model: AI_MODEL,
-      max_tokens: 512,
-      system: [
-        {
-          type: 'text',
-          text: `You are an academic integrity analysis assistant. You analyze writing signals and provide balanced, probabilistic assessments of whether text may be AI-generated. You NEVER make definitive accusations. You always present findings as probabilistic and acknowledge limitations. You provide constructive guidance.`,
-          cache_control: { type: 'ephemeral' },
-        },
-      ],
-      messages: [
-        {
-          role: 'user',
-          content: `Analyze these detection signals for a student submission:
-
-AI Probability: ${aiProbability.toFixed(1)}%
-Signals: ${signalSummary}
-Text sample (first 300 chars): "${text.slice(0, 300)}"
-
-Provide a JSON response with:
-- "explanation": 2-3 sentences explaining what the signals mean in plain language, being careful to note this is probabilistic
-- "recommendations": array of 3 specific, actionable items for the teacher to verify authenticity
-
-Respond with valid JSON only.`,
-        },
-      ],
-    });
-
-    const content = response.content[0];
-    if (content.type !== 'text') throw new Error('Unexpected response type');
-
-    const parsed = JSON.parse(content.text.trim());
-    return {
-      explanation: parsed.explanation ?? buildFallbackExplanation(aiProbability, signals),
-      recommendations: parsed.recommendations ?? buildFallbackRecommendations(aiProbability),
-    };
-  } catch {
-    return {
-      explanation: buildFallbackExplanation(aiProbability, signals),
-      recommendations: buildFallbackRecommendations(aiProbability),
-    };
-  }
+): { explanation: string; recommendations: string[] } {
+  return {
+    explanation: buildFallbackExplanation(aiProbability, signals),
+    recommendations: buildFallbackRecommendations(aiProbability),
+  };
 }
 
 function buildFallbackExplanation(prob: number, signals: AIDetectionResult['signals']): string {
@@ -452,7 +405,7 @@ export async function analyzeTextForAI(input: AIDetectionInput): Promise<AIDetec
 
   const flaggedExcerpts = extractFlaggedExcerpts(text, sentences, aiProbability);
 
-  const { explanation, recommendations } = await generateAIExplanation(text, signals, aiProbability);
+  const { explanation, recommendations } = generateDeterministicExplanation(signals, aiProbability);
 
   return {
     textHash,

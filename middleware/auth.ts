@@ -9,6 +9,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { verifyToken, decodeTokenUnsafe } from '@/lib/auth/jwt';
+import type { SessionPayload } from '@/types/auth';
 import { AUTH_COOKIE, REFRESH_COOKIE, SCHOOL_COOKIE, TOKEN_TTL_SECONDS } from '@/lib/auth/constants';
 
 // Routes that do NOT require authentication
@@ -24,7 +25,7 @@ const PUBLIC_PATHS = new Set([
 ]);
 
 // Routes that require a specific role (first match wins)
-const ROLE_GUARDS: Array<{ prefix: string; roles: string[] }> = [
+export const ROLE_GUARDS: Array<{ prefix: string; roles: string[] }> = [
   { prefix: '/admin',    roles: ['super_admin', 'school_admin'] },
   { prefix: '/teacher',  roles: ['super_admin', 'school_admin', 'teacher'] },
   { prefix: '/student',  roles: ['super_admin', 'school_admin', 'student'] },
@@ -36,7 +37,13 @@ const ROLE_GUARDS: Array<{ prefix: string; roles: string[] }> = [
 // How many seconds before expiry we proactively refresh the access token
 const REFRESH_THRESHOLD_SECONDS = 5 * 60; // 5 minutes
 
-export async function authMiddleware(request: NextRequest): Promise<NextResponse> {
+export function isAuthorizedForPath(pathname: string, roles: readonly string[]): boolean {
+  const guard = ROLE_GUARDS.find((g) => pathname.startsWith(g.prefix));
+  if (!guard) return true;
+  return guard.roles.some((role) => roles.includes(role));
+}
+
+export async function authMiddleware(request: NextRequest, forwardedHeaders?: Headers): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
   // ── Public routes — always allow ──────────────────────────────────────────
@@ -52,7 +59,7 @@ export async function authMiddleware(request: NextRequest): Promise<NextResponse
     return redirectToLogin(request);
   }
 
-  let session = null;
+  let session: SessionPayload | null = null;
 
   // ── Try to verify access token ─────────────────────────────────────────────
   if (accessToken) {
@@ -78,12 +85,8 @@ export async function authMiddleware(request: NextRequest): Promise<NextResponse
   }
 
   // ── Role guard ─────────────────────────────────────────────────────────────
-  const guard = ROLE_GUARDS.find((g) => pathname.startsWith(g.prefix));
-  if (guard) {
-    const hasRole = guard.roles.some((r) => session!.roles.includes(r as never));
-    if (!hasRole) {
-      return new NextResponse(null, { status: 403 });
-    }
+  if (!isAuthorizedForPath(pathname, session.roles)) {
+    return new NextResponse(null, { status: 403 });
   }
 
   // ── Proactive token refresh (close to expiry) ──────────────────────────────
@@ -91,7 +94,7 @@ export async function authMiddleware(request: NextRequest): Promise<NextResponse
   const shouldRefresh   = secsUntilExpiry < REFRESH_THRESHOLD_SECONDS && !!refreshToken;
 
   // ── Forward session claims to Server Components via headers ───────────────
-  const requestHeaders = new Headers(request.headers);
+  const requestHeaders = new Headers(forwardedHeaders ?? request.headers);
   requestHeaders.set('x-user-id',     session.sub);
   requestHeaders.set('x-user-email',  session.email);
   requestHeaders.set('x-user-roles',  session.roles.join(','));

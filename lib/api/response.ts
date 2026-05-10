@@ -94,6 +94,10 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
       logger.warn('Authorization denied', { message: e.message });
       return forbidden(e.message);
     }
+    if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
+      const status = (e as { statusCode: number }).statusCode;
+      return NextResponse.json({ ok: false, error: e.message }, { status });
+    }
     logger.error('Unhandled API error', {
       error: e instanceof Error ? e.message : String(e),
     });

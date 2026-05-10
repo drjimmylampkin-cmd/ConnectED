@@ -1,4 +1,4 @@
-'use client';
+import { ApiResourcePage } from '@/components/app/ApiResourcePage';
 
 import { useState, useEffect } from 'react';
 import {
@@ -566,4 +566,6 @@ export default function AdminPage() {
       </Tabs.Root>
     </div>
   );
+export default function Page() {
+  return <ApiResourcePage titleKey="admin.title" descriptionKey="admin.description" endpoint="/api/admin/analytics" />;
 }

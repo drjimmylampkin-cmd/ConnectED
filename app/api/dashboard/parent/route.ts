@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertRole, hasRole } from '@/lib/rbac/check';
-import { getParentDashboard, getMockParentDashboard } from '@/lib/analytics/dashboard';
+import { getParentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
 
@@ -32,13 +32,8 @@ export async function GET(req: NextRequest) {
       if (!link) return NextResponse.json(err('Forbidden'), { status: 403 });
     }
 
-    try {
-      const data = await getParentDashboard(studentId, session.schoolId ?? '');
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockParentDashboard(studentId));
-    }
+    const data = await getParentDashboard(studentId, session.schoolId ?? '');
+    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });
