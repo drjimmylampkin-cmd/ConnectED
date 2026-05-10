@@ -98,6 +98,7 @@ export async function handleError(fn: () => Promise<NextResponse>): Promise<Next
     if (e instanceof TenantError) {
       logger.warn('Tenant context missing', { message: e.message });
       return forbidden(e.message);
+    }
     if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
       const status = (e as { statusCode: number }).statusCode;
       return NextResponse.json({ ok: false, error: e.message }, { status });

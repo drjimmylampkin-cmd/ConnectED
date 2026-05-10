@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     assertCan(session, 'analytics', 'read', 'own');
 
     const { searchParams } = new URL(req.url);
-    let targetStudentId = searchParams.get('studentId') ?? session.sub;
+    const targetStudentId = searchParams.get('studentId') ?? session.sub;
 
     if (targetStudentId !== session.sub) {
       if (!hasRole(session, 'teacher', 'school_admin', 'super_admin', 'counselor', 'parent')) {
@@ -27,14 +27,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('No active school context'), { status: 403 });
     }
 
-    try {
-      const data = await getStudentDashboard(targetStudentId, session.schoolId);
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockStudentDashboard(targetStudentId));
-    }
-    const data = await getStudentDashboard(targetStudentId, session.schoolId ?? '');
+    const data = await getStudentDashboard(targetStudentId, session.schoolId);
     return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });

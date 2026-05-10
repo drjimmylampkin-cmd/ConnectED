@@ -98,22 +98,6 @@ export async function getEvents(filters: {
   }));
 }
 
-/** Read buffered events (fallback only — prefer DB queries in production). */
-export function getEvents(filters?: {
-  schoolId?: string;
-  userId?:   string;
-  event?:    string;
-  since?:    Date;
-  limit?:    number;
-}): AnalyticsEvent[] {
-  let events = [...EVENT_BUFFER];
-  if (filters?.schoolId) events = events.filter(e => e.schoolId === filters.schoolId);
-  if (filters?.userId)   events = events.filter(e => e.userId   === filters.userId);
-  if (filters?.event)    events = events.filter(e => e.event    === filters.event);
-  if (filters?.since)    events = events.filter(e => new Date(e.occurredAt) >= filters.since!);
-  return events.slice(-(filters?.limit ?? 1000));
-}
-
 /**
  * Client-side helper — sends a POST to /api/analytics/events.
  * Fire-and-forget; errors are silently swallowed to avoid UX disruption.

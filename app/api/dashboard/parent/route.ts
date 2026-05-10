@@ -21,12 +21,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('studentId query param is required'), { status: 400 });
     }
 
-    // Parents can only view students linked to them; admins/counselors may view any
-    // student in their school.
+    // Parents may only view students linked to them. Admins and counselors
+    // may view any student in their school.
     if (!hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
-    // Enforce parent-child scope: parents can only view students linked to them in DB.
-    // Admins and counselors may view any student in their school.
-    if (hasRole(session, 'parent') && !hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
       const { db } = await import('@/lib/db');
       const link = await db.studentParentMap.findUnique({
         where: { studentId_parentId: { studentId, parentId: session.sub } },
@@ -39,14 +36,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('No active school context'), { status: 403 });
     }
 
-    try {
-      const data = await getParentDashboard(studentId, session.schoolId);
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockParentDashboard(studentId));
-    }
-    const data = await getParentDashboard(studentId, session.schoolId ?? '');
+    const data = await getParentDashboard(studentId, session.schoolId);
     return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });

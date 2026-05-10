@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
@@ -18,14 +18,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('No active school context'), { status: 403 });
     }
 
-    try {
-      const data = await getTeacherDashboard(session.sub, session.schoolId);
-      return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
-      return ok(getMockTeacherDashboard());
-    }
-    const data = await getTeacherDashboard(session.sub, session.schoolId ?? '');
+    const data = await getTeacherDashboard(session.sub, session.schoolId);
     return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
