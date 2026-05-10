@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     assertRole(session, 'teacher', 'school_admin', 'super_admin');
 
     try {
-      const data = await getTeacherDashboard(session.userId, session.schoolId ?? '');
+      const data = await getTeacherDashboard(session.sub, session.schoolId ?? '');
       return ok(data);
     } catch {
       if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');

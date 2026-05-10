@@ -21,21 +21,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('studentId query param is required'), { status: 400 });
     }
 
-    // Enforce parent-child scope: parents can only view students linked to them in DB.
-    // Admins and counselors may view any student in their school.
-    if (hasRole(session, 'parent') && !hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
-      const { db } = await import('@/lib/db');
-      const link = await db.parentStudentLink.findFirst({
-        where: { parentId: session.sub, studentId, schoolId: session.schoolId },
-      }).catch(() => null); // Degrade gracefully if schema not yet migrated
-      if (!link) {
-        return NextResponse.json(err('Forbidden'), { status: 403 });
-      }
-    // Parents can only view their own linked children; admins/counselors can view any student
+    // Parents can only view students linked to them; admins/counselors may view any
+    // student in their school.
     if (!hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
       const { db } = await import('@/lib/db');
       const link = await db.studentParentMap.findUnique({
-        where: { studentId_parentId: { studentId, parentId: session.userId } },
+        where: { studentId_parentId: { studentId, parentId: session.sub } },
         select: { id: true },
       });
       if (!link) return NextResponse.json(err('Forbidden'), { status: 403 });
