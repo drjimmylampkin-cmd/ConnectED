@@ -1,15 +1,19 @@
 /**
  * Plagiarism Detection Engine
  *
- * Performs document similarity analysis against:
- *   1. Other submissions in the same school/course
- *   2. Known web sources (via external API if configured)
- *   3. Open academic databases
+ * Performs document similarity analysis against other submissions in the
+ * same school/course/assignment, using 5-gram word shingles + Jaccard
+ * similarity, plus an 8-word longest-common-substring scan to extract
+ * matched excerpts.
  *
- * Returns a similarity score with highlighted matched segments.
+ * Web/academic similarity is intentionally NOT performed here. A previous
+ * version asked Claude to "judge" web plagiarism by intuition; without
+ * live web access, the model fabricates source titles and confidence
+ * scores. Those fabrications were being persisted to plagiarismReport
+ * JSON. To add a real web check, integrate Copyleaks, Originality.ai,
+ * or Turnitin via /lib/integrations and write a separate `checkWithExternalAPI`
+ * function that returns verifiable URLs.
  */
-
-import { getAnthropicClient, AI_MODEL } from '@/lib/ai/client';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -51,7 +55,7 @@ export interface PlagiarismCheckResult {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const ENGINE_VERSION = '1.0.0';
+const ENGINE_VERSION = '2.0.0';
 
 // ─── Text Processing ─────────────────────────────────────────────────────────
 
@@ -199,72 +203,11 @@ function checkAgainstSubmissions(
   return sources.sort((a, b) => b.matchPct - a.matchPct).slice(0, 5);
 }
 
-// ─── AI-Powered Web/Academic Check ───────────────────────────────────────────
-
-async function checkWithAI(
-  text: string,
-): Promise<{ sources: MatchedSource[]; score: number }> {
-  try {
-    const client = await getAnthropicClient();
-    const sample = text.slice(0, 1000);
-
-    const response = await client.messages.create({
-      model: AI_MODEL,
-      max_tokens: 512,
-      system: [
-        {
-          type: 'text',
-          text: `You are a plagiarism detection assistant. Analyze text samples for phrases that appear to be copied or closely paraphrased from common academic sources, textbooks, or the internet. Be conservative — flag only clear matches, not common phrases. Return JSON only.`,
-          cache_control: { type: 'ephemeral' },
-        },
-      ],
-      messages: [
-        {
-          role: 'user',
-          content: `Analyze this text for potential plagiarism from web or academic sources:
-
-"${sample}"
-
-Return JSON: { "overallRisk": "low|medium|high", "suspiciousPhrases": [{"phrase": "...", "likelySource": "...", "confidence": 0.0-1.0}], "estimatedWebSimilarityPct": 0-100 }`,
-        },
-      ],
-    });
-
-    const content = response.content[0];
-    if (content.type !== 'text') return { sources: [], score: 0 };
-
-    const parsed = JSON.parse(content.text.trim());
-    const sources: MatchedSource[] = (parsed.suspiciousPhrases ?? []).slice(0, 3).map(
-      (sp: { phrase: string; likelySource: string; confidence: number }) => ({
-        sourceType: 'web' as const,
-        title: sp.likelySource || 'Unknown web source',
-        matchPct: Math.round(sp.confidence * 100),
-        excerpts: [{
-          text: sp.phrase,
-          sourceText: sp.phrase,
-          similarity: sp.confidence,
-          startIndex: text.indexOf(sp.phrase),
-          endIndex: text.indexOf(sp.phrase) + sp.phrase.length,
-        }],
-      }),
-    );
-
-    return { sources, score: parsed.estimatedWebSimilarityPct ?? 0 };
-  } catch {
-    return { sources: [], score: 0 };
-  }
-}
-
 // ─── Composite Score ─────────────────────────────────────────────────────────
 
-function computeOverallScore(
-  studentSources: MatchedSource[],
-  webScore: number,
-): number {
-  const studentScore = studentSources.length > 0
-    ? Math.max(...studentSources.map(s => s.matchPct))
-    : 0;
-  return Math.min(100, Math.round(Math.max(studentScore, webScore)));
+function computeOverallScore(studentSources: MatchedSource[]): number {
+  if (studentSources.length === 0) return 0;
+  return Math.min(100, Math.round(Math.max(...studentSources.map(s => s.matchPct))));
 }
 
 function deriveRiskLevel(score: number): PlagiarismCheckResult['riskLevel'] {
@@ -305,19 +248,15 @@ export async function checkForPlagiarism(
     input.submissionId,
   );
 
-  const { sources: webSources, score: webScore } = await checkWithAI(input.text);
-
-  const allSources = [...studentSources, ...webSources];
-  const similarityScore = computeOverallScore(studentSources, webScore);
+  const similarityScore = computeOverallScore(studentSources);
   const riskLevel = deriveRiskLevel(similarityScore);
-  const highlights = buildHighlights(input.text, allSources);
-
-  const summary = buildSummary(similarityScore, riskLevel, allSources);
+  const highlights = buildHighlights(input.text, studentSources);
+  const summary = buildSummary(similarityScore, riskLevel, studentSources);
 
   return {
     similarityScore,
     riskLevel,
-    matchedSources: allSources,
+    matchedSources: studentSources,
     highlightedText: highlights,
     summary,
     engineVersion: ENGINE_VERSION,
