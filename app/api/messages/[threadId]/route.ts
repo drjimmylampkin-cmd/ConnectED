@@ -77,7 +77,6 @@ export async function POST(
     const body = ReplySchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
-    // Verify the caller is a participant in the school-scoped thread.
     const thread = await db.messageThread.findFirst({
       where: {
         id: threadId,
@@ -85,7 +84,7 @@ export async function POST(
         participants: { has: session.sub },
         isArchived: false,
       },
-      select: { id: true },
+      select: { id: true, schoolId: true, participants: true },
     });
     if (!thread) return NextResponse.json(err('Forbidden'), { status: 403 });
 
@@ -98,6 +97,24 @@ export async function POST(
         data: { lastMessageAt: new Date() },
       }),
     ]);
+
+    (async () => {
+      try {
+        const { onMessageReplied } = await import('@/lib/notifications/fanout');
+        await onMessageReplied({
+          schoolId:       thread.schoolId,
+          senderId:       session.sub,
+          participantIds: thread.participants,
+          threadId,
+          body:           body.body,
+        });
+      } catch (notifyErr) {
+        logger.warn('message reply fanout failed', {
+          threadId,
+          error: notifyErr instanceof Error ? notifyErr.message : String(notifyErr),
+        });
+      }
+    })();
 
     return ok(message, 201);
   } catch (e) {

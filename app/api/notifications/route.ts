@@ -25,17 +25,20 @@ export async function GET(req: NextRequest) {
 
     const { db } = await import('@/lib/db');
 
+    // Notification.isRead is the canonical unread flag and is covered by
+    // the @@index([userId, isRead, createdAt]) index. readAt is the timestamp
+    // the user marked it read; both are written together on PATCH.
     const notifications = await db.notification.findMany({
       where: {
         userId: session.sub,
-        ...(unreadOnly ? { readAt: null } : {}),
+        ...(unreadOnly ? { isRead: false } : {}),
       },
       orderBy: { createdAt: 'desc' },
       take: limit,
     });
 
     const unreadCount = await db.notification.count({
-      where: { userId: session.sub, readAt: null },
+      where: { userId: session.sub, isRead: false },
     });
 
     return ok({ notifications, unreadCount });
@@ -55,20 +58,22 @@ export async function PATCH(req: NextRequest) {
     const body = MarkReadSchema.parse(await req.json());
     const { db } = await import('@/lib/db');
 
+    const now = new Date();
+
     if (body.all) {
       await db.notification.updateMany({
-        where: { userId: session.sub, readAt: null },
-        data: { readAt: new Date() },
+        where: { userId: session.sub, isRead: false },
+        data:  { isRead: true, readAt: now },
       });
     } else if (body.ids?.length) {
       await db.notification.updateMany({
         where: { id: { in: body.ids }, userId: session.sub },
-        data: { readAt: new Date() },
+        data:  { isRead: true, readAt: now },
       });
     }
 
     const unreadCount = await db.notification.count({
-      where: { userId: session.sub, readAt: null },
+      where: { userId: session.sub, isRead: false },
     });
 
     return ok({ unreadCount });
