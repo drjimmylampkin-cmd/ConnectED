@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const rl = await rateLimit('upload', session.sub, { limit: 10, windowSec: 3600 });
     if (!rl.allowed) {
       return NextResponse.json(err('Upload rate limit exceeded. Try again later.'), {
-        status: 429,
+        status:  429,
         headers: { 'Retry-After': String(rl.resetAt - Math.floor(Date.now() / 1000)) },
       });
     }
@@ -59,7 +59,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (file.size > MAX_FILE_BYTES) {
-      return NextResponse.json(err(`File too large. Maximum size is ${MAX_FILE_BYTES / 1024 / 1024} MB`), { status: 413 });
+      return NextResponse.json(
+        err(`File too large. Maximum size is ${MAX_FILE_BYTES / 1024 / 1024} MB`),
+        { status: 413 },
+      );
     }
 
     if (!ALLOWED_MIME_TYPES.has(file.type)) {
@@ -75,6 +78,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(err('File contents do not match declared type'), { status: 415 });
     }
 
+    // Storage adapter selection: S3 when S3_BUCKET is set, local-fs in dev,
+    // and explicit refusal in production without S3 — `getStorageAdapter()`
+    // throws in that case rather than silently writing to nowhere.
     const storage   = getStorageAdapter();
     const key       = buildStorageKey({ schoolId, userId: session.sub, filename: file.name });
     const putResult = await storage.put({ key, body: buffer, contentType: file.type });
@@ -100,37 +106,9 @@ export async function POST(req: NextRequest) {
       row.storageProvider === 's3' ? row.url : `/api/uploads/${row.id}`;
 
     if (row.storageProvider !== 's3') {
-      // Persist the route-relative URL once we know the row id.
       await db.uploadedFile.update({
         where: { id: row.id },
         data:  { url: finalUrl },
-    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
-      return NextResponse.json(err('Object storage is not configured. Configure S3/R2/GCS upload adapter before accepting files.'), { status: 503 });
-    }
-
-    const storageKey = `schools/${session.schoolId}/uploads/${session.sub}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const storageUrl = `/uploads/${storageKey}`;
-
-    // Persist file metadata
-    try {
-      const { db } = await import('@/lib/db');
-      await db.uploadedFile.create({
-        data: {
-          schoolId: session.schoolId,
-          uploadedBy: session.sub,
-          filename: file.name,
-          mimeType: file.type,
-          sizeBytes: file.size,
-          storageKey,
-          url: storageUrl,
-        },
-      });
-    } catch (e) {
-      // H3: Log metadata write failure (non-fatal — upload succeeded)
-      logger.warn('Failed to persist upload metadata', {
-        userId: session.sub,
-        filename: file.name,
-        error: e instanceof Error ? e.message : String(e),
       });
     }
 
@@ -142,11 +120,6 @@ export async function POST(req: NextRequest) {
       sizeBytes: file.size,
       key:       putResult.storageKey,
       provider:  putResult.provider,
-      url: storageUrl,
-      filename: file.name,
-      mimeType: file.type,
-      sizeBytes: file.size,
-      key: storageKey,
     }, 201);
   } catch (e) {
     if (e instanceof AuthError) {

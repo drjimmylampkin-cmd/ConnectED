@@ -3,10 +3,14 @@
  *
  * `enqueueForEvent`  — find all webhooks subscribed to (schoolId, event)
  *                      and enqueue a delivery job per webhook.
- * `dispatchWebhook`  — actually POST a payload to a webhook URL with an
- *                      HMAC-SHA-256 signature header. Used by the BullMQ
- *                      worker; also callable directly when Redis is absent.
- * `signPayload`      — pure helper exported for tests and route handlers.
+ * `dispatchWebhook`  — POST a payload to a webhook URL with an HMAC-SHA-256
+ *                      signature header. Persists a WebhookDelivery row
+ *                      per attempt and updates Webhook.failCount /
+ *                      Webhook.lastCalledAt. Used by the BullMQ worker; also
+ *                      callable directly when Redis is absent.
+ *
+ * HMAC signing + verification live in lib/webhooks/signature.ts and are
+ * re-exported below for callers that just want the helpers.
  *
  * Webhook.secret is encrypted at rest by the Prisma crypto middleware
  * (lib/crypto/prisma-middleware.ts), so reads return plaintext to this
@@ -16,10 +20,25 @@
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { enqueueWebhook } from '@/lib/jobs/queues';
+import {
+  signWebhookPayload,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_TIMESTAMP_HEADER,
+} from '@/lib/webhooks/signature';
 
-export const SIGNATURE_HEADER = 'X-ConnectED-Signature';
-export const EVENT_HEADER     = 'X-ConnectED-Event';
-export const TIMESTAMP_HEADER = 'X-ConnectED-Timestamp';
+// Re-export so callers don't need to know about the signature module.
+export {
+  signWebhookPayload,
+  verifyWebhookSignature,
+  WEBHOOK_SIGNATURE_HEADER,
+  WEBHOOK_TIMESTAMP_HEADER,
+};
+
+// Back-compat alias for the original Phase-1 name.
+export const signPayload = signWebhookPayload;
+
+export const EVENT_HEADER = 'X-ConnectED-Event';
 
 export interface WebhookPayload {
   event:     string;
@@ -27,30 +46,25 @@ export interface WebhookPayload {
   timestamp: string;
 }
 
-export async function signPayload(secret: string, body: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
-  return 'sha256=' + Buffer.from(sig).toString('hex');
-}
-
 export interface DispatchResult {
-  webhookId: string;
-  url:       string;
-  status:    number | null;
-  ok:        boolean;
-  error?:    string;
+  webhookId:   string;
+  deliveryId?: string;
+  url:         string;
+  status:      number | null;
+  ok:          boolean;
+  attempts:    number;
+  error?:      string;
 }
 
 const FETCH_TIMEOUT_MS = 5_000;
+const NEXT_ATTEMPT_DELAY_MS = 5 * 60 * 1000;
 
 /**
- * Deliver one webhook. Caller decides retry semantics:
+ * Deliver one webhook. Writes one WebhookDelivery row per call (status
+ * 'delivered' on success, 'failed' on error). Updates Webhook.failCount
+ * (reset to 0 on success, incremented on failure).
+ *
+ * Retry semantics are caller's responsibility:
  *  - From a BullMQ worker, throw on failure so BullMQ retries with backoff.
  *  - From a synchronous route, catch and surface the failure to the caller.
  */
@@ -60,15 +74,15 @@ export async function dispatchWebhook(
   payload:   Record<string, unknown>,
 ): Promise<DispatchResult> {
   const hook = await db.webhook.findFirst({
-    where: { id: webhookId, isActive: true },
+    where:  { id: webhookId, isActive: true },
     select: { id: true, url: true, secret: true, events: true, schoolId: true },
   });
 
   if (!hook) {
-    return { webhookId, url: '', status: null, ok: false, error: 'Webhook not found or inactive' };
+    return { webhookId, url: '', status: null, ok: false, attempts: 0, error: 'Webhook not found or inactive' };
   }
   if (!hook.events.includes(event)) {
-    return { webhookId, url: hook.url, status: null, ok: false, error: 'Event not subscribed' };
+    return { webhookId, url: hook.url, status: null, ok: false, attempts: 0, error: 'Event not subscribed' };
   }
 
   const body: WebhookPayload = { event, payload, timestamp: Date.now().toString() };
@@ -76,15 +90,39 @@ export async function dispatchWebhook(
 
   let signature: string;
   try {
-    signature = await signPayload(hook.secret, raw);
+    signature = await signWebhookPayload(hook.secret, raw);
   } catch (err) {
     return {
       webhookId,
-      url:    hook.url,
-      status: null,
-      ok:     false,
-      error:  `HMAC sign failed: ${err instanceof Error ? err.message : String(err)}`,
+      url:      hook.url,
+      status:   null,
+      ok:       false,
+      attempts: 0,
+      error:    `HMAC sign failed: ${err instanceof Error ? err.message : String(err)}`,
     };
+  }
+
+  // Pre-create the delivery row so a crash mid-fetch still leaves an
+  // auditable record. We finalise status + lastStatus after the fetch.
+  let deliveryId: string | undefined;
+  try {
+    const delivery = await db.webhookDelivery.create({
+      data: {
+        webhookId: hook.id,
+        schoolId:  hook.schoolId,
+        event,
+        payload,
+        status:    'pending',
+        attempts:  1,
+      },
+      select: { id: true },
+    });
+    deliveryId = delivery.id;
+  } catch (persistErr) {
+    logger.warn('webhook delivery row create failed', {
+      webhookId: hook.id,
+      error:     persistErr instanceof Error ? persistErr.message : String(persistErr),
+    });
   }
 
   let status: number | null = null;
@@ -95,10 +133,10 @@ export async function dispatchWebhook(
     const res = await fetch(hook.url, {
       method:  'POST',
       headers: {
-        'Content-Type':    'application/json',
-        [SIGNATURE_HEADER]: signature,
-        [EVENT_HEADER]:     event,
-        [TIMESTAMP_HEADER]: body.timestamp,
+        'Content-Type':           'application/json',
+        [WEBHOOK_SIGNATURE_HEADER]: signature,
+        [EVENT_HEADER]:             event,
+        [WEBHOOK_TIMESTAMP_HEADER]: body.timestamp,
       },
       body:   raw,
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
@@ -110,29 +148,36 @@ export async function dispatchWebhook(
     error = err instanceof Error ? err.message : String(err);
   }
 
-  // Record outcome on the Webhook row. lastCalledAt always advances; failCount
-  // increments on failure and resets on success so operators can tell whether
-  // a hook is currently healthy.
+  // Finalise the delivery row + update Webhook stats.
   try {
-    if (ok) {
-      await db.webhook.update({
-        where: { id: hook.id },
-        data:  { lastCalledAt: new Date(), failCount: 0 },
-      });
-    } else {
-      await db.webhook.update({
-        where: { id: hook.id },
-        data:  { lastCalledAt: new Date(), failCount: { increment: 1 } },
+    if (deliveryId) {
+      await db.webhookDelivery.update({
+        where: { id: deliveryId },
+        data:  {
+          status:        ok ? 'delivered' : 'failed',
+          lastStatus:    status,
+          lastError:     error ?? null,
+          deliveredAt:   ok ? new Date() : null,
+          nextAttemptAt: ok ? null : new Date(Date.now() + NEXT_ATTEMPT_DELAY_MS),
+        },
       });
     }
+    await db.webhook.update({
+      where: { id: hook.id },
+      data:  {
+        lastCalledAt: new Date(),
+        failCount:    ok ? 0 : { increment: 1 },
+      },
+    });
   } catch (persistErr) {
-    logger.warn('Webhook outcome persistence failed', {
+    logger.warn('webhook outcome persistence failed', {
       webhookId: hook.id,
+      deliveryId,
       error:     persistErr instanceof Error ? persistErr.message : String(persistErr),
     });
   }
 
-  return { webhookId: hook.id, url: hook.url, status, ok, error };
+  return { webhookId: hook.id, deliveryId, url: hook.url, status, ok, attempts: 1, error };
 }
 
 /**
@@ -145,7 +190,7 @@ export async function enqueueForEvent(
   payload:  Record<string, unknown>,
 ): Promise<{ enqueued: number }> {
   const hooks = await db.webhook.findMany({
-    where: { schoolId, isActive: true, events: { has: event } },
+    where:  { schoolId, isActive: true, events: { has: event } },
     select: { id: true },
   });
 
