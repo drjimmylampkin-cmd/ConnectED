@@ -1,5 +1,3 @@
-'use client';
-
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (value instanceof Date) return value.toLocaleString();
@@ -13,18 +11,18 @@ export function DataTable({ rows }: { rows: Array<Record<string, unknown>> }) {
     .slice(0, 8);
 
   return (
-    <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--t-border)' }}>
+    <div className="overflow-x-auto rounded-xl border border-[var(--t-border)]">
       <table className="min-w-full text-sm">
         <caption className="sr-only">API-backed records</caption>
-        <thead style={{ background: 'var(--t-surface-alt)' }}>
+        <thead className="bg-[var(--t-surface-alt)]">
           <tr>
-            {columns.map((column) => <th key={column} scope="col" className="px-4 py-3 text-start font-semibold" style={{ color: 'var(--t-text-secondary)' }}>{column}</th>)}
+            {columns.map((column) => <th key={column} scope="col" className="px-4 py-3 text-start font-semibold text-[var(--t-text-secondary)]">{column}</th>)}
           </tr>
         </thead>
-        <tbody className="divide-y" style={{ borderColor: 'var(--t-border)' }}>
+        <tbody className="divide-y divide-[var(--t-border)]">
           {rows.map((row, index) => (
             <tr key={String(row.id ?? index)}>
-              {columns.map((column) => <td key={column} className="max-w-xs truncate px-4 py-3" style={{ color: 'var(--t-text)' }}>{formatValue(row[column])}</td>)}
+              {columns.map((column) => <td key={column} className="max-w-xs truncate px-4 py-3 text-[var(--t-text)]">{formatValue(row[column])}</td>)}
             </tr>
           ))}
         </tbody>

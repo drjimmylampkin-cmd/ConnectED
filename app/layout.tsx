@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { A11yProvider } from '@/components/accessibility/A11yProvider';
@@ -9,6 +10,12 @@ import { DevModeBanner } from '@/components/devmode/DevModeBanner';
 import { isRtl } from '@/lib/i18n/config';
 import './globals.css';
 import '@/lib/env';
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-inter',
+});
 
 export const metadata: Metadata = {
   title: 'ConnectED — Chicago Public Schools LMS',
@@ -29,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const dir = isRtl(locale) ? 'rtl' : 'ltr';
 
   return (
-    <html lang={locale} dir={dir} className="font-scale-md">
+    <html lang={locale} dir={dir} className={`${inter.variable} font-scale-md`}>
       <head>
         <link rel="icon" href="/favicon.ico" />
         <script dangerouslySetInnerHTML={{ __html: `
