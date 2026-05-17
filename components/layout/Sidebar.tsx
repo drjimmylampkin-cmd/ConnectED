@@ -8,7 +8,7 @@ import {
   Video, Accessibility, Menu, X, LogOut,
   Sun, Moon, Palette, User, ShieldAlert, Mail,
   Library, PenTool, Bell, ClipboardList, Calendar,
-  Zap, FileText, Search, ChevronRight, Users2,
+  Zap, FileText, Search, ChevronRight, Users2, ChevronDown,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { LanguageSelector } from './LanguageSelector';
@@ -44,6 +44,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/gradebook',label: 'Gradebook',   icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
       { href: '/parent',   label: 'Parent View', parentLabel: 'My Children', icon: Users, roles: ['parent', 'school_admin', 'super_admin'],     exact: true },
       { href: '/counselor',label: 'Counselor',   icon: Users,           roles: ['counselor', 'school_admin', 'super_admin'],                   exact: true },
+      { href: '/counselor/mtss', label: 'MTSS / RTI', icon: ClipboardList, roles: ['counselor', 'teacher', 'school_admin', 'super_admin'] },
     ],
   },
   {
@@ -72,6 +73,8 @@ const NAV_GROUPS: NavGroup[] = [
     groupKey: 'admin',
     items: [
       { href: '/admin/enrollment', label: 'Enrollment', icon: GraduationCap, roles: ['school_admin', 'super_admin'] },
+      { href: '/admin/equity',     label: 'Equity',     icon: ShieldAlert,   roles: ['school_admin', 'super_admin', 'counselor'] },
+      { href: '/admin/district',   label: 'District',   icon: Users2,        roles: ['school_admin', 'super_admin'] },
       { href: '/admin',            label: 'Admin',      icon: Users,          roles: ['school_admin', 'super_admin'], exact: true },
       { href: '/accessibility-hub',label: 'Accessibility', icon: Accessibility },
     ],
@@ -104,16 +107,39 @@ function formatBadge(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
+const COLLAPSE_STORAGE_KEY = 'connected.sidebar.collapsed-groups';
+
 export function Sidebar({ locale }: { locale: string }) {
   const [open, setOpen]               = useState(false);
   const [palettOpen, setPaletteOpen]  = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<NavGroup['groupKey']>>(() => {
+    if (typeof window === 'undefined') return new Set();
+    try {
+      const raw = window.localStorage.getItem(COLLAPSE_STORAGE_KEY);
+      return raw ? new Set(JSON.parse(raw) as NavGroup['groupKey'][]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
   const pathname  = usePathname();
   const router    = useRouter();
   const { settings, updateSettings } = useA11y();
   const { user, clear } = useSession();
 
   const userRoles: string[] = user?.roles ?? [];
+
+  function toggleGroup(key: NavGroup['groupKey']) {
+    setCollapsedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      if (typeof window !== 'undefined') {
+        try { window.localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify([...next])); } catch { /* noop */ }
+      }
+      return next;
+    });
+  }
 
   const isDark = settings.colorScheme === 'dark' ||
     (settings.colorScheme === 'system' && typeof window !== 'undefined' &&
@@ -192,16 +218,21 @@ export function Sidebar({ locale }: { locale: string }) {
         {NAV_GROUPS.map((group, gi) => {
           const visibleItems = filterItems(group.items);
           if (visibleItems.length === 0) return null;
+          const isCollapsed = collapsedGroups.has(group.groupKey);
           return (
             <div key={group.groupKey} className={gi > 0 ? 'mt-4' : ''}>
-              <div
-                className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest"
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.groupKey)}
+                className="w-full flex items-center justify-between px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded"
                 style={{ color: 'var(--t-sidebar-subtle)', opacity: 0.6 }}
-                aria-hidden="true"
+                aria-expanded={!isCollapsed}
+                aria-controls={`nav-group-${group.groupKey}`}
               >
-                {GROUP_LABELS[group.groupKey]}
-              </div>
-              <div className="space-y-0.5">
+                <span>{GROUP_LABELS[group.groupKey]}</span>
+                {isCollapsed ? <ChevronRight className="w-3 h-3" aria-hidden="true" /> : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
+              </button>
+              <div id={`nav-group-${group.groupKey}`} className="space-y-0.5" hidden={isCollapsed}>
                 {visibleItems.map(item => {
                   const active = isActive(item);
                   const Icon = item.icon;

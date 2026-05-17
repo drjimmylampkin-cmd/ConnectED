@@ -99,7 +99,7 @@ export async function getEvents(filters: {
 }
 
 /** Read buffered events (fallback only — prefer DB queries in production). */
-export function getEvents(filters?: {
+export function getBufferedEvents(filters?: {
   schoolId?: string;
   userId?:   string;
   event?:    string;

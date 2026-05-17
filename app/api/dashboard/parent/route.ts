@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertRole, hasRole } from '@/lib/rbac/check';
-import { getParentDashboard } from '@/lib/analytics/dashboard';
+import { getParentDashboard, getMockParentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { writeAuditLog } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
@@ -21,9 +22,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('studentId query param is required'), { status: 400 });
     }
 
-    // Parents can only view students linked to them; admins/counselors may view any
-    // student in their school.
-    if (!hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
     // Enforce parent-child scope: parents can only view students linked to them in DB.
     // Admins and counselors may view any student in their school.
     if (hasRole(session, 'parent') && !hasRole(session, 'school_admin', 'super_admin', 'counselor')) {
@@ -39,15 +37,26 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('No active school context'), { status: 403 });
     }
 
+    // FERPA: log access to student data
+    await writeAuditLog({
+      schoolId: session.schoolId,
+      actorId: session.sub,
+      targetId: studentId,
+      resource: 'parent_dashboard',
+      action: 'read',
+      request: req,
+    });
+
     try {
       const data = await getParentDashboard(studentId, session.schoolId);
       return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
+    } catch (e) {
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('Parent dashboard data unavailable', { error: e instanceof Error ? e.message : String(e) });
+        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      }
       return ok(getMockParentDashboard(studentId));
     }
-    const data = await getParentDashboard(studentId, session.schoolId ?? '');
-    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

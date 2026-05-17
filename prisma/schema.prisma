@@ -18,61 +18,63 @@ datasource db {
 // ─────────────────────────────────────────────
 
 model School {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug        String   @unique @db.VarChar(64)   // URL-safe identifier, e.g. "lincoln-hs"
-  name        String   @db.VarChar(256)
-  district    String   @db.VarChar(256)          // e.g. "Chicago Public Schools"
-  address     String?  @db.Text
-  phone       String?  @db.VarChar(32)
-  timezone    String   @default("America/Chicago") @db.VarChar(64)
-  locale      String   @default("en") @db.VarChar(8)
-  logoUrl     String?  @db.Text
-  settings    Json     @default("{}")             // feature flags, branding overrides
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String   @unique @db.VarChar(64) // URL-safe identifier, e.g. "lincoln-hs"
+  name      String   @db.VarChar(256)
+  district  String   @db.VarChar(256) // e.g. "Chicago Public Schools"
+  address   String?  @db.Text
+  phone     String?  @db.VarChar(32)
+  timezone  String   @default("America/Chicago") @db.VarChar(64)
+  locale    String   @default("en") @db.VarChar(8)
+  logoUrl   String?  @db.Text
+  settings  Json     @default("{}") // feature flags, branding overrides
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  users           SchoolUser[]
-  courses         Course[]
-  departments     Department[]
-  academicTerms   AcademicTerm[]
-  announcements   Announcement[]
-  integrations    Integration[]
-  webhooks        Webhook[]
-  webhookDeliveries WebhookDelivery[]
-  auditLogs       AuditLog[]
+  users               SchoolUser[]
+  courses             Course[]
+  departments         Department[]
+  academicTerms       AcademicTerm[]
+  announcements       Announcement[]
+  integrations        Integration[]
+  webhooks            Webhook[]
+  webhookDeliveries   WebhookDelivery[]
+  auditLogs           AuditLog[]
   integrationSyncRuns IntegrationSyncRun[]
+  behaviorIncidents   BehaviorIncident[]
+  mtssInterventions   MTSSIntervention[]
 
   @@index([slug])
   @@map("schools")
 }
 
 model Department {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  name        String   @db.VarChar(128)
-  code        String   @db.VarChar(16)           // e.g. "MATH", "ELA"
-  headUserId  String?  @db.Uuid
-  createdAt   DateTime @default(now())
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String   @db.Uuid
+  name       String   @db.VarChar(128)
+  code       String   @db.VarChar(16) // e.g. "MATH", "ELA"
+  headUserId String?  @db.Uuid
+  createdAt  DateTime @default(now())
 
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  head        User?    @relation("DepartmentHead", fields: [headUserId], references: [id])
-  courses     Course[]
+  school  School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  head    User?    @relation("DepartmentHead", fields: [headUserId], references: [id])
+  courses Course[]
 
   @@unique([schoolId, code])
   @@map("departments")
 }
 
 model AcademicTerm {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  name        String   @db.VarChar(64)           // e.g. "Fall 2025–26"
-  code        String   @db.VarChar(16)           // e.g. "F25"
-  startDate   DateTime @db.Date
-  endDate     DateTime @db.Date
-  isCurrent   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String   @db.Uuid
+  name      String   @db.VarChar(64) // e.g. "Fall 2025–26"
+  code      String   @db.VarChar(16) // e.g. "F25"
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
 
   school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
@@ -88,47 +90,50 @@ model AcademicTerm {
 // ─────────────────────────────────────────────
 
 model User {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email            String    @unique @db.VarChar(320)
-  emailVerified    Boolean   @default(false)
-  passwordHash     String?   @db.Text              // null for SSO-only accounts
-  firstName        String    @db.VarChar(64)
-  lastName         String    @db.VarChar(64)
-  displayName      String?   @db.VarChar(128)
-  avatarUrl        String?   @db.Text
-  phone            String?   @db.VarChar(32)
-  locale           String    @default("en") @db.VarChar(8)
-  timezone         String    @default("America/Chicago") @db.VarChar(64)
-  isActive         Boolean   @default(true)
-  isSuperAdmin     Boolean   @default(false)       // platform-level super admin
-  lastLoginAt      DateTime?
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email             String    @unique @db.VarChar(320)
+  emailVerified     Boolean   @default(false)
+  passwordHash      String?   @db.Text // null for SSO-only accounts
+  firstName         String    @db.VarChar(64)
+  lastName          String    @db.VarChar(64)
+  displayName       String?   @db.VarChar(128)
+  avatarUrl         String?   @db.Text
+  phone             String?   @db.VarChar(32)
+  locale            String    @default("en") @db.VarChar(8)
+  timezone          String    @default("America/Chicago") @db.VarChar(64)
+  isActive          Boolean   @default(true)
+  isSuperAdmin      Boolean   @default(false) // platform-level super admin
+  lastLoginAt       DateTime?
   passwordChangedAt DateTime?
-  mfaEnabled       Boolean   @default(false)
-  mfaSecret        String?   @db.Text              // TOTP secret, encrypted at rest
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  mfaEnabled        Boolean   @default(false)
+  mfaSecret         String?   @db.Text // TOTP secret, encrypted at rest
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   // Relations
-  schools            SchoolUser[]
-  sessions           UserSession[]
-  userRoles          UserRole[]
-  adminProfile       AdminProfile?
-  teacherProfile     TeacherProfile?
-  studentProfile     StudentProfile?
-  parentProfile      ParentProfile?
-  teacherCourses     TeacherCourseMap[]
-  parentStudents     StudentParentMap[]  @relation("ParentMap")
-  studentParents     StudentParentMap[]  @relation("StudentMap")
-  contentProgress    ContentProgress[]
-  submissions        Submission[]
-  threadMessages     Message[]
-  notifications      Notification[]
-  achievements       UserAchievement[]
-  aiConversations    AIConversation[]
-  departmentHeaded   Department[]        @relation("DepartmentHead")
-  auditLogsActor     AuditLog[]          @relation("AuditActor")
-  auditLogsTarget    AuditLog[]          @relation("AuditTarget")
-  riskScores         RiskScore[]
+  schools                   SchoolUser[]
+  sessions                  UserSession[]
+  userRoles                 UserRole[]
+  adminProfile              AdminProfile?
+  teacherProfile            TeacherProfile?
+  studentProfile            StudentProfile?
+  parentProfile             ParentProfile?
+  teacherCourses            TeacherCourseMap[]
+  parentStudents            StudentParentMap[] @relation("ParentMap")
+  studentParents            StudentParentMap[] @relation("StudentMap")
+  contentProgress           ContentProgress[]
+  submissions               Submission[]
+  threadMessages            Message[]
+  notifications             Notification[]
+  achievements              UserAchievement[]
+  aiConversations           AIConversation[]
+  departmentHeaded          Department[]       @relation("DepartmentHead")
+  auditLogsActor            AuditLog[]         @relation("AuditActor")
+  auditLogsTarget           AuditLog[]         @relation("AuditTarget")
+  riskScores                RiskScore[]
+  counselees                StudentProfile[]   @relation("CounselorCaseload")
+  behaviorIncidentsReported BehaviorIncident[] @relation("IncidentReporter")
+  mtssInterventionsOwned    MTSSIntervention[] @relation("InterventionOwner")
 
   @@index([email])
   @@index([isActive])
@@ -136,18 +141,18 @@ model User {
 }
 
 model UserSession {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String   @db.Uuid
-  token        String   @unique @db.VarChar(512)  // hashed JWT jti
-  refreshToken String?  @unique @db.VarChar(512)
-  userAgent    String?  @db.Text
-  ipAddress    String?  @db.VarChar(45)           // IPv6-compatible
-  schoolId     String?  @db.Uuid                  // active tenant context
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @db.Uuid
+  token        String    @unique @db.VarChar(512) // hashed JWT jti
+  refreshToken String?   @unique @db.VarChar(512)
+  userAgent    String?   @db.Text
+  ipAddress    String?   @db.VarChar(45) // IPv6-compatible
+  schoolId     String?   @db.Uuid // active tenant context
   expiresAt    DateTime
   revokedAt    DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([token])
@@ -156,15 +161,15 @@ model UserSession {
 }
 
 model SchoolUser {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId  String   @db.Uuid
-  userId    String   @db.Uuid
-  sisId     String?  @db.VarChar(64)             // external SIS identifier
-  isActive  Boolean  @default(true)
-  joinedAt  DateTime @default(now())
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId String   @db.Uuid
+  userId   String   @db.Uuid
+  sisId    String?  @db.VarChar(64) // external SIS identifier
+  isActive Boolean  @default(true)
+  joinedAt DateTime @default(now())
 
-  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([schoolId, userId])
   @@index([schoolId])
@@ -178,11 +183,11 @@ model SchoolUser {
 
 model Role {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String?  @db.Uuid                  // null = global platform role
-  name        String   @db.VarChar(64)           // e.g. "teacher", "student"
+  schoolId    String?  @db.Uuid // null = global platform role
+  name        String   @db.VarChar(64) // e.g. "teacher", "student"
   displayName String   @db.VarChar(128)
   description String?  @db.Text
-  isSystem    Boolean  @default(false)            // system roles cannot be deleted
+  isSystem    Boolean  @default(false) // system roles cannot be deleted
   createdAt   DateTime @default(now())
 
   permissions RolePermission[]
@@ -194,13 +199,13 @@ model Role {
 
 model Permission {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  resource    String   @db.VarChar(64)           // e.g. "course", "grade", "user"
-  action      String   @db.VarChar(64)           // e.g. "read", "write", "delete", "publish"
-  scope       String   @default("own") @db.VarChar(16)  // "own" | "school" | "global"
+  resource    String   @db.VarChar(64) // e.g. "course", "grade", "user"
+  action      String   @db.VarChar(64) // e.g. "read", "write", "delete", "publish"
+  scope       String   @default("own") @db.VarChar(16) // "own" | "school" | "global"
   description String?  @db.Text
   createdAt   DateTime @default(now())
 
-  roles       RolePermission[]
+  roles RolePermission[]
 
   @@unique([resource, action, scope])
   @@map("permissions")
@@ -210,24 +215,24 @@ model RolePermission {
   roleId       String @db.Uuid
   permissionId String @db.Uuid
 
-  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
   @@map("role_permissions")
 }
 
 model UserRole {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String    @db.Uuid
-  roleId      String    @db.Uuid
-  schoolId    String?   @db.Uuid                 // scope: null = all schools
-  grantedBy   String?   @db.Uuid                 // admin who granted
-  grantedAt   DateTime  @default(now())
-  expiresAt   DateTime?
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  roleId    String    @db.Uuid
+  schoolId  String?   @db.Uuid // scope: null = all schools
+  grantedBy String?   @db.Uuid // admin who granted
+  grantedAt DateTime  @default(now())
+  expiresAt DateTime?
 
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role        Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([userId, roleId, schoolId])
   @@index([userId, schoolId])
@@ -246,67 +251,76 @@ model AdminProfile {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("admin_profiles")
 }
 
 model TeacherProfile {
-  userId        String   @id @db.Uuid
-  bio           String?  @db.Text
-  certState     String?  @db.VarChar(4)          // state certification code
-  certExpiry    DateTime? @db.Date
-  officeRoom    String?  @db.VarChar(32)
-  officeHours   Json     @default("[]")           // [{day, start, end}]
-  specialties   String[] @db.Text                // subject tags
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  userId      String    @id @db.Uuid
+  bio         String?   @db.Text
+  certState   String?   @db.VarChar(4) // state certification code
+  certExpiry  DateTime? @db.Date
+  officeRoom  String?   @db.VarChar(32)
+  officeHours Json      @default("[]") // [{day, start, end}]
+  specialties String[]  @db.Text // subject tags
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("teacher_profiles")
 }
 
 model StudentProfile {
-  userId          String    @id @db.Uuid
-  gradeLevel      Int                             // 9–12
-  graduationYear  Int?
-  gpa             Decimal?  @db.Decimal(4, 3)
-  counselorId     String?   @db.Uuid
-  iepStatus       Boolean   @default(false)
-  ellStatus       Boolean   @default(false)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  userId           String   @id @db.Uuid
+  gradeLevel       Int // 9–12
+  graduationYear   Int?
+  gpa              Decimal? @db.Decimal(4, 3)
+  counselorId      String?  @db.Uuid
+  iepStatus        Boolean  @default(false)
+  ellStatus        Boolean  @default(false)
+  freeReducedLunch Boolean  @default(false) // FRL eligibility for equity reporting
+  ethnicity        String?  @db.VarChar(64) // self-identified for disaggregation
+  gender           String?  @db.VarChar(32)
+  homeLanguage     String?  @db.VarChar(64)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  enrollments     Enrollment[]
-  learningPaths   LearningPath[]
-  riskScores      RiskScore[]
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  counselor         User?              @relation("CounselorCaseload", fields: [counselorId], references: [id], onDelete: SetNull)
+  enrollments       Enrollment[]
+  learningPaths     LearningPath[]
+  riskScores        RiskScore[]
+  behaviorIncidents BehaviorIncident[]
+  mtssInterventions MTSSIntervention[]
 
+  @@index([counselorId])
+  @@index([gradeLevel])
   @@map("student_profiles")
 }
 
 model ParentProfile {
-  userId          String   @id @db.Uuid
-  relationship    String   @default("guardian") @db.VarChar(32)
-  preferredContact String  @default("email") @db.VarChar(16) // "email"|"phone"|"sms"
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  userId           String   @id @db.Uuid
+  relationship     String   @default("guardian") @db.VarChar(32)
+  preferredContact String   @default("email") @db.VarChar(16) // "email"|"phone"|"sms"
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("parent_profiles")
 }
 
 model StudentParentMap {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId   String   @db.Uuid
-  parentId    String   @db.Uuid
-  isPrimary   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId String   @db.Uuid
+  parentId  String   @db.Uuid
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
 
-  student     User     @relation("StudentMap", fields: [studentId], references: [id], onDelete: Cascade)
-  parent      User     @relation("ParentMap", fields: [parentId], references: [id], onDelete: Cascade)
+  student User @relation("StudentMap", fields: [studentId], references: [id], onDelete: Cascade)
+  parent  User @relation("ParentMap", fields: [parentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, parentId])
   @@map("student_parent_maps")
@@ -317,34 +331,34 @@ model StudentParentMap {
 // ─────────────────────────────────────────────
 
 model Course {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId     String    @db.Uuid
-  termId       String?   @db.Uuid
-  departmentId String?   @db.Uuid
-  code         String    @db.VarChar(32)          // e.g. "MATH-301"
-  title        String    @db.VarChar(256)
-  description  String?   @db.Text
-  subject      String    @db.VarChar(64)
-  gradeLevel   Int?                               // target grade level
-  credits      Decimal   @default(1.0) @db.Decimal(3, 1)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String   @db.Uuid
+  termId        String?  @db.Uuid
+  departmentId  String?  @db.Uuid
+  code          String   @db.VarChar(32) // e.g. "MATH-301"
+  title         String   @db.VarChar(256)
+  description   String?  @db.Text
+  subject       String   @db.VarChar(64)
+  gradeLevel    Int? // target grade level
+  credits       Decimal  @default(1.0) @db.Decimal(3, 1)
   maxEnrollment Int      @default(30)
-  room         String?   @db.VarChar(32)
-  schedule     Json      @default("[]")           // [{day, startTime, endTime}]
-  syllabus     String?   @db.Text
+  room          String?  @db.VarChar(32)
+  schedule      Json     @default("[]") // [{day, startTime, endTime}]
+  syllabus      String?  @db.Text
   coverImageUrl String?  @db.Text
-  isPublished  Boolean   @default(false)
-  isArchived   Boolean   @default(false)
-  settings     Json      @default("{}")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  isPublished   Boolean  @default(false)
+  isArchived    Boolean  @default(false)
+  settings      Json     @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  term         AcademicTerm? @relation(fields: [termId], references: [id])
-  department   Department?   @relation(fields: [departmentId], references: [id])
-  teachers     TeacherCourseMap[]
-  enrollments  Enrollment[]
-  units        CourseUnit[]
-  assignments  Assignment[]
+  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  term          AcademicTerm?      @relation(fields: [termId], references: [id])
+  department    Department?        @relation(fields: [departmentId], references: [id])
+  teachers      TeacherCourseMap[]
+  enrollments   Enrollment[]
+  units         CourseUnit[]
+  assignments   Assignment[]
   announcements Announcement[]
 
   @@unique([schoolId, termId, code])
@@ -359,8 +373,8 @@ model TeacherCourseMap {
   role      String   @default("primary") @db.VarChar(16) // "primary"|"co-teacher"|"aide"
   createdAt DateTime @default(now())
 
-  teacher   User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([teacherId, courseId])
   @@index([courseId])
@@ -368,19 +382,19 @@ model TeacherCourseMap {
 }
 
 model Enrollment {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId   String    @db.Uuid
-  courseId    String    @db.Uuid
-  termId      String    @db.Uuid
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String           @db.Uuid
+  courseId    String           @db.Uuid
+  termId      String           @db.Uuid
   status      EnrollmentStatus @default(ACTIVE)
-  finalGrade  Decimal?  @db.Decimal(5, 2)
-  letterGrade String?   @db.VarChar(4)
-  enrolledAt  DateTime  @default(now())
+  finalGrade  Decimal?         @db.Decimal(5, 2)
+  letterGrade String?          @db.VarChar(4)
+  enrolledAt  DateTime         @default(now())
   droppedAt   DateTime?
 
-  student     StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
-  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  term        AcademicTerm   @relation(fields: [termId], references: [id])
+  student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  term    AcademicTerm   @relation(fields: [termId], references: [id])
 
   @@unique([studentId, courseId, termId])
   @@index([courseId, status])
@@ -396,17 +410,17 @@ enum EnrollmentStatus {
 }
 
 model CourseUnit {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  courseId    String   @db.Uuid
-  title       String   @db.VarChar(256)
-  description String?  @db.Text
-  position    Int      @default(0)
-  isPublished Boolean  @default(false)
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String    @db.Uuid
+  title       String    @db.VarChar(256)
+  description String?   @db.Text
+  position    Int       @default(0)
+  isPublished Boolean   @default(false)
   unlockAt    DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
-  course      Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
   contentItems ContentItem[]
 
   @@index([courseId, position])
@@ -414,26 +428,26 @@ model CourseUnit {
 }
 
 model ContentItem {
-  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  unitId      String      @db.Uuid
-  type        ContentType
-  title       String      @db.VarChar(256)
-  body        String?     @db.Text           // HTML or markdown
-  url         String?     @db.Text           // for video/file types
-  fileKey     String?     @db.Text           // S3 object key
-  fileMimeType String?    @db.VarChar(128)
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  unitId        String      @db.Uuid
+  type          ContentType
+  title         String      @db.VarChar(256)
+  body          String?     @db.Text // HTML or markdown
+  url           String?     @db.Text // for video/file types
+  fileKey       String?     @db.Text // S3 object key
+  fileMimeType  String?     @db.VarChar(128)
   fileSizeBytes BigInt?
-  duration    Int?                           // seconds (video/audio)
-  position    Int         @default(0)
-  isPublished Boolean     @default(false)
-  isRequired  Boolean     @default(true)
-  metadata    Json        @default("{}")
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  duration      Int? // seconds (video/audio)
+  position      Int         @default(0)
+  isPublished   Boolean     @default(false)
+  isRequired    Boolean     @default(true)
+  metadata      Json        @default("{}")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
-  unit        CourseUnit      @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  progress    ContentProgress[]
-  embeddings  ContentEmbedding[]
+  unit       CourseUnit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  progress   ContentProgress[]
+  embeddings ContentEmbedding[]
 
   @@index([unitId, position])
   @@map("content_items")
@@ -451,19 +465,19 @@ enum ContentType {
 }
 
 model ContentProgress {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String    @db.Uuid
-  contentId   String    @db.Uuid
-  status      ProgressStatus @default(NOT_STARTED)
-  progressPct Int       @default(0)          // 0–100
-  timeSpentSec Int      @default(0)
-  completedAt DateTime?
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String         @db.Uuid
+  contentId    String         @db.Uuid
+  status       ProgressStatus @default(NOT_STARTED)
+  progressPct  Int            @default(0) // 0–100
+  timeSpentSec Int            @default(0)
+  completedAt  DateTime?
   lastViewedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  content     ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   @@unique([userId, contentId])
   @@index([userId, status])
@@ -481,30 +495,30 @@ enum ProgressStatus {
 // ─────────────────────────────────────────────
 
 model Assignment {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  courseId       String         @db.Uuid
-  title          String         @db.VarChar(256)
-  description    String?        @db.Text
-  type           AssignmentType @default(HOMEWORK)
-  category       String         @default("classwork") @db.VarChar(64)
-  pointsPossible Decimal        @db.Decimal(6, 2)
-  weight         Decimal        @default(1.0) @db.Decimal(4, 2) // grade category weight
-  dueAt          DateTime?
-  availableFrom  DateTime?
-  lockAt         DateTime?
-  allowLateSubmit Boolean       @default(true)
-  latePenaltyPct Decimal        @default(0) @db.Decimal(5, 2)
-  submissionType String         @default("online_text") @db.VarChar(32)
-  rubricId       String?        @db.Uuid
-  isPublished    Boolean        @default(false)
-  settings       Json           @default("{}")
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId        String         @db.Uuid
+  title           String         @db.VarChar(256)
+  description     String?        @db.Text
+  type            AssignmentType @default(HOMEWORK)
+  category        String         @default("classwork") @db.VarChar(64)
+  pointsPossible  Decimal        @db.Decimal(6, 2)
+  weight          Decimal        @default(1.0) @db.Decimal(4, 2) // grade category weight
+  dueAt           DateTime?
+  availableFrom   DateTime?
+  lockAt          DateTime?
+  allowLateSubmit Boolean        @default(true)
+  latePenaltyPct  Decimal        @default(0) @db.Decimal(5, 2)
+  submissionType  String         @default("online_text") @db.VarChar(32)
+  rubricId        String?        @db.Uuid
+  isPublished     Boolean        @default(false)
+  settings        Json           @default("{}")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  course         Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  rubric         Rubric?        @relation(fields: [rubricId], references: [id])
-  submissions    Submission[]
-  questions      Question[]
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  rubric      Rubric?      @relation(fields: [rubricId], references: [id])
+  submissions Submission[]
+  questions   Question[]
 
   @@index([courseId, dueAt])
   @@map("assignments")
@@ -525,7 +539,7 @@ model Rubric {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title       String   @db.VarChar(256)
   description String?  @db.Text
-  criteria    Json                          // [{id, title, points, levels:[{title, pts, desc}]}]
+  criteria    Json // [{id, title, points, levels:[{title, pts, desc}]}]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -535,20 +549,20 @@ model Rubric {
 }
 
 model Question {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  assignmentId   String       @db.Uuid
-  type           QuestionType
-  prompt         String       @db.Text
-  options        Json?                     // [{id, text, isCorrect}] for MC
-  correctAnswer  String?      @db.Text    // for short answer / fill-in
-  explanation    String?      @db.Text    // shown after submission
-  pointValue     Decimal      @db.Decimal(5, 2)
-  position       Int          @default(0)
-  metadata       Json         @default("{}")
-  createdAt      DateTime     @default(now())
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId  String       @db.Uuid
+  type          QuestionType
+  prompt        String       @db.Text
+  options       Json? // [{id, text, isCorrect}] for MC
+  correctAnswer String?      @db.Text // for short answer / fill-in
+  explanation   String?      @db.Text // shown after submission
+  pointValue    Decimal      @db.Decimal(5, 2)
+  position      Int          @default(0)
+  metadata      Json         @default("{}")
+  createdAt     DateTime     @default(now())
 
-  assignment     Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  responses      SubmissionResponse[]
+  assignment Assignment           @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  responses  SubmissionResponse[]
 
   @@index([assignmentId, position])
   @@map("questions")
@@ -566,28 +580,28 @@ enum QuestionType {
 }
 
 model Submission {
-  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  assignmentId String           @db.Uuid
-  studentId    String           @db.Uuid
-  status       SubmissionStatus @default(DRAFT)
-  body         String?          @db.Text
-  fileKeys     String[]         @db.Text
-  submittedAt  DateTime?
-  gradedAt     DateTime?
-  gradedBy     String?          @db.Uuid
-  score        Decimal?         @db.Decimal(6, 2)
-  feedback     String?          @db.Text
-  rubricScores Json?                            // {criterionId: {score, comment}}
-  isLate       Boolean          @default(false)
-  attemptNumber Int             @default(1)
-  aiGradeSuggestion Json?                       // from AI auto-grader
-  plagiarismScore Decimal?      @db.Decimal(5, 2)
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assignmentId      String           @db.Uuid
+  studentId         String           @db.Uuid
+  status            SubmissionStatus @default(DRAFT)
+  body              String?          @db.Text
+  fileKeys          String[]         @db.Text
+  submittedAt       DateTime?
+  gradedAt          DateTime?
+  gradedBy          String?          @db.Uuid
+  score             Decimal?         @db.Decimal(6, 2)
+  feedback          String?          @db.Text
+  rubricScores      Json? // {criterionId: {score, comment}}
+  isLate            Boolean          @default(false)
+  attemptNumber     Int              @default(1)
+  aiGradeSuggestion Json? // from AI auto-grader
+  plagiarismScore   Decimal?         @db.Decimal(5, 2)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  student      User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  responses    SubmissionResponse[]
+  assignment Assignment           @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User                 @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  responses  SubmissionResponse[]
 
   @@unique([assignmentId, studentId, attemptNumber])
   @@index([studentId, submittedAt])
@@ -612,30 +626,29 @@ model SubmissionResponse {
   feedback     String?  @db.Text
   createdAt    DateTime @default(now())
 
-  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([submissionId, questionId])
   @@map("submission_responses")
 }
 
-
 model Grade {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId       String   @db.Uuid
-  courseId       String   @db.Uuid
-  assignmentId   String?  @db.Uuid
-  submissionId   String?  @db.Uuid
-  studentId      String   @db.Uuid
-  scorerId       String?  @db.Uuid
-  score          Decimal  @db.Decimal(6, 2)
-  pointsPossible Decimal  @db.Decimal(6, 2)
-  letterGrade    String?  @db.VarChar(4)
-  feedback       String?  @db.Text
-  status         String   @default("draft") @db.VarChar(16)
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String    @db.Uuid
+  courseId       String    @db.Uuid
+  assignmentId   String?   @db.Uuid
+  submissionId   String?   @db.Uuid
+  studentId      String    @db.Uuid
+  scorerId       String?   @db.Uuid
+  score          Decimal   @db.Decimal(6, 2)
+  pointsPossible Decimal   @db.Decimal(6, 2)
+  letterGrade    String?   @db.VarChar(4)
+  feedback       String?   @db.Text
+  status         String    @default("draft") @db.VarChar(16)
   postedAt       DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([schoolId, courseId, studentId])
   @@index([assignmentId, studentId])
@@ -648,52 +661,52 @@ model Grade {
 // ─────────────────────────────────────────────
 
 model Announcement {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  courseId    String?  @db.Uuid
-  authorId    String   @db.Uuid
-  title       String   @db.VarChar(256)
-  body        String   @db.Text
-  audience    String[] @db.Text           // role names: ["student","parent"]
-  isPinned    Boolean  @default(false)
-  publishAt   DateTime @default(now())
-  expiresAt   DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String    @db.Uuid
+  courseId  String?   @db.Uuid
+  authorId  String    @db.Uuid
+  title     String    @db.VarChar(256)
+  body      String    @db.Text
+  audience  String[]  @db.Text // role names: ["student","parent"]
+  isPinned  Boolean   @default(false)
+  publishAt DateTime  @default(now())
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  course      Course?  @relation(fields: [courseId], references: [id])
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id])
 
   @@index([schoolId, publishAt])
   @@map("announcements")
 }
 
 model MessageThread {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String    @db.Uuid
-  subject     String    @db.VarChar(256)
-  participants String[] @db.Uuid
-  isArchived  Boolean   @default(false)
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String    @db.Uuid
+  subject       String    @db.VarChar(256)
+  participants  String[]  @db.Uuid
+  isArchived    Boolean   @default(false)
   lastMessageAt DateTime?
-  createdAt   DateTime  @default(now())
+  createdAt     DateTime  @default(now())
 
-  messages    Message[]
+  messages Message[]
 
   @@index([schoolId])
   @@map("message_threads")
 }
 
 model Message {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  threadId    String   @db.Uuid
-  senderId    String   @db.Uuid
-  body        String   @db.Text
-  isRead      Boolean  @default(false)
-  readAt      DateTime?
-  createdAt   DateTime @default(now())
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId  String    @db.Uuid
+  senderId  String    @db.Uuid
+  body      String    @db.Text
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
 
-  thread      MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  sender      User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  thread MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
   @@map("messages")
@@ -704,13 +717,13 @@ model Message {
 // ─────────────────────────────────────────────
 
 model AnalyticsEvent {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  userId      String   @db.Uuid
-  sessionId   String?  @db.Uuid
-  event       String   @db.VarChar(128)   // e.g. "page.view", "assignment.submit"
-  properties  Json     @default("{}")
-  occurredAt  DateTime @default(now())
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String   @db.Uuid
+  userId     String   @db.Uuid
+  sessionId  String?  @db.Uuid
+  event      String   @db.VarChar(128) // e.g. "page.view", "assignment.submit"
+  properties Json     @default("{}")
+  occurredAt DateTime @default(now())
 
   @@index([schoolId, userId, occurredAt])
   @@index([event, occurredAt])
@@ -718,50 +731,49 @@ model AnalyticsEvent {
 }
 
 model RiskScore {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId      String    @db.Uuid
-  schoolId       String    @db.Uuid
-  score          Decimal   @db.Decimal(5, 4)   // 0.0000–1.0000
-  factors        Json                           // {attendance:0.3, grades:0.4, ...}
-  tier           String    @db.VarChar(16)      // "low"|"medium"|"high"|"critical"
-  computedAt     DateTime  @default(now())
-  modelVersion   String    @db.VarChar(32)
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId    String   @db.Uuid
+  schoolId     String   @db.Uuid
+  score        Decimal  @db.Decimal(5, 4) // 0.0000–1.0000
+  factors      Json // {attendance:0.3, grades:0.4, ...}
+  tier         String   @db.VarChar(16) // "low"|"medium"|"high"|"critical"
+  computedAt   DateTime @default(now())
+  modelVersion String   @db.VarChar(32)
 
-  student        User      @relation(fields: [studentId], references: [id])
-  studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_studentProfileId_fkey")
-  student        User      @relation(fields: [studentId], references: [id], map: "risk_scores_student_user_fkey")
+  student        User           @relation(fields: [studentId], references: [id], map: "risk_scores_user_fkey")
   studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_student_profile_fkey")
 
   @@index([schoolId, tier, computedAt])
+  @@index([studentId, computedAt])
   @@map("risk_scores")
 }
 
 model AIConversation {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @db.Uuid
-  schoolId    String   @db.Uuid
-  mode        String   @db.VarChar(32)    // "tutor"|"essay_feedback"|"study_plan"
-  context     Json     @default("{}")     // {courseId, assignmentId, topic}
-  messages    Json     @default("[]")     // [{role, content, ts}] — persisted for continuity
-  tokenCount  Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @db.Uuid
+  schoolId   String   @db.Uuid
+  mode       String   @db.VarChar(32) // "tutor"|"essay_feedback"|"study_plan"
+  context    Json     @default("{}") // {courseId, assignmentId, topic}
+  messages   Json     @default("[]") // [{role, content, ts}] — persisted for continuity
+  tokenCount Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, mode])
   @@map("ai_conversations")
 }
 
 model ContentEmbedding {
-  id          String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  contentId   String                    @db.Uuid
-  chunkIndex  Int                       @default(0)
-  chunkText   String                    @db.Text
-  embedding   Unsupported("vector(1536)")?
-  createdAt   DateTime                  @default(now())
+  id         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contentId  String                       @db.Uuid
+  chunkIndex Int                          @default(0)
+  chunkText  String                       @db.Text
+  embedding  Unsupported("vector(1536)")?
+  createdAt  DateTime                     @default(now())
 
-  content     ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
 
   @@index([contentId])
   @@map("content_embeddings")
@@ -776,7 +788,7 @@ model Badge {
   name        String   @db.VarChar(64)
   description String?  @db.Text
   imageUrl    String?  @db.Text
-  criteria    Json                          // {type, threshold, ...}
+  criteria    Json // {type, threshold, ...}
   category    String   @default("academic") @db.VarChar(32)
   createdAt   DateTime @default(now())
 
@@ -786,14 +798,14 @@ model Badge {
 }
 
 model UserAchievement {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @db.Uuid
-  badgeId     String   @db.Uuid
-  earnedAt    DateTime @default(now())
-  context     Json     @default("{}")      // what triggered it
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String   @db.Uuid
+  badgeId  String   @db.Uuid
+  earnedAt DateTime @default(now())
+  context  Json     @default("{}") // what triggered it
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  badge       Badge    @relation(fields: [badgeId], references: [id])
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id])
 
   @@unique([userId, badgeId])
   @@index([userId])
@@ -804,12 +816,12 @@ model LearningPath {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   studentId   String   @db.Uuid
   title       String   @db.VarChar(256)
-  steps       Json     @default("[]")     // [{contentId, assignmentId, order, status}]
+  steps       Json     @default("[]") // [{contentId, assignmentId, order, status}]
   generatedBy String   @default("ai") @db.VarChar(16)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  student     StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
 
   @@index([studentId])
   @@map("learning_paths")
@@ -820,17 +832,17 @@ model LearningPath {
 // ─────────────────────────────────────────────
 
 model Notification {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @db.Uuid
-  type        String   @db.VarChar(64)    // e.g. "assignment.graded", "message.new"
-  title       String   @db.VarChar(256)
-  body        String?  @db.Text
-  actionUrl   String?  @db.Text
-  isRead      Boolean  @default(false)
-  readAt      DateTime?
-  createdAt   DateTime @default(now())
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  type      String    @db.VarChar(64) // e.g. "assignment.graded", "message.new"
+  title     String    @db.VarChar(256)
+  body      String?   @db.Text
+  actionUrl String?   @db.Text
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
 
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead, createdAt])
   @@map("notifications")
@@ -841,38 +853,37 @@ model Notification {
 // ─────────────────────────────────────────────
 
 model Integration {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  type        String   @db.VarChar(32)    // "lti", "sis", "sso", "zoom", "teams"
-  name        String   @db.VarChar(128)
-  config      Json                        // encrypted at application layer
-  isActive    Boolean  @default(true)
-  status      String   @default("disabled") @db.VarChar(32)
-  lastSyncAt  DateTime?
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId     String    @db.Uuid
+  type         String    @db.VarChar(32) // "lti", "sis", "sso", "zoom", "teams"
+  name         String    @db.VarChar(128)
+  config       Json // encrypted at application layer
+  isActive     Boolean   @default(true)
+  status       String    @default("disabled") @db.VarChar(32)
+  lastSyncAt   DateTime?
   lastHealthAt DateTime?
-  lastError   String?  @db.Text
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  lastError    String?   @db.Text
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  syncRuns    IntegrationSyncRun[]
+  school   School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  syncRuns IntegrationSyncRun[]
 
   @@unique([schoolId, type])
   @@index([schoolId, status])
   @@map("integrations")
 }
 
-
 model IntegrationSyncRun {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId      String   @db.Uuid
-  integrationId String   @db.Uuid
-  type          String   @db.VarChar(32)
-  operation     String   @db.VarChar(32)
-  status        String   @default("queued") @db.VarChar(32)
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String    @db.Uuid
+  integrationId String    @db.Uuid
+  type          String    @db.VarChar(32)
+  operation     String    @db.VarChar(32)
+  status        String    @default("queued") @db.VarChar(32)
   result        Json?
-  error         String?  @db.Text
-  startedAt     DateTime @default(now())
+  error         String?   @db.Text
+  startedAt     DateTime  @default(now())
   finishedAt    DateTime?
 
   school      School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
@@ -884,18 +895,18 @@ model IntegrationSyncRun {
 }
 
 model Webhook {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  url         String   @db.Text
-  events      String[] @db.Text           // ["submission.graded", "enrollment.created"]
-  secret      String   @db.Text           // HMAC signing secret
-  isActive    Boolean  @default(true)
-  failCount   Int      @default(0)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId     String    @db.Uuid
+  url          String    @db.Text
+  events       String[]  @db.Text // ["submission.graded", "enrollment.created"]
+  secret       String    @db.Text // HMAC signing secret
+  isActive     Boolean   @default(true)
+  failCount    Int       @default(0)
   lastCalledAt DateTime?
-  createdAt   DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
-  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  deliveries  WebhookDelivery[]
+  school     School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
 
   @@index([schoolId])
   @@map("webhooks")
@@ -915,8 +926,8 @@ model WebhookDelivery {
   deliveredAt   DateTime?
   createdAt     DateTime  @default(now())
 
-  webhook       Webhook   @relation(fields: [webhookId], references: [id], onDelete: Cascade)
-  school        School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
   @@index([webhookId])
   @@index([schoolId, status])
@@ -924,20 +935,20 @@ model WebhookDelivery {
 }
 
 model AuditLog {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String?  @db.Uuid
-  actorId     String?  @db.Uuid
-  targetId    String?  @db.Uuid
-  resource    String   @db.VarChar(64)
-  action      String   @db.VarChar(64)
-  diff        Json?                       // {before, after}
-  ipAddress   String?  @db.VarChar(45)
-  userAgent   String?  @db.Text
-  occurredAt  DateTime @default(now())
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String?  @db.Uuid
+  actorId    String?  @db.Uuid
+  targetId   String?  @db.Uuid
+  resource   String   @db.VarChar(64)
+  action     String   @db.VarChar(64)
+  diff       Json? // {before, after}
+  ipAddress  String?  @db.VarChar(45)
+  userAgent  String?  @db.Text
+  occurredAt DateTime @default(now())
 
-  school      School?  @relation(fields: [schoolId], references: [id])
-  actor       User?    @relation("AuditActor", fields: [actorId], references: [id])
-  target      User?    @relation("AuditTarget", fields: [targetId], references: [id])
+  school School? @relation(fields: [schoolId], references: [id])
+  actor  User?   @relation("AuditActor", fields: [actorId], references: [id])
+  target User?   @relation("AuditTarget", fields: [targetId], references: [id])
 
   @@index([schoolId, resource, occurredAt])
   @@index([actorId, occurredAt])
@@ -949,22 +960,22 @@ model AuditLog {
 // ─────────────────────────────────────────────
 
 model DiscussionThread {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId    String   @db.Uuid
-  courseId    String?  @db.Uuid
-  authorId    String   @db.Uuid
-  title       String   @db.VarChar(512)
-  body        String   @db.Text
-  tags        String[] @db.Text
-  isPinned    Boolean  @default(false)
-  isLocked    Boolean  @default(false)
-  isDeleted   Boolean  @default(false)
-  viewCount   Int      @default(0)
-  upvoteCount Int      @default(0)
-  replyCount  Int      @default(0)
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String   @db.Uuid
+  courseId       String?  @db.Uuid
+  authorId       String   @db.Uuid
+  title          String   @db.VarChar(512)
+  body           String   @db.Text
+  tags           String[] @db.Text
+  isPinned       Boolean  @default(false)
+  isLocked       Boolean  @default(false)
+  isDeleted      Boolean  @default(false)
+  viewCount      Int      @default(0)
+  upvoteCount    Int      @default(0)
+  replyCount     Int      @default(0)
   lastActivityAt DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   replies     DiscussionReply[]
   upvotes     DiscussionUpvote[]
@@ -976,35 +987,35 @@ model DiscussionThread {
 }
 
 model DiscussionReply {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  threadId    String   @db.Uuid
-  parentId    String?  @db.Uuid             // for nested replies
-  authorId    String   @db.Uuid
-  body        String   @db.Text
-  isDeleted   Boolean  @default(false)
-  upvoteCount Int      @default(0)
-  isTeacherAnswer Boolean @default(false)  // teacher-marked best answer
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId        String   @db.Uuid
+  parentId        String?  @db.Uuid // for nested replies
+  authorId        String   @db.Uuid
+  body            String   @db.Text
+  isDeleted       Boolean  @default(false)
+  upvoteCount     Int      @default(0)
+  isTeacherAnswer Boolean  @default(false) // teacher-marked best answer
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  thread      DiscussionThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  parent      DiscussionReply?  @relation("ReplyChildren", fields: [parentId], references: [id])
-  children    DiscussionReply[] @relation("ReplyChildren")
-  upvotes     DiscussionUpvote[]
+  thread   DiscussionThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  parent   DiscussionReply?   @relation("ReplyChildren", fields: [parentId], references: [id])
+  children DiscussionReply[]  @relation("ReplyChildren")
+  upvotes  DiscussionUpvote[]
 
   @@index([threadId, createdAt])
   @@map("discussion_replies")
 }
 
 model DiscussionUpvote {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId      String   @db.Uuid
-  threadId    String?  @db.Uuid
-  replyId     String?  @db.Uuid
-  createdAt   DateTime @default(now())
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @db.Uuid
+  threadId  String?  @db.Uuid
+  replyId   String?  @db.Uuid
+  createdAt DateTime @default(now())
 
-  thread      DiscussionThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  reply       DiscussionReply?  @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  thread DiscussionThread? @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reply  DiscussionReply?  @relation(fields: [replyId], references: [id], onDelete: Cascade)
 
   @@unique([userId, threadId])
   @@unique([userId, replyId])
@@ -1014,15 +1025,15 @@ model DiscussionUpvote {
 }
 
 model DiscussionAttachment {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  threadId    String   @db.Uuid
-  fileKey     String   @db.Text
-  fileName    String   @db.VarChar(256)
-  fileMimeType String  @db.VarChar(128)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  threadId      String   @db.Uuid
+  fileKey       String   @db.Text
+  fileName      String   @db.VarChar(256)
+  fileMimeType  String   @db.VarChar(128)
   fileSizeBytes BigInt
-  createdAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
 
-  thread      DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId])
   @@map("discussion_attachments")
@@ -1033,21 +1044,21 @@ model DiscussionAttachment {
 // ─────────────────────────────────────────────
 
 model PlagiarismReport {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  submissionId    String   @db.Uuid
-  schoolId        String   @db.Uuid
-  similarityScore Decimal  @db.Decimal(5, 2)      // 0.00–100.00
-  riskLevel       String   @db.VarChar(16)         // "low"|"medium"|"high"|"critical"
-  matchedSources  Json     @default("[]")           // [{sourceType, url, title, matchPct, excerpts}]
-  highlightedText Json     @default("[]")           // [{start, end, matchedSourceIndex}]
-  reportUrl       String?  @db.Text
-  reviewedBy      String?  @db.Uuid
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId    String    @db.Uuid
+  schoolId        String    @db.Uuid
+  similarityScore Decimal   @db.Decimal(5, 2) // 0.00–100.00
+  riskLevel       String    @db.VarChar(16) // "low"|"medium"|"high"|"critical"
+  matchedSources  Json      @default("[]") // [{sourceType, url, title, matchPct, excerpts}]
+  highlightedText Json      @default("[]") // [{start, end, matchedSourceIndex}]
+  reportUrl       String?   @db.Text
+  reviewedBy      String?   @db.Uuid
   reviewedAt      DateTime?
-  reviewNote      String?  @db.Text
-  status          String   @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"confirmed"
-  engineVersion   String   @db.VarChar(32)
-  computedAt      DateTime @default(now())
-  createdAt       DateTime @default(now())
+  reviewNote      String?   @db.Text
+  status          String    @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"confirmed"
+  engineVersion   String    @db.VarChar(32)
+  computedAt      DateTime  @default(now())
+  createdAt       DateTime  @default(now())
 
   @@index([submissionId])
   @@index([schoolId, riskLevel, computedAt])
@@ -1055,41 +1066,41 @@ model PlagiarismReport {
 }
 
 model AIDetectionReport {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  submissionId      String?  @db.Uuid
-  discussionReplyId String?  @db.Uuid
-  schoolId          String   @db.Uuid
-  studentId         String   @db.Uuid
-  textHash          String   @db.VarChar(64)        // SHA-256 of analyzed text
-  textLength        Int                             // word count
-  aiProbability     Decimal  @db.Decimal(5, 2)      // 0.00–100.00
-  confidenceLevel   String   @db.VarChar(16)        // "low"|"medium"|"high"
-  riskLevel         String   @db.VarChar(16)        // "low"|"medium"|"high"|"critical"
+  id                String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId      String? @db.Uuid
+  discussionReplyId String? @db.Uuid
+  schoolId          String  @db.Uuid
+  studentId         String  @db.Uuid
+  textHash          String  @db.VarChar(64) // SHA-256 of analyzed text
+  textLength        Int // word count
+  aiProbability     Decimal @db.Decimal(5, 2) // 0.00–100.00
+  confidenceLevel   String  @db.VarChar(16) // "low"|"medium"|"high"
+  riskLevel         String  @db.VarChar(16) // "low"|"medium"|"high"|"critical"
 
   // Multi-signal scores (0.0–1.0 each)
-  perplexityScore       Decimal @db.Decimal(5, 4)
-  burstinessScore       Decimal @db.Decimal(5, 4)
-  stylometricScore      Decimal @db.Decimal(5, 4)
+  perplexityScore         Decimal @db.Decimal(5, 4)
+  burstinessScore         Decimal @db.Decimal(5, 4)
+  stylometricScore        Decimal @db.Decimal(5, 4)
   vocabularyRichnessScore Decimal @db.Decimal(5, 4)
   sentenceLengthVariance  Decimal @db.Decimal(5, 4)
   writingHistoryDeviation Decimal @db.Decimal(5, 4) // vs. student baseline
 
-  flaggedExcerpts   Json     @default("[]")          // [{text, start, end, score, reason}]
-  explanation       String   @db.Text
-  recommendations   Json     @default("[]")           // [string]
+  flaggedExcerpts Json   @default("[]") // [{text, start, end, score, reason}]
+  explanation     String @db.Text
+  recommendations Json   @default("[]") // [string]
 
   // Teacher review
-  reviewedBy        String?  @db.Uuid
-  reviewedAt        DateTime?
-  teacherOverride   String?  @db.VarChar(16)          // "human"|"ai"|"uncertain"
-  teacherNote       String?  @db.Text
-  status            String   @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"escalated"
+  reviewedBy      String?   @db.Uuid
+  reviewedAt      DateTime?
+  teacherOverride String?   @db.VarChar(16) // "human"|"ai"|"uncertain"
+  teacherNote     String?   @db.Text
+  status          String    @default("pending") @db.VarChar(16) // "pending"|"reviewed"|"dismissed"|"escalated"
 
-  engineVersion     String   @db.VarChar(32)
-  externalApiUsed   String?  @db.VarChar(64)          // "gptzero"|"originality"|null
-  externalScore     Decimal? @db.Decimal(5, 2)
-  computedAt        DateTime @default(now())
-  createdAt         DateTime @default(now())
+  engineVersion   String   @db.VarChar(32)
+  externalApiUsed String?  @db.VarChar(64) // "gptzero"|"originality"|null
+  externalScore   Decimal? @db.Decimal(5, 2)
+  computedAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
 
   @@index([submissionId])
   @@index([schoolId, riskLevel, computedAt])
@@ -1099,24 +1110,84 @@ model AIDetectionReport {
 
 // Student writing baseline — updated per submission to detect stylistic drift
 model StudentWritingBaseline {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId             String   @unique @db.Uuid
-  schoolId              String   @db.Uuid
-  avgSentenceLength     Decimal  @db.Decimal(6, 2)
-  sentenceLengthStdDev  Decimal  @db.Decimal(6, 2)
-  avgWordLength         Decimal  @db.Decimal(5, 2)
-  wordLengthStdDev      Decimal  @db.Decimal(5, 2)   // EMA of within-submission word-length std dev
-  typeTokenRatio        Decimal  @db.Decimal(5, 4)   // vocabulary richness
-  ttrStdDev             Decimal  @db.Decimal(5, 4)   // EMA of |ttr − baseline.ttr| across submissions
-  avgPerplexity         Decimal  @db.Decimal(8, 2)
-  burstinessIndex       Decimal  @db.Decimal(5, 4)
-  topTrigrams           Json     @default("[]")       // [{trigram, frequency}]
-  submissionCount       Int      @default(0)          // samples used in baseline
-  updatedAt             DateTime @updatedAt
-  createdAt             DateTime @default(now())
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId            String   @unique @db.Uuid
+  schoolId             String   @db.Uuid
+  avgSentenceLength    Decimal  @db.Decimal(6, 2)
+  sentenceLengthStdDev Decimal  @db.Decimal(6, 2)
+  avgWordLength        Decimal  @db.Decimal(5, 2)
+  wordLengthStdDev     Decimal  @db.Decimal(5, 2) // EMA of within-submission word-length std dev
+  typeTokenRatio       Decimal  @db.Decimal(5, 4) // vocabulary richness
+  ttrStdDev            Decimal  @db.Decimal(5, 4) // EMA of |ttr − baseline.ttr| across submissions
+  avgPerplexity        Decimal  @db.Decimal(8, 2)
+  burstinessIndex      Decimal  @db.Decimal(5, 4)
+  topTrigrams          Json     @default("[]") // [{trigram, frequency}]
+  submissionCount      Int      @default(0) // samples used in baseline
+  updatedAt            DateTime @updatedAt
+  createdAt            DateTime @default(now())
 
   @@index([schoolId])
   @@map("student_writing_baselines")
+}
+
+// ─────────────────────────────────────────────
+// BEHAVIOR / MTSS-RTI
+// ─────────────────────────────────────────────
+
+model BehaviorIncident {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String    @db.Uuid
+  studentId   String    @db.Uuid
+  reporterId  String?   @db.Uuid
+  courseId    String?   @db.Uuid
+  occurredAt  DateTime  @default(now())
+  category    String    @db.VarChar(64) // "disruption"|"defiance"|"fighting"|"property"|"attendance"|...
+  severity    String    @db.VarChar(16) // "minor"|"moderate"|"major"|"critical"
+  location    String?   @db.VarChar(64) // classroom, cafeteria, hallway, ...
+  description String    @db.Text
+  actionTaken String?   @db.Text // intervention or consequence
+  resolvedAt  DateTime?
+  resolution  String?   @db.Text
+  status      String    @default("open") @db.VarChar(16) // open|resolved|escalated
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  reporter User?          @relation("IncidentReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, occurredAt])
+  @@index([studentId, occurredAt])
+  @@index([schoolId, severity, status])
+  @@map("behavior_incidents")
+}
+
+model MTSSIntervention {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String    @db.Uuid
+  studentId       String    @db.Uuid
+  ownerId         String?   @db.Uuid // counselor, teacher, or admin
+  tier            Int // 1 = universal, 2 = targeted, 3 = intensive
+  domain          String    @db.VarChar(32) // "academic"|"behavior"|"attendance"|"sel"
+  goal            String    @db.Text
+  strategy        String    @db.Text
+  frequency       String?   @db.VarChar(64) // "daily"|"3x/week"|"weekly"|...
+  startDate       DateTime  @db.Date
+  endDate         DateTime? @db.Date
+  reviewCycleDays Int       @default(30)
+  status          String    @default("active") @db.VarChar(16) // active|paused|completed|escalated|discontinued
+  progressNotes   Json      @default("[]") // [{date, note, dataPoint, recordedBy}]
+  outcomeData     Json      @default("{}") // baseline/current measurements
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  owner   User?          @relation("InterventionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, tier, status])
+  @@index([studentId, status])
+  @@map("mtss_interventions")
 }
 
 // ─────────────────────────────────────────────
@@ -1126,12 +1197,12 @@ model StudentWritingBaseline {
 model MetricsSnapshot {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   schoolId    String   @db.Uuid
-  scope       String   @db.VarChar(16)   // "school"|"department"|"course"|"student"
-  scopeId     String   @db.Uuid          // id of the scoped entity
-  periodType  String   @db.VarChar(16)   // "daily"|"weekly"|"monthly"|"term"
+  scope       String   @db.VarChar(16) // "school"|"department"|"course"|"student"
+  scopeId     String   @db.Uuid // id of the scoped entity
+  periodType  String   @db.VarChar(16) // "daily"|"weekly"|"monthly"|"term"
   periodStart DateTime @db.Date
   periodEnd   DateTime @db.Date
-  metrics     Json                        // {enrollmentCount, avgGpa, completionRate, attendanceRate, aiDetectionRate, plagiarismRate, ...}
+  metrics     Json // {enrollmentCount, avgGpa, completionRate, attendanceRate, aiDetectionRate, plagiarismRate, ...}
   computedAt  DateTime @default(now())
 
   @@unique([schoolId, scope, scopeId, periodType, periodStart])
@@ -1144,31 +1215,31 @@ model MetricsSnapshot {
 // ─────────────────────────────────────────────
 
 model LibraryResource {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId      String   @db.Uuid
-  addedBy       String   @db.Uuid
-  title         String   @db.VarChar(512)
-  description   String?  @db.Text
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String              @db.Uuid
+  addedBy       String              @db.Uuid
+  title         String              @db.VarChar(512)
+  description   String?             @db.Text
   type          LibraryResourceType
-  subject       String?  @db.VarChar(64)
+  subject       String?             @db.VarChar(64)
   gradeLevel    Int?
-  authors       String[] @db.Text
-  publisher     String?  @db.VarChar(256)
+  authors       String[]            @db.Text
+  publisher     String?             @db.VarChar(256)
   publishedYear Int?
-  isbn          String?  @db.VarChar(32)
-  doi           String?  @db.VarChar(128)
-  url           String?  @db.Text            // external URL
-  fileKey       String?  @db.Text            // internal S3 key
-  fileMimeType  String?  @db.VarChar(128)
+  isbn          String?             @db.VarChar(32)
+  doi           String?             @db.VarChar(128)
+  url           String?             @db.Text // external URL
+  fileKey       String?             @db.Text // internal S3 key
+  fileMimeType  String?             @db.VarChar(128)
   fileSizeBytes BigInt?
-  coverImageUrl String?  @db.Text
-  tags          String[] @db.Text
-  accessLevel   String   @default("all") @db.VarChar(16) // "all"|"teacher"|"admin"
-  isActive      Boolean  @default(true)
-  viewCount     Int      @default(0)
-  downloadCount Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  coverImageUrl String?             @db.Text
+  tags          String[]            @db.Text
+  accessLevel   String              @default("all") @db.VarChar(16) // "all"|"teacher"|"admin"
+  isActive      Boolean             @default(true)
+  viewCount     Int                 @default(0)
+  downloadCount Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@index([schoolId, type, subject])
   @@index([schoolId, isActive])
@@ -1193,21 +1264,21 @@ enum LibraryResourceType {
 // ─────────────────────────────────────────────
 
 model WritingTemplate {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId      String?  @db.Uuid          // null = platform-wide template
-  createdBy     String?  @db.Uuid
-  name          String   @db.VarChar(256)
-  description   String?  @db.Text
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String?             @db.Uuid // null = platform-wide template
+  createdBy     String?             @db.Uuid
+  name          String              @db.VarChar(256)
+  description   String?             @db.Text
   type          WritingTemplateType
-  subject       String?  @db.VarChar(64)
+  subject       String?             @db.VarChar(64)
   gradeLevel    Int?
-  structure     Json                        // [{section, description, wordCount, instructions}]
-  citationStyle String?  @db.VarChar(16)   // "apa"|"mla"|"chicago"|"harvard"
-  isSystem      Boolean  @default(false)
-  isActive      Boolean  @default(true)
-  useCount      Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  structure     Json // [{section, description, wordCount, instructions}]
+  citationStyle String?             @db.VarChar(16) // "apa"|"mla"|"chicago"|"harvard"
+  isSystem      Boolean             @default(false)
+  isActive      Boolean             @default(true)
+  useCount      Int                 @default(0)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
 
   @@index([schoolId, type])
   @@map("writing_templates")
@@ -1227,22 +1298,22 @@ enum WritingTemplateType {
 }
 
 model WritingDocument {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId          String   @db.Uuid
-  schoolId        String   @db.Uuid
-  templateId      String?  @db.Uuid
-  assignmentId    String?  @db.Uuid
-  title           String   @db.VarChar(512)
-  body            String   @db.Text
-  citationStyle   String?  @db.VarChar(16)
-  citations       Json     @default("[]")     // [{type, authors, title, year, ...}]
-  wordCount       Int      @default(0)
-  versionHistory  Json     @default("[]")     // [{timestamp, wordCount, bodySnapshot}]
-  grammarIssues   Json     @default("[]")     // AI grammar check results
-  outlineData     Json     @default("{}")
-  isShared        Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @db.Uuid
+  schoolId       String   @db.Uuid
+  templateId     String?  @db.Uuid
+  assignmentId   String?  @db.Uuid
+  title          String   @db.VarChar(512)
+  body           String   @db.Text
+  citationStyle  String?  @db.VarChar(16)
+  citations      Json     @default("[]") // [{type, authors, title, year, ...}]
+  wordCount      Int      @default(0)
+  versionHistory Json     @default("[]") // [{timestamp, wordCount, bodySnapshot}]
+  grammarIssues  Json     @default("[]") // AI grammar check results
+  outlineData    Json     @default("{}")
+  isShared       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@index([userId, createdAt])
   @@index([schoolId, assignmentId])
@@ -1254,27 +1325,27 @@ model WritingDocument {
 // ─────────────────────────────────────────────
 
 model VideoSession {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId        String   @db.Uuid
-  courseId        String?  @db.Uuid
-  hostId          String   @db.Uuid
-  title           String   @db.VarChar(256)
-  description     String?  @db.Text
-  platform        VideoSessionPlatform @default(INTERNAL)
-  externalMeetingId String? @db.VarChar(256)  // Zoom/Teams meeting ID
-  externalJoinUrl   String? @db.Text
-  scheduledAt     DateTime
-  durationMinutes Int      @default(60)
-  startedAt       DateTime?
-  endedAt         DateTime?
-  status          VideoSessionStatus @default(SCHEDULED)
-  recordingUrl    String?  @db.Text
-  recordingKey    String?  @db.Text            // S3 key
-  settings        Json     @default("{}")       // {allowChat, enableRecording, breakoutRooms, maxParticipants}
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId          String               @db.Uuid
+  courseId          String?              @db.Uuid
+  hostId            String               @db.Uuid
+  title             String               @db.VarChar(256)
+  description       String?              @db.Text
+  platform          VideoSessionPlatform @default(INTERNAL)
+  externalMeetingId String?              @db.VarChar(256) // Zoom/Teams meeting ID
+  externalJoinUrl   String?              @db.Text
+  scheduledAt       DateTime
+  durationMinutes   Int                  @default(60)
+  startedAt         DateTime?
+  endedAt           DateTime?
+  status            VideoSessionStatus   @default(SCHEDULED)
+  recordingUrl      String?              @db.Text
+  recordingKey      String?              @db.Text // S3 key
+  settings          Json                 @default("{}") // {allowChat, enableRecording, breakoutRooms, maxParticipants}
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
 
-  attendanceLogs  VideoAttendanceLog[]
+  attendanceLogs VideoAttendanceLog[]
 
   @@index([schoolId, courseId, scheduledAt])
   @@index([hostId, scheduledAt])
@@ -1297,15 +1368,15 @@ enum VideoSessionStatus {
 }
 
 model VideoAttendanceLog {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sessionId   String   @db.Uuid
-  userId      String   @db.Uuid
-  joinedAt    DateTime @default(now())
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId   String    @db.Uuid
+  userId      String    @db.Uuid
+  joinedAt    DateTime  @default(now())
   leftAt      DateTime?
-  durationSec Int      @default(0)
-  ipAddress   String?  @db.VarChar(45)
+  durationSec Int       @default(0)
+  ipAddress   String?   @db.VarChar(45)
 
-  session     VideoSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session VideoSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, userId])
   @@index([sessionId])
@@ -1317,16 +1388,16 @@ model VideoAttendanceLog {
 // ─────────────────────────────────────────────
 
 model AttendanceRecord {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  studentId   String   @db.Uuid
-  courseId    String   @db.Uuid
-  schoolId    String   @db.Uuid
-  date        DateTime @db.Date
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String           @db.Uuid
+  courseId    String           @db.Uuid
+  schoolId    String           @db.Uuid
+  date        DateTime         @db.Date
   status      AttendanceStatus @default(PRESENT)
-  minutesLate Int      @default(0)
-  note        String?  @db.Text
-  recordedBy  String?  @db.Uuid
-  createdAt   DateTime @default(now())
+  minutesLate Int              @default(0)
+  note        String?          @db.Text
+  recordedBy  String?          @db.Uuid
+  createdAt   DateTime         @default(now())
 
   @@unique([studentId, courseId, date])
   @@index([courseId, date])
@@ -1353,9 +1424,9 @@ model UploadedFile {
   filename        String   @db.VarChar(512)
   mimeType        String   @db.VarChar(128)
   sizeBytes       BigInt
-  storageProvider String   @default("local") @db.VarChar(16)   // "s3" | "local"
-  storageKey      String   @db.Text                            // S3 key or relative path
-  url             String   @db.Text                            // CDN URL or /api/uploads/<id>
+  storageProvider String   @default("local") @db.VarChar(16) // "s3" | "local"
+  storageKey      String   @db.Text // S3 key or relative path
+  url             String   @db.Text // CDN URL or /api/uploads/<id>
   isDeleted       Boolean  @default(false)
   createdAt       DateTime @default(now())
 

@@ -6,13 +6,10 @@
  * similarity, plus an 8-word longest-common-substring scan to extract
  * matched excerpts.
  *
- * Web/academic similarity is intentionally NOT performed here. A previous
- * version asked Claude to "judge" web plagiarism by intuition; without
- * live web access, the model fabricates source titles and confidence
- * scores. Those fabrications were being persisted to plagiarismReport
- * JSON. To add a real web check, integrate Copyleaks, Originality.ai,
- * or Turnitin via /lib/integrations and write a separate `checkWithExternalAPI`
- * function that returns verifiable URLs.
+ * Web/academic similarity is intentionally NOT performed by the local
+ * engine. To add a real web check, configure TURNITIN_API_KEY and
+ * TURNITIN_BASE_URL — the route will dispatch the request to the
+ * configured provider via lib/integrations.
  */
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -40,22 +37,25 @@ export interface PlagiarismCheckInput {
   schoolId: string;
   courseId: string;
   assignmentId: string;
+  previousSubmissionTexts?: Array<{ submissionId: string; studentId: string; text: string }>;
 }
 
 export interface PlagiarismCheckResult {
-  submissionId: string;
+  submissionId?: string;
   similarityScore: number;
   riskLevel: 'low' | 'medium' | 'high' | 'critical';
   matchedSources: MatchedSource[];
   highlightedText: Array<{ start: number; end: number; matchedSourceIndex: number; similarity: number }>;
   summary: string;
   engineVersion: string;
-  provider: string;
+  provider?: string;
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const ENGINE_VERSION = '2.0.0';
+const SHINGLE_SIZE = 5;
+const LCS_WINDOW = 8;
 
 // ─── Text Processing ─────────────────────────────────────────────────────────
 
@@ -67,70 +67,68 @@ function normalizeText(text: string): string {
     .trim();
 }
 
-function shingleHash(text: string, shingleSize = 5): Set<string> {
+function shingleHash(text: string, shingleSize = SHINGLE_SIZE): Set<string> {
   const words = normalizeText(text).split(' ');
   const shingles = new Set<string>();
   for (let i = 0; i <= words.length - shingleSize; i++) {
     shingles.add(words.slice(i, i + shingleSize).join(' '));
-export class PlagiarismProviderUnavailableError extends Error {
-  readonly statusCode = 503;
-  constructor(message = 'Plagiarism provider is not configured') {
-    super(message);
-    this.name = 'PlagiarismProviderUnavailableError';
   }
+  return shingles;
 }
 
-interface PlagiarismProvider {
-  name: string;
-  check(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult>;
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersect = 0;
+  for (const s of a) if (b.has(s)) intersect++;
+  const union = a.size + b.size - intersect;
+  return union === 0 ? 0 : intersect / union;
 }
 
-function riskLevel(score: number): PlagiarismCheckResult['riskLevel'] {
-  if (score >= 80) return 'critical';
-  if (score >= 50) return 'high';
-  if (score >= 25) return 'medium';
-  return 'low';
-}
-
-class TurnitinProvider implements PlagiarismProvider {
-  name = 'turnitin';
-  constructor(private readonly apiKey: string, private readonly baseUrl: string) {}
-
-  async check(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), Number(process.env.PLAGIARISM_TIMEOUT_MS ?? 20000));
-    try {
-      const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}/similarity/check`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
-        body: JSON.stringify({
-          submissionId: input.submissionId,
-          assignmentId: input.assignmentId,
-          studentId: input.studentId,
-          text: input.text,
-        }),
-        signal: controller.signal,
+function findLcsExcerpts(textA: string, textB: string): MatchedExcerpt[] {
+  const wordsA = textA.split(/\s+/);
+  const wordsB = textB.split(/\s+/);
+  const normB = new Set(
+    Array.from({ length: Math.max(0, wordsB.length - LCS_WINDOW + 1) }, (_, i) =>
+      wordsB.slice(i, i + LCS_WINDOW).join(' ').toLowerCase(),
+    ),
+  );
+  const excerpts: MatchedExcerpt[] = [];
+  let charPos = 0;
+  for (let i = 0; i <= wordsA.length - LCS_WINDOW; i++) {
+    const chunk = wordsA.slice(i, i + LCS_WINDOW).join(' ');
+    const chunkLen = chunk.length;
+    if (normB.has(chunk.toLowerCase())) {
+      excerpts.push({
+        text: chunk,
+        similarity: 1,
+        startIndex: charPos,
+        endIndex: charPos + chunkLen,
       });
-      if (!response.ok) throw new PlagiarismProviderUnavailableError(`Turnitin provider returned ${response.status}`);
-      const data = await response.json() as {
-        similarityScore: number;
-        matchedSources?: MatchedSource[];
-        highlightedText?: Array<{ start: number; end: number; matchedSourceIndex: number; similarity: number }>;
-        reportUrl?: string;
-      };
-      const similarityScore = Math.max(0, Math.min(100, Number(data.similarityScore)));
-      return {
-        submissionId: input.submissionId,
-        similarityScore,
-        riskLevel: riskLevel(similarityScore),
-        matchedSources: data.matchedSources ?? [],
-        highlightedText: data.highlightedText ?? [],
-        summary: `Similarity score returned by ${this.name}. Teacher review required before any academic integrity decision.`,
-        engineVersion: 'turnitin-adapter-v1',
-        provider: this.name,
-      };
-    });
+    }
+    charPos += wordsA[i].length + 1;
+  }
+  return excerpts.slice(0, 5);
+}
 
+// ─── Submission-to-submission similarity ─────────────────────────────────────
+
+function checkAgainstSubmissions(
+  text: string,
+  previous: Array<{ submissionId: string; studentId: string; text: string }> = [],
+  ownSubmissionId: string,
+): MatchedSource[] {
+  const sources: MatchedSource[] = [];
+  if (previous.length === 0) return sources;
+
+  const target = shingleHash(text);
+
+  for (const sub of previous) {
+    if (sub.submissionId === ownSubmissionId) continue;
+    const other = shingleHash(sub.text);
+    const similarity = jaccard(target, other);
+    if (similarity < 0.1) continue;
+
+    const excerpts = findLcsExcerpts(text, sub.text);
     sources.push({
       sourceType: 'student_submission',
       sourceId: sub.submissionId,
@@ -158,13 +156,13 @@ function deriveRiskLevel(score: number): PlagiarismCheckResult['riskLevel'] {
 }
 
 function buildHighlights(
-  text: string,
+  _text: string,
   sources: MatchedSource[],
 ): PlagiarismCheckResult['highlightedText'] {
   const highlights: PlagiarismCheckResult['highlightedText'] = [];
   for (let si = 0; si < sources.length; si++) {
     for (const excerpt of sources[si].excerpts) {
-      if (excerpt.startIndex > 0 && excerpt.endIndex > excerpt.startIndex) {
+      if (excerpt.startIndex >= 0 && excerpt.endIndex > excerpt.startIndex) {
         highlights.push({
           start: excerpt.startIndex,
           end: excerpt.endIndex,
@@ -172,10 +170,20 @@ function buildHighlights(
           similarity: excerpt.similarity,
         });
       }
-    } finally {
-      clearTimeout(timeout);
     }
   }
+  return highlights;
+}
+
+function buildSummary(
+  score: number,
+  risk: PlagiarismCheckResult['riskLevel'],
+  sources: MatchedSource[],
+): string {
+  if (sources.length === 0) {
+    return 'No significant overlap with peer submissions detected.';
+  }
+  return `Similarity score ${score}% (${risk}). Found overlap with ${sources.length} peer submission${sources.length === 1 ? '' : 's'}. Teacher review recommended before any integrity decision.`;
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
@@ -195,20 +203,13 @@ export async function checkForPlagiarism(
   const summary = buildSummary(similarityScore, riskLevel, studentSources);
 
   return {
+    submissionId: input.submissionId,
     similarityScore,
     riskLevel,
     matchedSources: studentSources,
     highlightedText: highlights,
     summary,
     engineVersion: ENGINE_VERSION,
+    provider: 'internal-shingle-v2',
   };
-function configuredProvider(): PlagiarismProvider {
-  if (process.env.TURNITIN_API_KEY && process.env.TURNITIN_BASE_URL) {
-    return new TurnitinProvider(process.env.TURNITIN_API_KEY, process.env.TURNITIN_BASE_URL);
-  }
-  throw new PlagiarismProviderUnavailableError('Configure TURNITIN_API_KEY and TURNITIN_BASE_URL, or another plagiarism provider adapter, before running plagiarism checks.');
-}
-
-export async function checkForPlagiarism(input: PlagiarismCheckInput): Promise<PlagiarismCheckResult> {
-  return configuredProvider().check(input);
 }

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertCan, hasRole } from '@/lib/rbac/check';
-import { getStudentDashboard } from '@/lib/analytics/dashboard';
+import { getStudentDashboard, getMockStudentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { writeAuditLog } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
     assertCan(session, 'analytics', 'read', 'own');
 
     const { searchParams } = new URL(req.url);
-    let targetStudentId = searchParams.get('studentId') ?? session.sub;
+    const targetStudentId = searchParams.get('studentId') ?? session.sub;
 
     if (targetStudentId !== session.sub) {
       if (!hasRole(session, 'teacher', 'school_admin', 'super_admin', 'counselor', 'parent')) {
@@ -27,15 +28,28 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(err('No active school context'), { status: 403 });
     }
 
+    // FERPA: log all access to student data
+    if (targetStudentId !== session.sub) {
+      await writeAuditLog({
+        schoolId: session.schoolId,
+        actorId: session.sub,
+        targetId: targetStudentId,
+        resource: 'student_dashboard',
+        action: 'read',
+        request: req,
+      });
+    }
+
     try {
       const data = await getStudentDashboard(targetStudentId, session.schoolId);
       return ok(data);
-    } catch {
-      if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
+    } catch (e) {
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('Student dashboard data unavailable', { error: e instanceof Error ? e.message : String(e) });
+        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      }
       return ok(getMockStudentDashboard(targetStudentId));
     }
-    const data = await getStudentDashboard(targetStudentId, session.schoolId ?? '');
-    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

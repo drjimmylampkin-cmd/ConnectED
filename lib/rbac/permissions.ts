@@ -146,6 +146,31 @@ const NOTIFICATION = {
   writeOwn:      p('notification', 'write', 'own'),
 };
 
+const BEHAVIOR = {
+  readOwn:       p('behavior', 'read',  'own'),
+  readSchool:    p('behavior', 'read',  'school'),
+  write:         p('behavior', 'write', 'school'),
+  delete:        p('behavior', 'delete', 'school'),
+};
+
+const MTSS = {
+  readOwn:       p('mtss', 'read',  'own'),
+  readSchool:    p('mtss', 'read',  'school'),
+  write:         p('mtss', 'write', 'school'),
+  delete:        p('mtss', 'delete', 'school'),
+};
+
+const RISK = {
+  readOwn:       p('risk', 'read',  'own'),
+  readSchool:    p('risk', 'read',  'school'),
+  write:         p('risk', 'write', 'school'),
+};
+
+const AUDIT = {
+  readSchool:    p('audit', 'read', 'school'),
+  readGlobal:    p('audit', 'read', 'global'),
+};
+
 // ─── role → permission map ────────────────────────────────────────────────────
 
 export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
@@ -168,6 +193,10 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ...Object.values(VIDEO),
     ...Object.values(ATTENDANCE),
     ...Object.values(NOTIFICATION),
+    ...Object.values(BEHAVIOR),
+    ...Object.values(MTSS),
+    ...Object.values(RISK),
+    ...Object.values(AUDIT),
   ],
 
   school_admin: [
@@ -189,6 +218,10 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     VIDEO.joinSchool, VIDEO.host, VIDEO.manage,
     ATTENDANCE.readSchool, ATTENDANCE.write,
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
+    BEHAVIOR.readSchool, BEHAVIOR.write, BEHAVIOR.delete,
+    MTSS.readSchool, MTSS.write, MTSS.delete,
+    RISK.readSchool, RISK.write,
+    AUDIT.readSchool,
   ],
 
   teacher: [
@@ -209,6 +242,9 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     VIDEO.joinSchool, VIDEO.host,
     ATTENDANCE.readSchool, ATTENDANCE.write,
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
+    BEHAVIOR.readSchool, BEHAVIOR.write,
+    MTSS.readSchool, MTSS.write,
+    RISK.readSchool,
   ],
 
   student: [
@@ -228,6 +264,9 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     VIDEO.joinOwn,
     ATTENDANCE.readOwn,
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
+    BEHAVIOR.readOwn,
+    MTSS.readOwn,
+    RISK.readOwn,
   ],
 
   parent: [
@@ -241,6 +280,9 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     INTEGRITY.readOwn,
     ATTENDANCE.readOwn,
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
+    BEHAVIOR.readOwn,
+    MTSS.readOwn,
+    RISK.readOwn,
   ],
 
   counselor: [
@@ -253,6 +295,10 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     INTEGRITY.readSchool,
     ATTENDANCE.readSchool,
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
+    BEHAVIOR.readSchool, BEHAVIOR.write,
+    MTSS.readSchool, MTSS.write, MTSS.delete,
+    RISK.readSchool,
+    AUDIT.readSchool,
   ],
 
   guest: [

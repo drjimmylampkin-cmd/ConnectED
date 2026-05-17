@@ -15,60 +15,6 @@ const bodySchema = z.object({
   writingDocumentId: z.string().uuid().optional(),
 });
 
-const DEMO_FEEDBACK = `## Essay Feedback
-
-### ✅ Strengths
-1. **Clear thesis statement** — Your opening paragraph establishes a clear and arguable claim.
-2. **Effective use of evidence** — You support your arguments with specific textual references.
-3. **Strong vocabulary** — Your word choices demonstrate a good command of academic language.
-
-### 🔧 Areas for Improvement
-1. **Transitions** — Some paragraph transitions feel abrupt. Try connecting ideas with transitional phrases like "Furthermore," "In contrast," or "Building on this point."
-2. **Counterargument** — Your essay would be stronger with a brief acknowledgment and refutation of the opposing view.
-3. **Conclusion depth** — The conclusion largely restates the introduction. Consider expanding on the broader significance of your argument.
-
-### ✏️ Suggested Revision
-**Original:** "This shows that the author is trying to persuade the audience."
-**Revised:** "Through the strategic use of pathos and logos, the author constructs a compelling appeal that targets both the emotional and rational faculties of his audience."
-
-Keep up the great work — you're developing a strong analytical voice! 📝`;
-
-export async function POST(request: NextRequest): Promise<Response> {
-  let session;
-  try { session = await requireSession(); } catch { return new Response('Unauthorized', { status: 401 }); }
-
-  const rl = await rateLimit('ai.essay', session.sub, { limit: 20, windowSec: 3600 });
-  if (!rl.allowed) {
-    return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
-  }
-
-  let body;
-  try { body = bodySchema.parse(await request.json()); } catch { return new Response('Bad Request', { status: 400 }); }
-
-  if (session.schoolId) {
-    track('ai.essay_feedback', session.sub, session.schoolId, {
-      wordCount: body.text.split(/\s+/).length,
-    });
-  }
-
-  const encoder = new TextEncoder();
-
-  if (!isAIEnabled()) {
-    const stream = new ReadableStream({
-      async start(controller) {
-        try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'meta', _demo: true })}\n\n`));
-          const words = DEMO_FEEDBACK.split(' ');
-          for (const w of words) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: w + ' ' })}\n\n`));
-            await new Promise(r => setTimeout(r, 20));
-          }
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
-        } catch {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', text: 'Stream error' })}\n\n`));
-        } finally {
-          controller.close();
-        }
 export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
     const session = await requireSession();

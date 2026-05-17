@@ -8,6 +8,7 @@ import { IntegrationConfigError } from '@/lib/integrations/types';
 import { runIntegrationOperation } from '@/lib/integrations/registry';
 import { logger } from '@/lib/logger';
 import { rateLimit } from '@/lib/rate-limit';
+import { writeAuditLog } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
@@ -32,12 +33,10 @@ export async function POST(req: NextRequest) {
         status: 429, headers: { 'Retry-After': String(rl.retryAfter) },
       });
     }
-    if (!rl.allowed) return NextResponse.json(err('Too many requests'), { status: 429, headers: { 'Retry-After': String(rl.retryAfter) } });
 
     const body = BodySchema.parse(await req.json());
 
-    if (process.env.NODE_ENV === 'production') {
-      if (!session.schoolId) return NextResponse.json(err('School context is required for Turnitin'), { status: 503 });
+    if (process.env.NODE_ENV === 'production' && process.env.TURNITIN_API_KEY) {
       const providerResult = await runIntegrationOperation({
         schoolId: session.schoolId,
         type: 'turnitin',
@@ -48,10 +47,16 @@ export async function POST(req: NextRequest) {
       return ok(providerResult);
     }
 
+    const { db } = await import('@/lib/db');
+    const submission = await db.submission.findFirst({
+      where: { id: body.submissionId, studentId: body.studentId, assignmentId: body.assignmentId, assignment: { courseId: body.courseId, course: { schoolId: session.schoolId } } },
+      select: { id: true },
+    });
+    if (!submission) return NextResponse.json(err('Submission not found in this school'), { status: 404 });
+
     // Fetch other submissions for same assignment to check student-to-student similarity
     let previousSubmissions: Array<{ submissionId: string; studentId: string; text: string }> = [];
     try {
-      const { db } = await import('@/lib/db');
       const submissions = await db.submission.findMany({
         where: {
           assignmentId: body.assignmentId,
@@ -62,8 +67,8 @@ export async function POST(req: NextRequest) {
         take: 50,
       });
       previousSubmissions = submissions
-        .filter(s => s.body !== null)
-        .map(s => ({ submissionId: s.id, studentId: s.studentId, text: s.body! }));
+        .filter((s: { body: string | null }) => s.body !== null)
+        .map((s: { id: string; studentId: string; body: string | null }) => ({ submissionId: s.id, studentId: s.studentId, text: s.body! }));
     } catch {
       // Gracefully degrade
     }
@@ -76,14 +81,8 @@ export async function POST(req: NextRequest) {
       courseId: body.courseId,
       assignmentId: body.assignmentId,
       previousSubmissionTexts: previousSubmissions,
-    const { db } = await import('@/lib/db');
-    const submission = await db.submission.findFirst({
-      where: { id: body.submissionId, studentId: body.studentId, assignmentId: body.assignmentId, assignment: { courseId: body.courseId, course: { schoolId: session.schoolId } } },
-      select: { id: true },
     });
-    if (!submission) return NextResponse.json(err('Submission not found in this school'), { status: 404 });
 
-    const result = await checkForPlagiarism({ ...body, schoolId: session.schoolId });
     const report = await db.plagiarismReport.create({
       data: {
         submissionId: body.submissionId,
@@ -97,6 +96,17 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // FERPA: log access to student integrity data
+    await writeAuditLog({
+      schoolId: session.schoolId,
+      actorId: session.sub,
+      targetId: body.studentId,
+      resource: 'plagiarism_report',
+      action: 'create',
+      diff: { after: { reportId: report.id, riskLevel: result.riskLevel } },
+      request: req,
+    });
+
     return ok({ ...result, reportId: report.id });
   } catch (e) {
     if (e instanceof IntegrationConfigError) {
@@ -104,7 +114,7 @@ export async function POST(req: NextRequest) {
     }
     if (e instanceof z.ZodError) {
       return NextResponse.json(err('Validation error', e.errors), { status: 422 });
-    if (e instanceof z.ZodError) return NextResponse.json(err('Validation error', e.errors), { status: 422 });
+    }
     if (e instanceof Error && 'statusCode' in e && typeof (e as { statusCode?: unknown }).statusCode === 'number') {
       return NextResponse.json(err(e.message), { status: (e as { statusCode: number }).statusCode });
     }

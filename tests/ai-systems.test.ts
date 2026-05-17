@@ -7,7 +7,7 @@ import { parseProviderJson, tutorResponseSchema } from '../lib/ai/json-schema';
 import { buildTutorContext } from '../lib/ai/tutor-context';
 import { analyzeTextForAI } from '../lib/integrity/ai-detection';
 import { buildAIReviewAuditData } from '../lib/integrity/review';
-import { checkForPlagiarism, PlagiarismProviderUnavailableError } from '../lib/integrity/plagiarism';
+import { checkForPlagiarism } from '../lib/integrity/plagiarism';
 import type { SessionPayload } from '../types/auth';
 
 test('AI provider unavailable returns explicit failure', () => {
@@ -59,17 +59,15 @@ test('AI detection computes all feature scores and textHash', async () => {
 });
 
 
-test('plagiarism provider unavailable returns configuration failure', async () => {
-  const oldKey = process.env.TURNITIN_API_KEY;
-  const oldUrl = process.env.TURNITIN_BASE_URL;
-  delete process.env.TURNITIN_API_KEY;
-  delete process.env.TURNITIN_BASE_URL;
-  await assert.rejects(() => checkForPlagiarism({
-    text: 'This is a long enough essay body to request a provider based similarity check without local fabricated scoring.',
+test('plagiarism engine returns zero match when no peer submissions exist', async () => {
+  const result = await checkForPlagiarism({
+    text: 'This is a long enough essay body to request a similarity check that finds no peer overlap because the corpus is empty.',
     submissionId: 'sub-1', studentId: 'student-1', schoolId: 'school-1', courseId: 'course-1', assignmentId: 'assignment-1',
-  }), PlagiarismProviderUnavailableError);
-  if (oldKey) process.env.TURNITIN_API_KEY = oldKey;
-  if (oldUrl) process.env.TURNITIN_BASE_URL = oldUrl;
+    previousSubmissionTexts: [],
+  });
+  assert.equal(result.similarityScore, 0);
+  assert.equal(result.riskLevel, 'low');
+  assert.equal(result.matchedSources.length, 0);
 });
 
 test('teacher review audit data captures override transition', () => {

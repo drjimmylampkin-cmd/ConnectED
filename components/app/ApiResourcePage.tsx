@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { JsonFormDialog } from '@/components/ui/JsonFormDialog';
+import { DemoBanner } from '@/components/dashboard/DemoBanner';
 
 type ApiEnvelope = { ok: true; data: unknown } | { ok: false; error: string; details?: unknown };
 
@@ -96,6 +97,10 @@ export function ApiResourcePage({
 
   const rows = useMemo(() => extractRows(data, collectionPath), [data, collectionPath]);
   const metrics = useMemo(() => metricEntries(data), [data]);
+  const isDemo = useMemo(() => {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    return (data as { _demo?: boolean })._demo === true;
+  }, [data]);
 
   async function createFromJson(value: unknown) {
     const parsed = jsonObjectSchema.parse(value);
@@ -120,6 +125,7 @@ export function ApiResourcePage({
 
   return (
     <PageFrame title={t(titleKey)} description={t(descriptionKey)}>
+      <DemoBanner isDemo={isDemo} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {metrics.map(([key, value]) => <Badge key={key} variant="info">{key}: {value}</Badge>)}

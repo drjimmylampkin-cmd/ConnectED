@@ -107,6 +107,9 @@ export const domainConfigs = {
   webhooks: cfg({ key: 'webhooks', delegate: 'webhook', rbacResource: 'webhook', createSchema: S.webhookCreateSchema, schoolIdField: 'schoolId', tenantWhere: direct, injectSchoolId: true }),
   auditLogs: cfg({ key: 'auditLogs', delegate: 'auditLog', rbacResource: 'audit', createSchema: S.auditLogCreateSchema, schoolIdField: 'schoolId', tenantWhere: direct, injectSchoolId: true, ownerField: 'actorId', defaultSort: 'occurredAt' }),
   metricsSnapshots: cfg({ key: 'metricsSnapshots', delegate: 'metricsSnapshot', rbacResource: 'analytics', createSchema: S.metricsSnapshotCreateSchema, schoolIdField: 'schoolId', tenantWhere: direct, injectSchoolId: true, defaultSort: 'computedAt' }),
+
+  behaviorIncidents: cfg({ key: 'behaviorIncidents', delegate: 'behaviorIncident', rbacResource: 'behavior', createSchema: S.behaviorIncidentCreateSchema, schoolIdField: 'schoolId', tenantWhere: direct, injectSchoolId: true, studentField: 'studentId', defaultSort: 'occurredAt', roleReadAccess: { teacher: 'school', counselor: 'school', school_admin: 'school', super_admin: 'global' } }),
+  mtssInterventions: cfg({ key: 'mtssInterventions', delegate: 'mTSSIntervention', rbacResource: 'mtss', createSchema: S.mtssInterventionCreateSchema, schoolIdField: 'schoolId', tenantWhere: direct, injectSchoolId: true, studentField: 'studentId', defaultSort: 'createdAt', roleReadAccess: { teacher: 'school', counselor: 'school', school_admin: 'school', super_admin: 'global' } }),
 } as const;
 
 export function getDomainConfig(resource: string): DomainConfig | null {

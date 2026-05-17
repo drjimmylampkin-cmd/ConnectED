@@ -1,0 +1,44 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSession } from '@/lib/auth';
+import { assertRole } from '@/lib/rbac/check';
+import { getEquityDashboard, getMockEquityDashboard } from '@/lib/analytics/dashboard';
+import { ok, err } from '@/lib/api/response';
+import { logger } from '@/lib/logger';
+import { writeAuditLog } from '@/lib/audit';
+
+export const runtime = 'nodejs';
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getSession();
+    if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
+
+    assertRole(session, 'school_admin', 'super_admin', 'counselor');
+
+    if (!session.schoolId) {
+      return NextResponse.json(err('No active school context'), { status: 403 });
+    }
+
+    await writeAuditLog({
+      schoolId: session.schoolId,
+      actorId: session.sub,
+      resource: 'equity_dashboard',
+      action: 'read',
+      request: req,
+    });
+
+    try {
+      const data = await getEquityDashboard(session.schoolId);
+      return ok(data);
+    } catch (e) {
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('Equity dashboard unavailable', { error: e instanceof Error ? e.message : String(e) });
+        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      }
+      return ok(getMockEquityDashboard(session.schoolId));
+    }
+  } catch (e) {
+    logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json(err('Internal server error'), { status: 500 });
+  }
+}
