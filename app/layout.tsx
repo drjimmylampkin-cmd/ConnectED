@@ -4,6 +4,8 @@ import { getLocale, getMessages } from 'next-intl/server';
 import { A11yProvider } from '@/components/accessibility/A11yProvider';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { SessionProvider } from '@/components/auth/SessionProvider';
+import { DevModeProvider } from '@/components/devmode/DevModeProvider';
+import { DevModeBanner } from '@/components/devmode/DevModeBanner';
 import { isRtl } from '@/lib/i18n/config';
 import './globals.css';
 import '@/lib/env';
@@ -41,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <NextIntlClientProvider messages={messages}>
           <SessionProvider>
+          <DevModeProvider>
           <A11yProvider>
             <a href="#main-content" className="skip-link">
               Skip to main content
@@ -48,13 +51,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <a href="#main-nav" className="skip-link">
               Skip to navigation
             </a>
-            <div className="flex h-screen overflow-hidden">
-              <Sidebar locale={locale} />
-              <main id="main-content" className="flex-1 overflow-y-auto pt-14 lg:pt-0" tabIndex={-1} role="main">
-                {children}
-              </main>
+            <div className="flex flex-col h-screen overflow-hidden">
+              <DevModeBanner />
+              <div className="flex flex-1 overflow-hidden">
+                <Sidebar locale={locale} />
+                <main id="main-content" className="flex-1 overflow-y-auto pt-14 lg:pt-0" tabIndex={-1} role="main">
+                  {children}
+                </main>
+              </div>
             </div>
           </A11yProvider>
+          </DevModeProvider>
           </SessionProvider>
         </NextIntlClientProvider>
       </body>

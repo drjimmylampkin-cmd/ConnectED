@@ -17,6 +17,7 @@ import { useA11y } from '@/components/accessibility/A11yProvider';
 import { useSession } from '@/components/auth/SessionProvider';
 import { UserAvatar } from '@/components/profile/UserAvatar';
 import { CommandPalette } from '@/components/ui/CommandPalette';
+import { DevModeToggle } from '@/components/devmode/DevModeToggle';
 
 type RoleName = 'super_admin' | 'school_admin' | 'teacher' | 'student' | 'parent' | 'counselor' | 'guest';
 
@@ -311,6 +312,9 @@ export function Sidebar({ locale }: { locale: string }) {
           </div>
           <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
         </Link>
+
+        {/* Dev Mode toggle */}
+        <DevModeToggle />
 
         {/* Sign out with confirmation dialog */}
         <Dialog.Root open={signOutOpen} onOpenChange={setSignOutOpen}>
