@@ -1,18 +1,14 @@
-'use client';
-
 import { clsx } from 'clsx';
 
 export function Card({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={clsx('themed-card rounded-[var(--t-card-radius)]', className)}
-      style={{
-        background: 'var(--t-surface)',
-        border: 'var(--t-card-border)',
-        boxShadow: 'var(--t-card-shadow)',
-        backdropFilter: 'var(--t-card-blur)',
-        WebkitBackdropFilter: 'var(--t-card-blur)',
-      }}
+      className={clsx(
+        'themed-card rounded-[var(--t-card-radius)]',
+        'bg-[var(--t-surface)] shadow-[var(--t-card-shadow)]',
+        'border-[var(--t-card-border)] backdrop-blur-[var(--t-card-blur)]',
+        className,
+      )}
       {...props}
     >
       {children}
@@ -22,7 +18,7 @@ export function Card({ children, className, ...props }: React.HTMLAttributes<HTM
 
 export function CardHeader({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={clsx('px-5 py-4', className)} style={{ borderBottom: '1px solid var(--t-border)' }}>
+    <div className={clsx('px-5 py-4 border-b border-[var(--t-border)]', className)}>
       {children}
     </div>
   );

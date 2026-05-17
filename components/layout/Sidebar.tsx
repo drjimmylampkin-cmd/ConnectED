@@ -8,7 +8,7 @@ import {
   Video, Accessibility, Menu, X, LogOut,
   Sun, Moon, Palette, User, ShieldAlert, Mail,
   Library, PenTool, Bell, ClipboardList, Calendar,
-  Zap, FileText, Search, ChevronRight, Users2,
+  Zap, FileText, Search, ChevronRight, ChevronDown, Users2,
   BarChart3, AlertTriangle, Layers, Target, Scale, Heart, Building2,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -130,12 +130,36 @@ export function Sidebar({ locale }: { locale: string }) {
   const [open, setOpen]               = useState(false);
   const [palettOpen, setPaletteOpen]  = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['core']));
   const pathname  = usePathname();
   const router    = useRouter();
   const { settings, updateSettings } = useA11y();
   const { user, clear } = useSession();
 
   const userRoles: string[] = user?.roles ?? [];
+
+  const toggleGroup = useCallback((groupKey: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  }, []);
+
+  // Auto-expand groups containing the active route
+  useEffect(() => {
+    for (const group of NAV_GROUPS) {
+      if (group.items.some(item => item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/'))) {
+        setExpandedGroups(prev => {
+          if (prev.has(group.groupKey)) return prev;
+          const next = new Set(prev);
+          next.add(group.groupKey);
+          return next;
+        });
+      }
+    }
+  }, [pathname]);
 
   const isDark = settings.colorScheme === 'dark' ||
     (settings.colorScheme === 'system' && typeof window !== 'undefined' &&
@@ -214,16 +238,28 @@ export function Sidebar({ locale }: { locale: string }) {
         {NAV_GROUPS.map((group, gi) => {
           const visibleItems = filterItems(group.items);
           if (visibleItems.length === 0) return null;
+          const isExpanded = expandedGroups.has(group.groupKey);
           return (
-            <div key={group.groupKey} className={gi > 0 ? 'mt-4' : ''}>
-              <div
-                className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest"
+            <div key={group.groupKey} className={gi > 0 ? 'mt-2' : ''}>
+              <button
+                onClick={() => toggleGroup(group.groupKey)}
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-widest transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                 style={{ color: 'var(--t-sidebar-subtle)', opacity: 0.6 }}
-                aria-hidden="true"
+                aria-expanded={isExpanded}
+                aria-controls={`nav-group-${group.groupKey}`}
               >
-                {GROUP_LABELS[group.groupKey]}
-              </div>
-              <div className="space-y-0.5">
+                <span>{GROUP_LABELS[group.groupKey]}</span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform duration-[var(--motion-duration-normal)] ${isExpanded ? 'rotate-0' : '-rotate-90'}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <div
+                id={`nav-group-${group.groupKey}`}
+                className={`space-y-0.5 overflow-hidden transition-all duration-[var(--motion-duration-normal)] ease-[var(--motion-easing-standard)] ${isExpanded ? 'max-h-[500px] opacity-100 mt-1' : 'max-h-0 opacity-0'}`}
+                role="group"
+                aria-label={GROUP_LABELS[group.groupKey]}
+              >
                 {visibleItems.map(item => {
                   const active = isActive(item);
                   const Icon = item.icon;
