@@ -9,6 +9,7 @@ import {
   Sun, Moon, Palette, User, ShieldAlert, Mail,
   Library, PenTool, Bell, ClipboardList, Calendar,
   Zap, FileText, Search, ChevronRight, Users2,
+  BarChart3, AlertTriangle, Layers, Target, Scale, Heart, Building2,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { LanguageSelector } from './LanguageSelector';
@@ -30,7 +31,7 @@ interface NavItem {
 }
 
 interface NavGroup {
-  groupKey: 'core' | 'communication' | 'tools' | 'admin';
+  groupKey: 'core' | 'communication' | 'tools' | 'analytics' | 'admin';
   items: NavItem[];
 }
 
@@ -69,6 +70,26 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    groupKey: 'analytics',
+    items: [
+      { href: '/dashboards/student-profile',    label: 'Student Profile',     icon: User,           roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/teacher-classroom',   label: 'Classroom Analytics', icon: BookOpen,       roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/early-warning',       label: 'Early Warning',       icon: AlertTriangle,  roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/mtss',                label: 'MTSS / RTI',          icon: Layers,         roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/standards-mastery',    label: 'Standards Mastery',   icon: Target,         roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/assessment',           label: 'Assessment',          icon: BarChart3,      roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/attendance',           label: 'Attendance Analytics',icon: Calendar,       roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/behavior',             label: 'Behavior',            icon: ShieldAlert,    roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/graduation',           label: 'Graduation Readiness',icon: GraduationCap,  roles: ['school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/equity',               label: 'Equity',              icon: Scale,          roles: ['school_admin', 'super_admin'] },
+      { href: '/dashboards/school-leader',        label: 'School Leader',       icon: Building2,      roles: ['school_admin', 'super_admin'] },
+      { href: '/dashboards/district',             label: 'District',            icon: Building2,      roles: ['super_admin'] },
+      { href: '/dashboards/postsecondary',        label: 'Postsecondary',       icon: GraduationCap,  roles: ['school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/parent-enhanced',      label: 'Parent Dashboard',    icon: Heart,          roles: ['parent', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/student-self',         label: 'My Progress',         icon: Target,         roles: ['student', 'school_admin', 'super_admin'] },
+    ],
+  },
+  {
     groupKey: 'admin',
     items: [
       { href: '/admin/enrollment', label: 'Enrollment', icon: GraduationCap, roles: ['school_admin', 'super_admin'] },
@@ -82,6 +103,7 @@ const GROUP_LABELS: Record<NavGroup['groupKey'], string> = {
   core: 'Core',
   communication: 'Communication',
   tools: 'Tools',
+  analytics: 'Analytics',
   admin: 'Admin',
 };
 
