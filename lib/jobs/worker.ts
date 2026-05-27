@@ -14,6 +14,7 @@
 import '@/lib/env';                 // validate env vars before anything else
 import { logger } from '@/lib/logger';
 import { startWebhookWorker, type WebhookWorker } from '@/lib/jobs/workers/webhook.worker';
+import { startIntelligenceWorker, type IntelligenceWorker } from '@/lib/jobs/workers/intelligence.worker';
 
 interface WorkerHandle {
   close(): Promise<void>;
@@ -32,6 +33,11 @@ async function main() {
       concurrency: parseInt(process.env.WEBHOOK_WORKER_CONCURRENCY ?? '5', 10),
     });
     handles.push(webhookWorker);
+
+    const intelligenceWorker: IntelligenceWorker = await startIntelligenceWorker({
+      concurrency: parseInt(process.env.INTELLIGENCE_WORKER_CONCURRENCY ?? '3', 10),
+    });
+    handles.push(intelligenceWorker);
   } catch (err) {
     logger.error('failed to start webhook worker', {
       error: err instanceof Error ? err.message : String(err),

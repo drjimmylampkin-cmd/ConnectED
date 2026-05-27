@@ -48,6 +48,30 @@ const VARS: EnvVar[] = [
     validate: (v) => v.startsWith('redis://') || v.startsWith('rediss://'),
     hint: 'Optional. Required for rate-limiting. Format: redis[s]://[:password@]host[:port]',
   },
+  {
+    name: 'NEXT_PUBLIC_DEMO_MODE',
+    required: false,
+    validate: (v) => v === 'true' || v === 'false',
+    hint: 'Must be true or false. Production must not enable demo mode unless DEMO_MODE_BREAK_GLASS=true.',
+  },
+  {
+    name: 'AI_FEATURES_ENABLED',
+    required: false,
+    validate: (v) => v === 'true' || v === 'false',
+    hint: 'Must be true or false.',
+  },
+  {
+    name: 'ANTHROPIC_MODEL',
+    required: false,
+    validate: (v) => v.length > 0,
+    hint: 'Optional Anthropic model name.',
+  },
+  {
+    name: 'OPENAI_MODEL',
+    required: false,
+    validate: (v) => v.length > 0,
+    hint: 'Optional OpenAI model name.',
+  },
 ];
 
 function validateEnv(): void {
@@ -67,6 +91,26 @@ function validateEnv(): void {
     if (v.validate && !v.validate(val)) {
       errors.push(`  Invalid: ${v.name} — ${v.hint}`);
     }
+  }
+
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    process.env.DEMO_MODE_BREAK_GLASS !== 'true'
+  ) {
+    errors.push('  Invalid: NEXT_PUBLIC_DEMO_MODE — cannot be true in production without DEMO_MODE_BREAK_GLASS=true.');
+  }
+
+  if (process.env.NODE_ENV === 'production' && !process.env.REDIS_URL) {
+    errors.push('  Missing: REDIS_URL — required in production for rate limiting, queues, and background jobs.');
+  }
+
+  if (
+    process.env.AI_FEATURES_ENABLED === 'true' &&
+    !process.env.ANTHROPIC_API_KEY &&
+    !process.env.OPENAI_API_KEY
+  ) {
+    errors.push('  Missing: ANTHROPIC_API_KEY or OPENAI_API_KEY — required when AI_FEATURES_ENABLED=true.');
   }
 
   if (errors.length > 0) {

@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Next.js build output
+.next/
+
 # Local-fs uploads (development; S3 in production)
 .uploads/
 
