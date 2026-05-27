@@ -29,49 +29,54 @@ export interface StudentProfileDashboard {
 // ─── 2. Teacher Classroom Dashboard ──────────────────────────────────────────
 
 export interface TeacherClassroomDashboard {
-  course: { id: string; title: string; code: string; period: string; enrollmentCount: number };
-  assignmentCompletion: { completed: number; missing: number; late: number; total: number };
-  averageGrade: number;
+  summary: {
+    avgGrade: number; gradeTrend: number; completionRate: number;
+    atRiskCount: number; attendanceRate: number;
+  };
   gradeDistribution: Record<string, number>;
-  standardsMastery: Array<{ standardCode: string; title: string; mastered: number; developing: number; notStarted: number; total: number }>;
-  attendanceSummary: { present: number; absent: number; tardy: number; total: number };
-  missingWork: Array<{ studentName: string; assignmentTitle: string; dueDate: string; daysLate: number }>;
-  atRiskStudents: Array<{ id: string; name: string; riskLevel: string; score: number; factors: string[] }>;
-  assignmentTrends: Array<{ assignment: string; avgScore: number; completionRate: number }>;
-  skillGapGroups: Array<{ skill: string; students: string[]; recommendedAction: string }>;
+  assignmentTrend: Array<{ week: string; avgScore: number }>;
+  standardsMastery: {
+    standards: Array<{ code: string; title: string }>;
+    heatMapData: Array<{ studentName: string; scores: Record<string, number> }>;
+  };
+  missingWork: Array<{ studentId: string; studentName: string; missingCount: number; assignments: string[] }>;
+  students: Array<{
+    id: string; name: string; grade: number; attendance: number;
+    missingAssignments: number; riskLevel: 'high' | 'medium' | 'low';
+  }>;
   _demo?: boolean;
 }
 
 // ─── 3. School Leader Dashboard ──────────────────────────────────────────────
 
 export interface SchoolLeaderDashboard {
-  school: { name: string; totalStudents: number; totalTeachers: number; totalCourses: number };
-  proficiencyRates: { ela: number; math: number; science: number; overall: number };
-  growthPercentiles: { ela: number; math: number; science: number };
-  attendanceMetrics: { averageDailyAttendance: number; chronicAbsenteeism: number; tardyRate: number };
-  suspensionRates: { inSchool: number; outOfSchool: number; total: number };
-  graduationReadiness: { onTrack: number; atRisk: number; offTrack: number; totalSeniors: number };
-  teacherEvaluation: { highlyEffective: number; effective: number; developing: number; ineffective: number };
-  cohortComparisons: Array<{ cohort: string; proficiency: number; growth: number; attendance: number }>;
-  trendLines: Array<{ period: string; proficiency: number; attendance: number; behavior: number }>;
-  equityBreakdowns: Array<{ group: string; proficiency: number; growth: number; gap: number }>;
+  summary: {
+    proficiencyRate: number; proficiencyTrend: number; attendanceRate: number;
+    chronicAbsenteeism: number; suspensionRate: number;
+  };
+  proficiencyBySubject: Array<{ subject: string; rate: number }>;
+  gradeLevelPerformance: Array<{ grade: number; proficiency: number; growth: number }>;
+  cohortComparison: Array<{ year: string; proficiency: number; growth: number; attendance: number }>;
+  equityBreakdown: Array<{ group: string; proficiency: number; growth: number; attendance: number; gap: number }>;
+  teacherEffectiveness: Array<{ teacherId: string; name: string; subject: string; studentGrowth: number; rating: number }>;
   _demo?: boolean;
 }
 
 // ─── 4. District Dashboard ───────────────────────────────────────────────────
 
 export interface DistrictDashboard {
-  district: { name: string; totalSchools: number; totalStudents: number; totalTeachers: number };
-  schoolPerformance: Array<{
-    schoolName: string; proficiency: number; growth: number; attendance: number;
-    graduationRate: number; suspensionRate: number; ranking: number;
+  summary: {
+    overallProficiency: number; proficiencyTrend: number;
+    graduationRate: number; totalEnrollment: number; totalSchools: number;
+  };
+  schools: Array<{
+    id: string; name: string; enrollment: number; proficiency: number;
+    growth: number; attendance: number; graduationRate: number;
   }>;
-  achievementBySchool: Array<{ school: string; ela: number; math: number; science: number }>;
-  graduationRates: Array<{ school: string; rate: number; trend: number }>;
-  budgetMetrics: { totalBudget: number; perPupil: number; instructionalPct: number; adminPct: number };
-  staffingVacancies: { teacherVacancies: number; supportStaffVacancies: number; fillRate: number };
-  equityIndicators: Array<{ metric: string; advantaged: number; disadvantaged: number; gap: number }>;
-  subgroupFilters: Array<{ group: string; count: number; proficiency: number; attendance: number }>;
+  equityIndicators: Array<{ metric: string; groups: Array<{ name: string; value: number }> }>;
+  budget: { total: number; allocations: Array<{ category: string; amount: number; pct: number }> };
+  staffing: { totalTeachers: number; vacancies: number; avgExperience: number; retentionRate: number };
+  achievementTrend: Array<{ year: string; math: number; ela: number; science: number }>;
   _demo?: boolean;
 }
 
@@ -148,12 +153,16 @@ export interface AssessmentDashboard {
 // ─── 9. Attendance Dashboard ─────────────────────────────────────────────────
 
 export interface AttendanceDashboard {
-  summary: { averageDailyAttendance: number; chronicAbsenteeismRate: number; totalEnrolled: number };
-  dailyTrend: Array<{ date: string; rate: number; enrolled: number; present: number }>;
+  summary: {
+    averageDailyAttendance: number; adaTrend: number;
+    chronicAbsenteeismRate: number; chronicAbsentCount: number;
+    totalTardies: number; totalEnrolled: number;
+  };
+  monthlyTrend: Array<{ month: string; rate: number }>;
   byGrade: Array<{ grade: number; rate: number; chronicAbsentees: number; total: number }>;
-  topAbsentStudents: Array<{ id: string; name: string; gradeLevel: number; absences: number; rate: number; trend: string }>;
-  tardyCounts: Array<{ period: string; count: number }>;
-  byDayOfWeek: Array<{ day: string; rate: number }>;
+  absenceReasons: Array<{ reason: string; count: number; pct: number }>;
+  dayOfWeekPattern: Array<{ day: string; rate: number }>;
+  chronicallyAbsent: Array<{ id: string; name: string; gradeLevel: number; absences: number; rate: number; tardies: number }>;
   _demo?: boolean;
 }
 
@@ -191,27 +200,25 @@ export interface GraduationReadinessDashboard {
 // ─── 12. Parent Dashboard ────────────────────────────────────────────────────
 
 export interface ParentDashboardEnhanced {
-  student: { id: string; firstName: string; lastName: string; gradeLevel: number; gpa: number | null };
-  grades: Array<{ courseTitle: string; grade: number | null; letterGrade: string | null; teacherName: string }>;
-  attendance: { rate: number; absences: number; tardies: number; excused: number };
-  assignments: Array<{ title: string; course: string; dueDate: string; status: string; grade: number | null }>;
+  student: { id: string; firstName: string; lastName: string; gradeLevel: number; school: string; gpa: number | null };
+  summary: { overallGrade: number; attendanceRate: number; missingAssignments: number; unreadMessages: number };
+  grades: Array<{ courseId: string; courseTitle: string; grade: number; letterGrade: string; teacherName: string; missing: number }>;
+  gradeTrend: Array<{ period: string; avgGrade: number }>;
+  upcomingAssignments: Array<{ title: string; course: string; dueDate: string; status: string }>;
   teacherMessages: Array<{ from: string; subject: string; date: string; preview: string }>;
-  upcomingEvents: Array<{ title: string; date: string; type: string }>;
-  alerts: Array<{ type: string; message: string; severity: 'info' | 'warning' | 'critical'; date: string }>;
-  goalProgress: Array<{ goal: string; current: number; target: number }>;
+  tips: string[];
   _demo?: boolean;
 }
 
 // ─── 13. Student Self-Tracking Dashboard ─────────────────────────────────────
 
 export interface StudentSelfDashboard {
-  student: { firstName: string; lastName: string; gradeLevel: number; gpa: number | null };
-  gpaHistory: Array<{ term: string; gpa: number }>;
-  attendanceStreak: { current: number; best: number; rate: number };
-  missingAssignments: Array<{ title: string; course: string; dueDate: string; pointsPossible: number }>;
-  goalProgress: Array<{ id: string; goal: string; category: string; target: number; current: number; unit: string; deadline: string }>;
-  achievements: Array<{ name: string; description: string; earnedAt: string; icon: string }>;
-  weeklySchedule: Array<{ day: string; courses: Array<{ time: string; title: string; room: string }> }>;
+  summary: { gpa: number; attendanceRate: number; missingAssignments: number; goalsCompleted: number; totalGoals: number };
+  goals: Array<{ id: string; title: string; status: string; current: number; target: number; unit: string; deadline: string }>;
+  gpaTrend: Array<{ period: string; gpa: number }>;
+  courses: Array<{ courseId: string; title: string; teacher: string; grade: number; letterGrade: string; missingWork: number }>;
+  achievements: Array<{ id: string; title: string; icon: string; earnedDate: string }>;
+  upcomingDeadlines: Array<{ title: string; course: string; daysRemaining: number }>;
   _demo?: boolean;
 }
 
@@ -300,39 +307,44 @@ export function getMockStudentProfileDashboard(studentId: string): StudentProfil
 
 export function getMockTeacherClassroomDashboard(): TeacherClassroomDashboard {
   return {
-    course: { id: 'c1', title: 'AP English Literature', code: 'ENG-301', period: '3rd Period', enrollmentCount: 28 },
-    assignmentCompletion: { completed: 622, missing: 42, late: 18, total: 682 },
-    averageGrade: 83.2,
+    summary: { avgGrade: 83, gradeTrend: 2.1, completionRate: 91, atRiskCount: 3, attendanceRate: 94 },
     gradeDistribution: { 'A (90-100)': 7, 'B (80-89)': 11, 'C (70-79)': 6, 'D (60-69)': 3, 'F (<60)': 1 },
-    standardsMastery: [
-      { standardCode: 'RL.11.1', title: 'Cite textual evidence', mastered: 18, developing: 7, notStarted: 3, total: 28 },
-      { standardCode: 'RL.11.2', title: 'Determine themes', mastered: 14, developing: 10, notStarted: 4, total: 28 },
-      { standardCode: 'RL.11.3', title: 'Analyze characters', mastered: 20, developing: 6, notStarted: 2, total: 28 },
-      { standardCode: 'W.11.1', title: 'Write arguments', mastered: 12, developing: 12, notStarted: 4, total: 28 },
-      { standardCode: 'W.11.2', title: 'Write informative texts', mastered: 15, developing: 9, notStarted: 4, total: 28 },
+    assignmentTrend: [
+      { week: 'Wk 1', avgScore: 78 },
+      { week: 'Wk 2', avgScore: 82 },
+      { week: 'Wk 3', avgScore: 81 },
+      { week: 'Wk 4', avgScore: 77 },
+      { week: 'Wk 5', avgScore: 84 },
+      { week: 'Wk 6', avgScore: 86 },
     ],
-    attendanceSummary: { present: 24, absent: 2, tardy: 2, total: 28 },
+    standardsMastery: {
+      standards: [
+        { code: 'RL.11.1', title: 'Cite textual evidence' },
+        { code: 'RL.11.2', title: 'Determine themes' },
+        { code: 'RL.11.3', title: 'Analyze characters' },
+        { code: 'W.11.1', title: 'Write arguments' },
+        { code: 'W.11.2', title: 'Write informative texts' },
+      ],
+      heatMapData: [
+        { studentName: 'Alex P.', scores: { 'RL.11.1': 92, 'RL.11.2': 84, 'RL.11.3': 88, 'W.11.1': 76, 'W.11.2': 81 } },
+        { studentName: 'Morgan T.', scores: { 'RL.11.1': 68, 'RL.11.2': 58, 'RL.11.3': 72, 'W.11.1': 54, 'W.11.2': 62 } },
+        { studentName: 'Casey L.', scores: { 'RL.11.1': 85, 'RL.11.2': 78, 'RL.11.3': 90, 'W.11.1': 71, 'W.11.2': 80 } },
+        { studentName: 'Jordan M.', scores: { 'RL.11.1': 72, 'RL.11.2': 65, 'RL.11.3': 78, 'W.11.1': 58, 'W.11.2': 66 } },
+        { studentName: 'Taylor R.', scores: { 'RL.11.1': 88, 'RL.11.2': 82, 'RL.11.3': 86, 'W.11.1': 79, 'W.11.2': 84 } },
+      ],
+    },
     missingWork: [
-      { studentName: 'Jordan Mitchell', assignmentTitle: 'Gatsby Analysis Essay', dueDate: '2025-01-08', daysLate: 5 },
-      { studentName: 'Taylor Robinson', assignmentTitle: 'Poetry Response Journal', dueDate: '2025-01-10', daysLate: 3 },
-      { studentName: 'Morgan Torres', assignmentTitle: 'Gatsby Analysis Essay', dueDate: '2025-01-08', daysLate: 5 },
-      { studentName: 'Morgan Torres', assignmentTitle: 'Vocabulary Quiz Ch. 7', dueDate: '2025-01-12', daysLate: 1 },
+      { studentId: 's1', studentName: 'Jordan Mitchell', missingCount: 1, assignments: ['Gatsby Analysis Essay'] },
+      { studentId: 's2', studentName: 'Taylor Robinson', missingCount: 1, assignments: ['Poetry Response Journal'] },
+      { studentId: 's3', studentName: 'Morgan Torres', missingCount: 3, assignments: ['Gatsby Analysis Essay', 'Vocabulary Quiz Ch. 7', 'Reading Log Wk 5'] },
     ],
-    atRiskStudents: [
-      { id: 's1', name: 'Morgan Torres', riskLevel: 'high', score: 0.72, factors: ['failing grade', 'missing work', 'attendance'] },
-      { id: 's2', name: 'Casey Lewis', riskLevel: 'medium', score: 0.54, factors: ['declining grades', 'missing work'] },
-      { id: 's3', name: 'Jordan Mitchell', riskLevel: 'medium', score: 0.48, factors: ['missing work', 'late submissions'] },
-    ],
-    assignmentTrends: [
-      { assignment: 'Essay #1', avgScore: 78, completionRate: 89 },
-      { assignment: 'Quiz Ch. 3-4', avgScore: 82, completionRate: 96 },
-      { assignment: 'Essay #2', avgScore: 81, completionRate: 86 },
-      { assignment: 'Midterm Exam', avgScore: 77, completionRate: 100 },
-      { assignment: 'Essay #3', avgScore: 84, completionRate: 91 },
-    ],
-    skillGapGroups: [
-      { skill: 'Argumentative Writing', students: ['Morgan T.', 'Casey L.', 'Jordan M.', 'Riley B.'], recommendedAction: 'Small group writing workshop — Tier 2' },
-      { skill: 'Textual Evidence', students: ['Taylor R.', 'Alex P.', 'Sam W.'], recommendedAction: 'Guided close-reading practice' },
+    students: [
+      { id: 's1', name: 'Morgan Torres', grade: 62, attendance: 84, missingAssignments: 3, riskLevel: 'high' },
+      { id: 's2', name: 'Casey Lewis', grade: 74, attendance: 91, missingAssignments: 2, riskLevel: 'medium' },
+      { id: 's3', name: 'Jordan Mitchell', grade: 78, attendance: 93, missingAssignments: 1, riskLevel: 'medium' },
+      { id: 's4', name: 'Alex Parker', grade: 88, attendance: 97, missingAssignments: 0, riskLevel: 'low' },
+      { id: 's5', name: 'Taylor Robinson', grade: 85, attendance: 95, missingAssignments: 1, riskLevel: 'low' },
+      { id: 's6', name: 'Riley Brooks', grade: 91, attendance: 98, missingAssignments: 0, riskLevel: 'low' },
     ],
     _demo: true,
   };
@@ -340,32 +352,43 @@ export function getMockTeacherClassroomDashboard(): TeacherClassroomDashboard {
 
 export function getMockSchoolLeaderDashboard(): SchoolLeaderDashboard {
   return {
-    school: { name: 'Abraham Lincoln High School', totalStudents: 1247, totalTeachers: 68, totalCourses: 142 },
-    proficiencyRates: { ela: 62.4, math: 54.8, science: 58.1, overall: 58.4 },
-    growthPercentiles: { ela: 56, math: 52, science: 48 },
-    attendanceMetrics: { averageDailyAttendance: 92.8, chronicAbsenteeism: 14.2, tardyRate: 8.3 },
-    suspensionRates: { inSchool: 3.2, outOfSchool: 1.8, total: 5.0 },
-    graduationReadiness: { onTrack: 248, atRisk: 42, offTrack: 18, totalSeniors: 308 },
-    teacherEvaluation: { highlyEffective: 18, effective: 34, developing: 12, ineffective: 4 },
-    cohortComparisons: [
-      { cohort: 'Class of 2027 (Gr 11)', proficiency: 58.4, growth: 52, attendance: 92.8 },
-      { cohort: 'Class of 2028 (Gr 10)', proficiency: 55.1, growth: 49, attendance: 91.2 },
-      { cohort: 'Class of 2029 (Gr 9)', proficiency: 51.8, growth: 46, attendance: 93.5 },
+    summary: {
+      proficiencyRate: 58.4, proficiencyTrend: 2.6, attendanceRate: 92.8,
+      chronicAbsenteeism: 14.2, suspensionRate: 5.0,
+    },
+    proficiencyBySubject: [
+      { subject: 'ELA', rate: 62.4 },
+      { subject: 'Math', rate: 54.8 },
+      { subject: 'Science', rate: 58.1 },
+      { subject: 'Social Studies', rate: 64.2 },
     ],
-    trendLines: [
-      { period: '2022-23', proficiency: 52.1, attendance: 89.4, behavior: 7.2 },
-      { period: '2023-24', proficiency: 55.3, attendance: 91.0, behavior: 6.1 },
-      { period: '2024-25', proficiency: 57.8, attendance: 92.1, behavior: 5.4 },
-      { period: '2025-26', proficiency: 58.4, attendance: 92.8, behavior: 5.0 },
+    gradeLevelPerformance: [
+      { grade: 9, proficiency: 51.8, growth: 46 },
+      { grade: 10, proficiency: 55.1, growth: 49 },
+      { grade: 11, proficiency: 58.4, growth: 52 },
+      { grade: 12, proficiency: 61.2, growth: 55 },
     ],
-    equityBreakdowns: [
-      { group: 'Black/African American', proficiency: 48.2, growth: 47, gap: -10.2 },
-      { group: 'Hispanic/Latino', proficiency: 52.1, growth: 50, gap: -6.3 },
-      { group: 'White', proficiency: 68.4, growth: 58, gap: 10.0 },
-      { group: 'Asian', proficiency: 72.1, growth: 62, gap: 13.7 },
-      { group: 'Econ. Disadvantaged', proficiency: 46.8, growth: 45, gap: -11.6 },
-      { group: 'Students w/ Disabilities', proficiency: 32.4, growth: 41, gap: -26.0 },
-      { group: 'English Learners', proficiency: 38.1, growth: 52, gap: -20.3 },
+    cohortComparison: [
+      { year: '2022-23', proficiency: 52.1, growth: 47, attendance: 89.4 },
+      { year: '2023-24', proficiency: 55.3, growth: 49, attendance: 91.0 },
+      { year: '2024-25', proficiency: 57.8, growth: 51, attendance: 92.1 },
+      { year: '2025-26', proficiency: 58.4, growth: 52, attendance: 92.8 },
+    ],
+    equityBreakdown: [
+      { group: 'Black/African American', proficiency: 48.2, growth: 47, attendance: 88.2, gap: 10.2 },
+      { group: 'Hispanic/Latino', proficiency: 52.1, growth: 50, attendance: 91.4, gap: 6.3 },
+      { group: 'White', proficiency: 68.4, growth: 58, attendance: 95.2, gap: 0 },
+      { group: 'Asian', proficiency: 72.1, growth: 62, attendance: 96.8, gap: 0 },
+      { group: 'Econ. Disadvantaged', proficiency: 46.8, growth: 45, attendance: 88.6, gap: 11.6 },
+      { group: 'Students w/ Disabilities', proficiency: 32.4, growth: 41, attendance: 86.4, gap: 26.0 },
+      { group: 'English Learners', proficiency: 38.1, growth: 52, attendance: 90.2, gap: 20.3 },
+    ],
+    teacherEffectiveness: [
+      { teacherId: 't1', name: 'Ana Rodriguez', subject: 'Mathematics', studentGrowth: 68, rating: 4.6 },
+      { teacherId: 't2', name: 'James Thompson', subject: 'English', studentGrowth: 61, rating: 4.2 },
+      { teacherId: 't3', name: 'Priya Chen', subject: 'Science', studentGrowth: 54, rating: 3.8 },
+      { teacherId: 't4', name: 'Marcus Green', subject: 'Social Studies', studentGrowth: 47, rating: 3.4 },
+      { teacherId: 't5', name: 'Laura Davis', subject: 'Mathematics', studentGrowth: 38, rating: 2.9 },
     ],
     _demo: true,
   };
@@ -373,42 +396,49 @@ export function getMockSchoolLeaderDashboard(): SchoolLeaderDashboard {
 
 export function getMockDistrictDashboard(): DistrictDashboard {
   return {
-    district: { name: 'Chicago Public Schools', totalSchools: 634, totalStudents: 322_000, totalTeachers: 21_500 },
-    schoolPerformance: [
-      { schoolName: 'Lincoln Park HS', proficiency: 58.4, growth: 52, attendance: 92.8, graduationRate: 88.2, suspensionRate: 5.0, ranking: 1 },
-      { schoolName: 'Whitney Young Magnet', proficiency: 78.2, growth: 65, attendance: 96.1, graduationRate: 97.4, suspensionRate: 1.2, ranking: 2 },
-      { schoolName: 'Jones College Prep', proficiency: 74.8, growth: 61, attendance: 95.3, graduationRate: 96.1, suspensionRate: 1.8, ranking: 3 },
-      { schoolName: 'Westinghouse CP', proficiency: 42.1, growth: 44, attendance: 86.4, graduationRate: 72.8, suspensionRate: 8.4, ranking: 4 },
-      { schoolName: 'Simeon Career Academy', proficiency: 38.6, growth: 42, attendance: 84.2, graduationRate: 68.4, suspensionRate: 9.1, ranking: 5 },
+    summary: {
+      overallProficiency: 58, proficiencyTrend: 2.4,
+      graduationRate: 84, totalEnrollment: 322_000, totalSchools: 634,
+    },
+    schools: [
+      { id: 'sch1', name: 'Lincoln Park HS', enrollment: 2148, proficiency: 58, growth: 52, attendance: 93, graduationRate: 88 },
+      { id: 'sch2', name: 'Whitney Young Magnet', enrollment: 2210, proficiency: 78, growth: 65, attendance: 96, graduationRate: 97 },
+      { id: 'sch3', name: 'Jones College Prep', enrollment: 1876, proficiency: 75, growth: 61, attendance: 95, graduationRate: 96 },
+      { id: 'sch4', name: 'Westinghouse CP', enrollment: 1204, proficiency: 42, growth: 44, attendance: 86, graduationRate: 73 },
+      { id: 'sch5', name: 'Simeon Career Academy', enrollment: 1432, proficiency: 39, growth: 42, attendance: 84, graduationRate: 68 },
     ],
-    achievementBySchool: [
-      { school: 'Lincoln Park HS', ela: 62.4, math: 54.8, science: 58.1 },
-      { school: 'Whitney Young', ela: 82.1, math: 76.3, science: 74.8 },
-      { school: 'Jones Prep', ela: 78.4, math: 72.1, science: 71.2 },
-      { school: 'Westinghouse', ela: 44.2, math: 38.4, science: 42.1 },
-      { school: 'Simeon', ela: 40.1, math: 34.8, science: 38.6 },
-    ],
-    graduationRates: [
-      { school: 'Lincoln Park HS', rate: 88.2, trend: 2.1 },
-      { school: 'Whitney Young', rate: 97.4, trend: 0.4 },
-      { school: 'Jones Prep', rate: 96.1, trend: 1.2 },
-      { school: 'Westinghouse', rate: 72.8, trend: -1.4 },
-      { school: 'Simeon', rate: 68.4, trend: -2.8 },
-    ],
-    budgetMetrics: { totalBudget: 9_400_000_000, perPupil: 29_192, instructionalPct: 52, adminPct: 12 },
-    staffingVacancies: { teacherVacancies: 842, supportStaffVacancies: 316, fillRate: 91.2 },
     equityIndicators: [
-      { metric: 'Reading Proficiency', advantaged: 68.4, disadvantaged: 42.1, gap: 26.3 },
-      { metric: 'Math Proficiency', advantaged: 62.1, disadvantaged: 34.8, gap: 27.3 },
-      { metric: 'Graduation Rate', advantaged: 94.2, disadvantaged: 72.4, gap: 21.8 },
-      { metric: 'Chronic Absenteeism', advantaged: 8.4, disadvantaged: 22.1, gap: 13.7 },
+      { metric: 'Reading Proficiency', groups: [
+        { name: 'All Students', value: 56 }, { name: 'Low Income', value: 42 },
+        { name: 'English Learners', value: 38 }, { name: 'Students w/ Disabilities', value: 32 },
+      ] },
+      { metric: 'Math Proficiency', groups: [
+        { name: 'All Students', value: 52 }, { name: 'Low Income', value: 35 },
+        { name: 'English Learners', value: 34 }, { name: 'Students w/ Disabilities', value: 28 },
+      ] },
+      { metric: 'Graduation Rate', groups: [
+        { name: 'All Students', value: 84 }, { name: 'Low Income', value: 72 },
+        { name: 'English Learners', value: 70 }, { name: 'Students w/ Disabilities', value: 66 },
+      ] },
     ],
-    subgroupFilters: [
-      { group: 'All Students', count: 322000, proficiency: 56.2, attendance: 91.4 },
-      { group: 'Black/African American', count: 115920, proficiency: 44.8, attendance: 88.2 },
-      { group: 'Hispanic/Latino', count: 148120, proficiency: 48.4, attendance: 90.1 },
-      { group: 'White', count: 32200, proficiency: 72.1, attendance: 95.4 },
-      { group: 'Low Income', count: 241500, proficiency: 42.1, attendance: 88.6 },
+    budget: {
+      total: 9_400_000_000,
+      allocations: [
+        { category: 'Instruction', amount: 4_888_000_000, pct: 52 },
+        { category: 'Student Support', amount: 1_316_000_000, pct: 14 },
+        { category: 'Operations & Facilities', amount: 1_128_000_000, pct: 12 },
+        { category: 'Administration', amount: 1_128_000_000, pct: 12 },
+        { category: 'Transportation', amount: 564_000_000, pct: 6 },
+        { category: 'Technology', amount: 376_000_000, pct: 4 },
+      ],
+    },
+    staffing: { totalTeachers: 21_500, vacancies: 842, avgExperience: 11, retentionRate: 86 },
+    achievementTrend: [
+      { year: '2021-22', math: 48, ela: 53, science: 50 },
+      { year: '2022-23', math: 50, ela: 55, science: 52 },
+      { year: '2023-24', math: 51, ela: 56, science: 54 },
+      { year: '2024-25', math: 52, ela: 57, science: 56 },
+      { year: '2025-26', math: 54, ela: 58, science: 57 },
     ],
     _demo: true,
   };
@@ -548,15 +578,14 @@ export function getMockAssessmentDashboard(): AssessmentDashboard {
 
 export function getMockAttendanceDashboard(): AttendanceDashboard {
   return {
-    summary: { averageDailyAttendance: 92.8, chronicAbsenteeismRate: 14.2, totalEnrolled: 1247 },
-    dailyTrend: [
-      { date: '2026-01-06', rate: 93.1, enrolled: 1247, present: 1161 },
-      { date: '2026-01-07', rate: 92.4, enrolled: 1247, present: 1153 },
-      { date: '2026-01-08', rate: 91.8, enrolled: 1247, present: 1145 },
-      { date: '2026-01-09', rate: 93.5, enrolled: 1247, present: 1166 },
-      { date: '2026-01-10', rate: 90.2, enrolled: 1247, present: 1125 },
-      { date: '2026-01-13', rate: 94.1, enrolled: 1247, present: 1174 },
-      { date: '2026-01-14', rate: 93.8, enrolled: 1247, present: 1170 },
+    summary: {
+      averageDailyAttendance: 92.8, adaTrend: 0.6,
+      chronicAbsenteeismRate: 14.2, chronicAbsentCount: 177,
+      totalTardies: 710, totalEnrolled: 1247,
+    },
+    monthlyTrend: [
+      { month: 'Sep', rate: 95.2 }, { month: 'Oct', rate: 94.1 }, { month: 'Nov', rate: 92.6 },
+      { month: 'Dec', rate: 91.4 }, { month: 'Jan', rate: 92.8 },
     ],
     byGrade: [
       { grade: 9, rate: 93.5, chronicAbsentees: 38, total: 342 },
@@ -564,20 +593,23 @@ export function getMockAttendanceDashboard(): AttendanceDashboard {
       { grade: 11, rate: 92.8, chronicAbsentees: 42, total: 298 },
       { grade: 12, rate: 92.4, chronicAbsentees: 49, total: 279 },
     ],
-    topAbsentStudents: [
-      { id: 's1', name: 'Darnell Williams', gradeLevel: 10, absences: 28, rate: 72.4, trend: 'declining' },
-      { id: 's2', name: 'Keisha Brown', gradeLevel: 9, absences: 24, rate: 76.2, trend: 'stable' },
-      { id: 's3', name: 'Marco Rodriguez', gradeLevel: 12, absences: 22, rate: 78.1, trend: 'improving' },
-      { id: 's4', name: 'Destiny Johnson', gradeLevel: 11, absences: 19, rate: 81.2, trend: 'declining' },
-      { id: 's5', name: 'Tyler Washington', gradeLevel: 10, absences: 18, rate: 82.4, trend: 'stable' },
+    absenceReasons: [
+      { reason: 'Illness', count: 482, pct: 42.8 },
+      { reason: 'Family/Personal', count: 246, pct: 21.8 },
+      { reason: 'Unexcused', count: 198, pct: 17.6 },
+      { reason: 'Medical Appointment', count: 124, pct: 11.0 },
+      { reason: 'Other', count: 76, pct: 6.8 },
     ],
-    tardyCounts: [
-      { period: 'Sep', count: 142 }, { period: 'Oct', count: 158 }, { period: 'Nov', count: 134 },
-      { period: 'Dec', count: 128 }, { period: 'Jan', count: 148 },
-    ],
-    byDayOfWeek: [
+    dayOfWeekPattern: [
       { day: 'Monday', rate: 91.2 }, { day: 'Tuesday', rate: 93.8 }, { day: 'Wednesday', rate: 94.1 },
       { day: 'Thursday', rate: 93.4 }, { day: 'Friday', rate: 89.6 },
+    ],
+    chronicallyAbsent: [
+      { id: 's1', name: 'Darnell Williams', gradeLevel: 10, absences: 28, rate: 72.4, tardies: 12 },
+      { id: 's2', name: 'Keisha Brown', gradeLevel: 9, absences: 24, rate: 76.2, tardies: 8 },
+      { id: 's3', name: 'Marco Rodriguez', gradeLevel: 12, absences: 22, rate: 78.1, tardies: 15 },
+      { id: 's4', name: 'Destiny Johnson', gradeLevel: 11, absences: 19, rate: 81.2, tardies: 6 },
+      { id: 's5', name: 'Tyler Washington', gradeLevel: 10, absences: 18, rate: 82.4, tardies: 10 },
     ],
     _demo: true,
   };
@@ -655,37 +687,33 @@ export function getMockGraduationReadinessDashboard(): GraduationReadinessDashbo
 
 export function getMockParentDashboardEnhanced(studentId: string): ParentDashboardEnhanced {
   return {
-    student: { id: studentId, firstName: 'Sam', lastName: 'Johnson', gradeLevel: 10, gpa: 3.1 },
+    student: { id: studentId, firstName: 'Sam', lastName: 'Johnson', gradeLevel: 10, school: 'Abraham Lincoln High School', gpa: 3.1 },
+    summary: { overallGrade: 86, attendanceRate: 93.5, missingAssignments: 1, unreadMessages: 2 },
     grades: [
-      { courseTitle: 'Algebra II', grade: 84, letterGrade: 'B', teacherName: 'Mr. Davis' },
-      { courseTitle: 'English II', grade: 91, letterGrade: 'A-', teacherName: 'Ms. Rodriguez' },
-      { courseTitle: 'Biology', grade: 76, letterGrade: 'C+', teacherName: 'Dr. Chen' },
-      { courseTitle: 'World History', grade: 88, letterGrade: 'B+', teacherName: 'Mr. Thompson' },
-      { courseTitle: 'Spanish II', grade: 92, letterGrade: 'A-', teacherName: 'Sra. Garcia' },
+      { courseId: 'c1', courseTitle: 'Algebra II', grade: 84, letterGrade: 'B', teacherName: 'Mr. Davis', missing: 0 },
+      { courseId: 'c2', courseTitle: 'English II', grade: 91, letterGrade: 'A-', teacherName: 'Ms. Rodriguez', missing: 0 },
+      { courseId: 'c3', courseTitle: 'Biology', grade: 76, letterGrade: 'C+', teacherName: 'Dr. Chen', missing: 0 },
+      { courseId: 'c4', courseTitle: 'World History', grade: 88, letterGrade: 'B+', teacherName: 'Mr. Thompson', missing: 1 },
+      { courseId: 'c5', courseTitle: 'Spanish II', grade: 92, letterGrade: 'A-', teacherName: 'Sra. Garcia', missing: 0 },
     ],
-    attendance: { rate: 93.5, absences: 4, tardies: 2, excused: 3 },
-    assignments: [
-      { title: 'Quadratic Functions Worksheet', course: 'Algebra II', dueDate: '2026-01-15', status: 'submitted', grade: 88 },
-      { title: 'Cell Division Lab Report', course: 'Biology', dueDate: '2026-01-14', status: 'graded', grade: 72 },
-      { title: 'Persuasive Essay Final Draft', course: 'English II', dueDate: '2026-01-13', status: 'graded', grade: 94 },
-      { title: 'Chapter 12 Review Questions', course: 'World History', dueDate: '2026-01-16', status: 'missing', grade: null },
+    gradeTrend: [
+      { period: 'Q1', avgGrade: 82 }, { period: 'Q2', avgGrade: 84 },
+      { period: 'Q3', avgGrade: 85 }, { period: 'Current', avgGrade: 86 },
+    ],
+    upcomingAssignments: [
+      { title: 'Quadratic Functions Worksheet', course: 'Algebra II', dueDate: '2026-01-15', status: 'submitted' },
+      { title: 'Cell Division Lab Report', course: 'Biology', dueDate: '2026-01-14', status: 'pending' },
+      { title: 'Persuasive Essay Final Draft', course: 'English II', dueDate: '2026-01-13', status: 'submitted' },
+      { title: 'Chapter 12 Review Questions', course: 'World History', dueDate: '2026-01-16', status: 'overdue' },
     ],
     teacherMessages: [
       { from: 'Ms. Rodriguez', subject: 'Excellent essay work!', date: '2026-01-14', preview: 'Sam\'s persuasive essay showed strong improvement in thesis development...' },
       { from: 'Dr. Chen', subject: 'Lab report feedback', date: '2026-01-13', preview: 'The lab report needs more detail in the hypothesis section...' },
     ],
-    upcomingEvents: [
-      { title: 'Parent-Teacher Conference', date: '2026-01-22', type: 'conference' },
-      { title: 'Science Fair', date: '2026-02-05', type: 'event' },
-      { title: 'Mid-Term Exams', date: '2026-01-27', type: 'assessment' },
-    ],
-    alerts: [
-      { type: 'attendance', message: '2 unexcused absences this month in Biology', severity: 'warning', date: '2026-01-12' },
-      { type: 'missing_work', message: 'Missing assignment in World History (Chapter 12 Review)', severity: 'warning', date: '2026-01-16' },
-    ],
-    goalProgress: [
-      { goal: 'Raise Biology grade to B', current: 76, target: 80 },
-      { goal: 'Perfect attendance streak', current: 8, target: 20 },
+    tips: [
+      'Set aside a consistent time each evening for homework to build a steady routine.',
+      'Reach out to Dr. Chen about Biology support — a small grade boost is within reach.',
+      'Celebrate the strong attendance streak; consistency drives long-term success.',
     ],
     _demo: true,
   };
@@ -693,29 +721,33 @@ export function getMockParentDashboardEnhanced(studentId: string): ParentDashboa
 
 export function getMockStudentSelfDashboard(): StudentSelfDashboard {
   return {
-    student: { firstName: 'Sam', lastName: 'Johnson', gradeLevel: 10, gpa: 3.1 },
-    gpaHistory: [
-      { term: 'Fr. Fall', gpa: 2.8 }, { term: 'Fr. Spring', gpa: 2.9 },
-      { term: 'So. Fall', gpa: 3.0 }, { term: 'So. Spring (current)', gpa: 3.1 },
+    summary: { gpa: 3.1, attendanceRate: 93.5, missingAssignments: 1, goalsCompleted: 1, totalGoals: 4 },
+    goals: [
+      { id: 'g1', title: 'Raise GPA to 3.3', status: 'in_progress', current: 3.1, target: 3.3, unit: 'GPA', deadline: '2026-06-01' },
+      { id: 'g2', title: 'Complete 15 service hours', status: 'in_progress', current: 8, target: 15, unit: 'hours', deadline: '2026-05-15' },
+      { id: 'g3', title: 'Read 12 books this year', status: 'in_progress', current: 5, target: 12, unit: 'books', deadline: '2026-06-01' },
+      { id: 'g4', title: 'Maintain Honor Roll (Fall)', status: 'completed', current: 1, target: 1, unit: 'semester', deadline: '2026-01-05' },
     ],
-    attendanceStreak: { current: 8, best: 24, rate: 93.5 },
-    missingAssignments: [
-      { title: 'Chapter 12 Review Questions', course: 'World History', dueDate: '2026-01-16', pointsPossible: 25 },
+    gpaTrend: [
+      { period: 'Fr. Fall', gpa: 2.8 }, { period: 'Fr. Spring', gpa: 2.9 },
+      { period: 'So. Fall', gpa: 3.0 }, { period: 'So. Spring', gpa: 3.1 },
     ],
-    goalProgress: [
-      { id: 'g1', goal: 'Raise GPA to 3.3', category: 'academic', target: 3.3, current: 3.1, unit: 'GPA', deadline: '2026-06-01' },
-      { id: 'g2', goal: 'Complete 15 service hours', category: 'graduation', target: 15, current: 8, unit: 'hours', deadline: '2026-05-15' },
-      { id: 'g3', goal: 'Read 12 books this year', category: 'personal', target: 12, current: 5, unit: 'books', deadline: '2026-06-01' },
-      { id: 'g4', goal: '95% attendance rate', category: 'attendance', target: 95, current: 93.5, unit: '%', deadline: '2026-06-01' },
+    courses: [
+      { courseId: 'c1', title: 'Algebra II', teacher: 'Mr. Davis', grade: 84, letterGrade: 'B', missingWork: 0 },
+      { courseId: 'c2', title: 'English II', teacher: 'Ms. Rodriguez', grade: 91, letterGrade: 'A-', missingWork: 0 },
+      { courseId: 'c3', title: 'Biology', teacher: 'Dr. Chen', grade: 76, letterGrade: 'C+', missingWork: 0 },
+      { courseId: 'c4', title: 'World History', teacher: 'Mr. Thompson', grade: 88, letterGrade: 'B+', missingWork: 1 },
+      { courseId: 'c5', title: 'Spanish II', teacher: 'Sra. Garcia', grade: 92, letterGrade: 'A-', missingWork: 0 },
     ],
     achievements: [
-      { name: 'Honor Roll', description: 'Achieved GPA of 3.0+ for Fall semester', earnedAt: '2026-01-05', icon: 'star' },
-      { name: 'Perfect Week', description: '100% attendance for 5 consecutive days', earnedAt: '2025-12-20', icon: 'calendar' },
-      { name: 'Essay Excellence', description: 'Scored 90+ on 3 consecutive essays', earnedAt: '2025-11-15', icon: 'award' },
+      { id: 'a1', title: 'Honor Roll', icon: '⭐', earnedDate: '2026-01-05' },
+      { id: 'a2', title: 'Perfect Week', icon: '📅', earnedDate: '2025-12-20' },
+      { id: 'a3', title: 'Essay Excellence', icon: '🏆', earnedDate: '2025-11-15' },
     ],
-    weeklySchedule: [
-      { day: 'Monday', courses: [{ time: '8:00 AM', title: 'Algebra II', room: 'B204' }, { time: '9:15 AM', title: 'English II', room: 'A112' }, { time: '10:30 AM', title: 'Biology', room: 'C301' }, { time: '12:15 PM', title: 'World History', room: 'A208' }, { time: '1:30 PM', title: 'Spanish II', room: 'D105' }] },
-      { day: 'Tuesday', courses: [{ time: '8:00 AM', title: 'Algebra II', room: 'B204' }, { time: '9:15 AM', title: 'PE / Health', room: 'Gym' }, { time: '10:30 AM', title: 'Biology', room: 'C301' }, { time: '12:15 PM', title: 'Art Elective', room: 'E102' }, { time: '1:30 PM', title: 'Spanish II', room: 'D105' }] },
+    upcomingDeadlines: [
+      { title: 'Chapter 12 Review Questions', course: 'World History', daysRemaining: 0 },
+      { title: 'Quadratic Functions Quiz', course: 'Algebra II', daysRemaining: 2 },
+      { title: 'Lab Report: Photosynthesis', course: 'Biology', daysRemaining: 5 },
     ],
     _demo: true,
   };

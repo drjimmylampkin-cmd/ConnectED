@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { assertCan, hasRole } from '@/lib/rbac/check';
-import { getStudentDashboard } from '@/lib/analytics/dashboard';
+import { getStudentDashboard, getMockStudentDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
 
@@ -34,8 +34,6 @@ export async function GET(req: NextRequest) {
       if (process.env.NODE_ENV === 'production') throw new Error('Dashboard data unavailable');
       return ok(getMockStudentDashboard(targetStudentId));
     }
-    const data = await getStudentDashboard(targetStudentId, session.schoolId ?? '');
-    return ok(data);
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

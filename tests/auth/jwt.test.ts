@@ -11,6 +11,7 @@ beforeAll(() => {
 function payload(over: Partial<SessionPayload> = {}): Omit<SessionPayload, 'iat' | 'exp'> {
   return {
     sub:         '00000000-0000-0000-0000-000000000001',
+    userId:      '00000000-0000-0000-0000-000000000001',
     jti:         '00000000-0000-0000-0000-0000000000aa',
     email:       'student@example.com',
     firstName:   'Pat',

@@ -1,10 +1,10 @@
-import { ApiResourcePage } from '@/components/app/ApiResourcePage';
+'use client';
 
 import { useState, useEffect } from 'react';
 import {
   Users, BookOpen, TrendingUp, AlertTriangle, CheckCircle,
   Clock, BarChart3, Loader2, Plus, Search, RefreshCw,
-  Shield, Activity, Bot, ShieldAlert, GraduationCap, Building2, PlugZap, Wifi, WifiOff, Settings, PlayCircle,
+  Shield, Activity, Bot, ShieldAlert, GraduationCap, Building2,
 } from 'lucide-react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Badge } from '@/components/ui/Badge';
@@ -29,13 +29,6 @@ interface AnalyticsSummary {
 interface AdminUser {
   id: string; email: string; firstName: string; lastName: string;
   roles: RoleName[]; isActive: boolean; createdAt: string;
-}
-
-interface IntegrationSummary {
-  type: string; name: string; displayName: string; capabilities: string[]; configured: boolean; enabled: boolean;
-  status: string; connected: boolean; lastHealthAt: string | null; lastSyncAt: string | null; lastError: string | null;
-  configSchema: Array<{ key: string; label: string; secret?: boolean; required: boolean; placeholder?: string }>;
-  recentRuns: Array<{ id: string; operation: string; status: string; startedAt: string; finishedAt: string | null; error: string | null }>;
 }
 
 // ─── sub-components ───────────────────────────────────────────────────────────
@@ -77,11 +70,6 @@ export default function AdminPage() {
   const [showAddUser,   setShowAddUser]   = useState(false);
   const [newUser,       setNewUser]       = useState({ firstName: '', lastName: '', email: '', role: 'student' });
   const [creating,      setCreating]      = useState(false);
-  const [integrations,  setIntegrations]  = useState<IntegrationSummary[]>([]);
-  const [loadingIntegrations, setLoadingIntegrations] = useState(true);
-  const [selectedIntegration, setSelectedIntegration] = useState<string | null>(null);
-  const [integrationConfig, setIntegrationConfig] = useState<Record<string, string>>({});
-  const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
   const adminDashboard = getMockAdminDashboard();
 
   useEffect(() => {
@@ -103,36 +91,6 @@ export default function AdminPage() {
   }
 
   useEffect(() => { fetchUsers(); }, [search, roleFilter]);
-
-  function fetchIntegrations() {
-    setLoadingIntegrations(true);
-    fetch('/api/admin/integrations')
-      .then(r => r.json())
-      .then(d => { if (d.ok) setIntegrations(d.data); })
-      .finally(() => setLoadingIntegrations(false));
-  }
-
-  useEffect(() => { fetchIntegrations(); }, []);
-
-  async function handleSaveIntegration(integration: IntegrationSummary) {
-    setIntegrationBusy(`${integration.type}:save`);
-    try {
-      await fetch('/api/admin/integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: integration.type, config: integrationConfig }) });
-      setIntegrationConfig({});
-      setSelectedIntegration(null);
-      fetchIntegrations();
-    } finally { setIntegrationBusy(null); }
-  }
-
-  async function handleIntegrationAction(type: string, action: 'test' | 'enable' | 'disable' | 'sync') {
-    setIntegrationBusy(`${type}:${action}`);
-    try {
-      if (action === 'test') await fetch(`/api/admin/integrations/${type}/test`, { method: 'POST' });
-      if (action === 'sync') await fetch(`/api/admin/integrations/${type}/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ operation: 'sync' }) });
-      if (action === 'enable' || action === 'disable') await fetch(`/api/admin/integrations/${type}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: action === 'enable' }) });
-      fetchIntegrations();
-    } finally { setIntegrationBusy(null); }
-  }
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -207,7 +165,6 @@ export default function AdminPage() {
             { value: 'users',     label: 'Users',     icon: Users },
             { value: 'analytics', label: 'Analytics', icon: BarChart3 },
             { value: 'integrity', label: 'Integrity',  icon: ShieldAlert },
-            { value: 'integrations', label: 'Integrations', icon: PlugZap },
             { value: 'risk',      label: 'Risk',      icon: AlertTriangle },
           ].map(({ value, label, icon: Icon }) => (
             <Tabs.Trigger key={value} value={value}
@@ -455,81 +412,6 @@ export default function AdminPage() {
           </div>
         </Tabs.Content>
 
-
-        {/* ── Integrations tab ─────────────────────────────────────────────── */}
-        <Tabs.Content value="integrations">
-          <div className="space-y-4">
-            <div className="rounded-2xl p-5" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}>
-              <div className="flex items-start justify-between gap-3 flex-wrap mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
-                    <PlugZap className="w-5 h-5" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-                    Production Integrations
-                  </h2>
-                  <p className="text-sm" style={{ color: 'var(--t-text-secondary)' }}>
-                    Configure encrypted provider credentials, test health, and only enable adapters after a passing health check.
-                  </p>
-                </div>
-                <button onClick={fetchIntegrations} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm" style={{ background: 'var(--t-tab-bg)', color: 'var(--t-text)' }}>
-                  <RefreshCw className="w-4 h-4" aria-hidden="true" /> Refresh health
-                </button>
-              </div>
-
-              {loadingIntegrations ? (
-                <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" style={{ color: 'var(--accent)' }} aria-label="Loading integrations" /></div>
-              ) : (
-                <div className="grid lg:grid-cols-2 gap-4">
-                  {integrations.map(integration => {
-                    const connected = integration.connected;
-                    return (
-                      <div key={integration.type} className="rounded-xl p-4 space-y-3" style={{ background: 'var(--t-bg)', border: '1px solid var(--t-border)' }}>
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="font-semibold flex items-center gap-2" style={{ color: 'var(--t-text)' }}>
-                              {connected ? <Wifi className="w-4 h-4 text-green-600" /> : <WifiOff className="w-4 h-4 text-amber-600" />}
-                              {integration.displayName}
-                            </h3>
-                            <p className="text-xs" style={{ color: 'var(--t-text-secondary)' }}>{integration.capabilities.join(' · ')}</p>
-                          </div>
-                          <Badge variant={connected ? 'success' : integration.status === 'disabled' ? 'default' : 'warning'}>{connected ? 'Connected' : integration.status.replace(/_/g, ' ')}</Badge>
-                        </div>
-                        <div className="text-xs space-y-1" style={{ color: 'var(--t-text-secondary)' }}>
-                          <div>Last health: {integration.lastHealthAt ? new Date(integration.lastHealthAt).toLocaleString() : 'Not checked'}</div>
-                          <div>Last sync: {integration.lastSyncAt ? new Date(integration.lastSyncAt).toLocaleString() : 'Never'}</div>
-                          {integration.lastError && <div className="text-red-600">Last error: {integration.lastError}</div>}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <button onClick={() => setSelectedIntegration(selectedIntegration === integration.type ? null : integration.type)} className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1" style={{ background: 'var(--t-surface)', color: 'var(--t-text)', border: '1px solid var(--t-border)' }}><Settings className="w-3 h-3" /> Configure</button>
-                          <button onClick={() => handleIntegrationAction(integration.type, 'test')} disabled={integrationBusy === `${integration.type}:test`} className="px-3 py-1.5 rounded-lg text-xs" style={{ background: 'var(--t-surface)', color: 'var(--t-text)', border: '1px solid var(--t-border)' }}>Test</button>
-                          <button onClick={() => handleIntegrationAction(integration.type, integration.enabled ? 'disable' : 'enable')} disabled={integrationBusy === `${integration.type}:enable` || integrationBusy === `${integration.type}:disable`} className="px-3 py-1.5 rounded-lg text-xs" style={{ background: integration.enabled ? 'var(--t-surface)' : 'var(--accent)', color: integration.enabled ? 'var(--t-text)' : 'white', border: '1px solid var(--t-border)' }}>{integration.enabled ? 'Disable' : 'Enable'}</button>
-                          <button onClick={() => handleIntegrationAction(integration.type, 'sync')} disabled={!integration.enabled || integrationBusy === `${integration.type}:sync`} className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1" style={{ background: 'var(--t-surface)', color: 'var(--t-text)', border: '1px solid var(--t-border)' }}><PlayCircle className="w-3 h-3" /> Queue sync</button>
-                        </div>
-                        {selectedIntegration === integration.type && (
-                          <div className="grid gap-2 pt-2 border-t" style={{ borderColor: 'var(--t-border)' }}>
-                            {integration.configSchema.map(field => (
-                              <label key={field.key} className="text-xs font-medium" style={{ color: 'var(--t-text)' }}>
-                                {field.label}{field.required ? ' *' : ''}
-                                <input type={field.secret ? 'password' : 'text'} placeholder={field.placeholder ?? field.key} value={integrationConfig[field.key] ?? ''} onChange={e => setIntegrationConfig(prev => ({ ...prev, [field.key]: e.target.value }))} className="mt-1 w-full px-3 py-2 rounded-lg outline-none" style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)', color: 'var(--t-text)' }} />
-                              </label>
-                            ))}
-                            <button onClick={() => handleSaveIntegration(integration)} disabled={integrationBusy === `${integration.type}:save`} className="justify-self-start px-4 py-2 rounded-lg text-sm text-white" style={{ background: 'var(--accent)' }}>Save encrypted config</button>
-                          </div>
-                        )}
-                        {integration.recentRuns.length > 0 && (
-                          <div className="pt-2 border-t text-xs" style={{ borderColor: 'var(--t-border)', color: 'var(--t-text-secondary)' }}>
-                            <div className="font-semibold mb-1" style={{ color: 'var(--t-text)' }}>Recent jobs</div>
-                            {integration.recentRuns.slice(0, 3).map(run => <div key={run.id}>{run.operation} · {run.status} · {new Date(run.startedAt).toLocaleString()}</div>)}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </Tabs.Content>
-
         {/* ── Risk tab ──────────────────────────────────────────────────────── */}
         <Tabs.Content value="risk">
           {analytics && (
@@ -566,6 +448,4 @@ export default function AdminPage() {
       </Tabs.Root>
     </div>
   );
-export default function Page() {
-  return <ApiResourcePage titleKey="admin.title" descriptionKey="admin.description" endpoint="/api/admin/analytics" />;
 }
