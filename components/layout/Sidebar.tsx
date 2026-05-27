@@ -8,7 +8,8 @@ import {
   Video, Accessibility, Menu, X, LogOut,
   Sun, Moon, Palette, User, ShieldAlert, Mail,
   Library, PenTool, Bell, ClipboardList, Calendar,
-  Zap, FileText, Search, ChevronRight, Users2, ChevronDown,
+  Zap, FileText, Search, ChevronRight, ChevronDown, Users2,
+  BarChart3, AlertTriangle, Layers, Target, Scale, Heart, Building2,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { LanguageSelector } from './LanguageSelector';
@@ -16,6 +17,7 @@ import { useA11y } from '@/components/accessibility/A11yProvider';
 import { useSession } from '@/components/auth/SessionProvider';
 import { UserAvatar } from '@/components/profile/UserAvatar';
 import { CommandPalette } from '@/components/ui/CommandPalette';
+import { DevModeToggle } from '@/components/devmode/DevModeToggle';
 
 type RoleName = 'super_admin' | 'school_admin' | 'teacher' | 'student' | 'parent' | 'counselor' | 'guest';
 
@@ -30,7 +32,7 @@ interface NavItem {
 }
 
 interface NavGroup {
-  groupKey: 'core' | 'communication' | 'tools' | 'admin';
+  groupKey: 'core' | 'communication' | 'tools' | 'analytics' | 'admin';
   items: NavItem[];
 }
 
@@ -44,7 +46,6 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/gradebook',label: 'Gradebook',   icon: LayoutDashboard, roles: ['student', 'teacher', 'school_admin', 'super_admin', 'parent'] },
       { href: '/parent',   label: 'Parent View', parentLabel: 'My Children', icon: Users, roles: ['parent', 'school_admin', 'super_admin'],     exact: true },
       { href: '/counselor',label: 'Counselor',   icon: Users,           roles: ['counselor', 'school_admin', 'super_admin'],                   exact: true },
-      { href: '/counselor/mtss', label: 'MTSS / RTI', icon: ClipboardList, roles: ['counselor', 'teacher', 'school_admin', 'super_admin'] },
     ],
   },
   {
@@ -70,11 +71,29 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    groupKey: 'analytics',
+    items: [
+      { href: '/dashboards/student-profile',    label: 'Student Profile',     icon: User,           roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/teacher-classroom',   label: 'Classroom Analytics', icon: BookOpen,       roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/early-warning',       label: 'Early Warning',       icon: AlertTriangle,  roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/mtss',                label: 'MTSS / RTI',          icon: Layers,         roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/standards-mastery',    label: 'Standards Mastery',   icon: Target,         roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/assessment',           label: 'Assessment',          icon: BarChart3,      roles: ['teacher', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/attendance',           label: 'Attendance Analytics',icon: Calendar,       roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/behavior',             label: 'Behavior',            icon: ShieldAlert,    roles: ['teacher', 'school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/graduation',           label: 'Graduation Readiness',icon: GraduationCap,  roles: ['school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/equity',               label: 'Equity',              icon: Scale,          roles: ['school_admin', 'super_admin'] },
+      { href: '/dashboards/school-leader',        label: 'School Leader',       icon: Building2,      roles: ['school_admin', 'super_admin'] },
+      { href: '/dashboards/district',             label: 'District',            icon: Building2,      roles: ['super_admin'] },
+      { href: '/dashboards/postsecondary',        label: 'Postsecondary',       icon: GraduationCap,  roles: ['school_admin', 'super_admin', 'counselor'] },
+      { href: '/dashboards/parent-enhanced',      label: 'Parent Dashboard',    icon: Heart,          roles: ['parent', 'school_admin', 'super_admin'] },
+      { href: '/dashboards/student-self',         label: 'My Progress',         icon: Target,         roles: ['student', 'school_admin', 'super_admin'] },
+    ],
+  },
+  {
     groupKey: 'admin',
     items: [
       { href: '/admin/enrollment', label: 'Enrollment', icon: GraduationCap, roles: ['school_admin', 'super_admin'] },
-      { href: '/admin/equity',     label: 'Equity',     icon: ShieldAlert,   roles: ['school_admin', 'super_admin', 'counselor'] },
-      { href: '/admin/district',   label: 'District',   icon: Users2,        roles: ['school_admin', 'super_admin'] },
       { href: '/admin',            label: 'Admin',      icon: Users,          roles: ['school_admin', 'super_admin'], exact: true },
       { href: '/accessibility-hub',label: 'Accessibility', icon: Accessibility },
     ],
@@ -85,6 +104,7 @@ const GROUP_LABELS: Record<NavGroup['groupKey'], string> = {
   core: 'Core',
   communication: 'Communication',
   tools: 'Tools',
+  analytics: 'Analytics',
   admin: 'Admin',
 };
 
@@ -107,21 +127,11 @@ function formatBadge(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
-const COLLAPSE_STORAGE_KEY = 'connected.sidebar.collapsed-groups';
-
 export function Sidebar({ locale }: { locale: string }) {
   const [open, setOpen]               = useState(false);
   const [palettOpen, setPaletteOpen]  = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<NavGroup['groupKey']>>(() => {
-    if (typeof window === 'undefined') return new Set();
-    try {
-      const raw = window.localStorage.getItem(COLLAPSE_STORAGE_KEY);
-      return raw ? new Set(JSON.parse(raw) as NavGroup['groupKey'][]) : new Set();
-    } catch {
-      return new Set();
-    }
-  });
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['core']));
   const pathname  = usePathname();
   const router    = useRouter();
   const { settings, updateSettings } = useA11y();
@@ -129,17 +139,28 @@ export function Sidebar({ locale }: { locale: string }) {
 
   const userRoles: string[] = user?.roles ?? [];
 
-  function toggleGroup(key: NavGroup['groupKey']) {
-    setCollapsedGroups(prev => {
+  const toggleGroup = useCallback((groupKey: string) => {
+    setExpandedGroups(prev => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      if (typeof window !== 'undefined') {
-        try { window.localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify([...next])); } catch { /* noop */ }
-      }
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
       return next;
     });
-  }
+  }, []);
+
+  // Auto-expand groups containing the active route
+  useEffect(() => {
+    for (const group of NAV_GROUPS) {
+      if (group.items.some(item => item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/'))) {
+        setExpandedGroups(prev => {
+          if (prev.has(group.groupKey)) return prev;
+          const next = new Set(prev);
+          next.add(group.groupKey);
+          return next;
+        });
+      }
+    }
+  }, [pathname]);
 
   const isDark = settings.colorScheme === 'dark' ||
     (settings.colorScheme === 'system' && typeof window !== 'undefined' &&
@@ -218,21 +239,28 @@ export function Sidebar({ locale }: { locale: string }) {
         {NAV_GROUPS.map((group, gi) => {
           const visibleItems = filterItems(group.items);
           if (visibleItems.length === 0) return null;
-          const isCollapsed = collapsedGroups.has(group.groupKey);
+          const isExpanded = expandedGroups.has(group.groupKey);
           return (
-            <div key={group.groupKey} className={gi > 0 ? 'mt-4' : ''}>
+            <div key={group.groupKey} className={gi > 0 ? 'mt-2' : ''}>
               <button
-                type="button"
                 onClick={() => toggleGroup(group.groupKey)}
-                className="w-full flex items-center justify-between px-3 mb-1 text-[10px] font-semibold uppercase tracking-widest hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded"
+                className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-widest transition-colors hover:bg-[var(--t-sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                 style={{ color: 'var(--t-sidebar-subtle)', opacity: 0.6 }}
-                aria-expanded={!isCollapsed}
+                aria-expanded={isExpanded}
                 aria-controls={`nav-group-${group.groupKey}`}
               >
                 <span>{GROUP_LABELS[group.groupKey]}</span>
-                {isCollapsed ? <ChevronRight className="w-3 h-3" aria-hidden="true" /> : <ChevronDown className="w-3 h-3" aria-hidden="true" />}
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform duration-[var(--motion-duration-normal)] ${isExpanded ? 'rotate-0' : '-rotate-90'}`}
+                  aria-hidden="true"
+                />
               </button>
-              <div id={`nav-group-${group.groupKey}`} className="space-y-0.5" hidden={isCollapsed}>
+              <div
+                id={`nav-group-${group.groupKey}`}
+                className={`space-y-0.5 overflow-hidden transition-all duration-[var(--motion-duration-normal)] ease-[var(--motion-easing-standard)] ${isExpanded ? 'max-h-[500px] opacity-100 mt-1' : 'max-h-0 opacity-0'}`}
+                role="group"
+                aria-label={GROUP_LABELS[group.groupKey]}
+              >
                 {visibleItems.map(item => {
                   const active = isActive(item);
                   const Icon = item.icon;
@@ -320,6 +348,9 @@ export function Sidebar({ locale }: { locale: string }) {
           </div>
           <ChevronRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--t-sidebar-subtle)' }} aria-hidden="true" />
         </Link>
+
+        {/* Dev Mode toggle */}
+        <DevModeToggle />
 
         {/* Sign out with confirmation dialog */}
         <Dialog.Root open={signOutOpen} onOpenChange={setSignOutOpen}>

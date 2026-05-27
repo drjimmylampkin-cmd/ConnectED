@@ -69,7 +69,6 @@ test('plagiarism engine returns zero match when no peer submissions exist', asyn
   assert.equal(result.riskLevel, 'low');
   assert.equal(result.matchedSources.length, 0);
 });
-
 test('teacher review audit data captures override transition', () => {
   const session = {
     sub: 'teacher-1', userId: 'teacher-1', schoolId: 'school-1', roles: ['teacher'], permissions: [],

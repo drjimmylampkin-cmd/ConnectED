@@ -33,18 +33,20 @@ model School {
   updatedAt DateTime @updatedAt
 
   // Relations
-  users               SchoolUser[]
-  courses             Course[]
-  departments         Department[]
-  academicTerms       AcademicTerm[]
-  announcements       Announcement[]
-  integrations        Integration[]
-  webhooks            Webhook[]
-  webhookDeliveries   WebhookDelivery[]
-  auditLogs           AuditLog[]
-  integrationSyncRuns IntegrationSyncRun[]
-  behaviorIncidents   BehaviorIncident[]
-  mtssInterventions   MTSSIntervention[]
+  users                 SchoolUser[]
+  courses               Course[]
+  departments           Department[]
+  academicTerms         AcademicTerm[]
+  announcements         Announcement[]
+  integrations          Integration[]
+  webhooks              Webhook[]
+  webhookDeliveries     WebhookDelivery[]
+  auditLogs             AuditLog[]
+  integrationSyncRuns   IntegrationSyncRun[]
+  behaviorIncidents     BehaviorIncident[]
+  mtssInterventions     MTSSIntervention[]
+  intelligenceSnapshots IntelligenceSnapshot[]
+  insightCards          InsightCard[]
 
   @@index([slug])
   @@map("schools")
@@ -740,7 +742,7 @@ model RiskScore {
   computedAt   DateTime @default(now())
   modelVersion String   @db.VarChar(32)
 
-  student        User           @relation(fields: [studentId], references: [id], map: "risk_scores_user_fkey")
+  student        User           @relation(fields: [studentId], references: [id], map: "risk_scores_student_user_fkey")
   studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_student_profile_fkey")
 
   @@index([schoolId, tier, computedAt])
@@ -1414,6 +1416,140 @@ enum AttendanceStatus {
 }
 
 // ─────────────────────────────────────────────
+// STANDARDS & MASTERY TRACKING
+// ─────────────────────────────────────────────
+
+model Standard {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String?  @db.Uuid // null = national/state standard
+  subject     String   @db.VarChar(64) // "Math"|"ELA"|"Science"
+  gradeLevel  Int // target grade
+  code        String   @db.VarChar(32) // e.g. "CCSS.MATH.6.RP.1"
+  title       String   @db.VarChar(512)
+  description String?  @db.Text
+  domain      String?  @db.VarChar(128) // e.g. "Ratios & Proportional Relationships"
+  cluster     String?  @db.VarChar(256)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  masteryRecords StandardMastery[]
+
+  @@unique([code, gradeLevel])
+  @@index([subject, gradeLevel])
+  @@map("standards")
+}
+
+model StandardMastery {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId  String   @db.Uuid
+  standardId String   @db.Uuid
+  schoolId   String   @db.Uuid
+  courseId   String?  @db.Uuid
+  level      String   @db.VarChar(32) // "not_started"|"developing"|"approaching"|"mastered"|"exceeded"
+  score      Decimal? @db.Decimal(5, 2) // 0.00–100.00
+  assessedAt DateTime @default(now())
+  assessedBy String?  @db.Uuid
+  evidence   String?  @db.Text // notes or assignment reference
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  standard Standard @relation(fields: [standardId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, standardId])
+  @@index([schoolId, standardId])
+  @@index([courseId, standardId])
+  @@map("standard_mastery")
+}
+
+// ─────────────────────────────────────────────
+// MTSS / RTI INTERVENTIONS
+// ─────────────────────────────────────────────
+
+model Intervention {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String    @db.Uuid
+  studentId       String    @db.Uuid
+  assignedBy      String    @db.Uuid
+  tier            Int       @default(1) // 1, 2, or 3
+  type            String    @db.VarChar(64) // "academic"|"behavioral"|"attendance"|"sel"
+  name            String    @db.VarChar(256) // e.g. "Small Group Reading Instruction"
+  description     String?   @db.Text
+  area            String    @db.VarChar(64) // "reading"|"math"|"behavior"|"attendance"
+  frequency       String    @db.VarChar(64) // "daily"|"2x_week"|"3x_week"|"weekly"
+  durationMinutes Int       @default(30)
+  startDate       DateTime  @db.Date
+  endDate         DateTime? @db.Date
+  status          String    @default("active") @db.VarChar(16) // "active"|"completed"|"paused"|"discontinued"
+  goalDescription String?   @db.Text
+  baselineScore   Decimal?  @db.Decimal(6, 2)
+  targetScore     Decimal?  @db.Decimal(6, 2)
+  currentScore    Decimal?  @db.Decimal(6, 2)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  progressMonitors InterventionProgress[]
+
+  @@index([schoolId, studentId, status])
+  @@index([schoolId, tier, status])
+  @@map("interventions")
+}
+
+model InterventionProgress {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  interventionId String   @db.Uuid
+  date           DateTime @db.Date
+  score          Decimal  @db.Decimal(6, 2)
+  notes          String?  @db.Text
+  recordedBy     String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  intervention Intervention @relation(fields: [interventionId], references: [id], onDelete: Cascade)
+
+  @@index([interventionId, date])
+  @@map("intervention_progress")
+}
+
+// ─────────────────────────────────────────────
+// GRADUATION & POSTSECONDARY READINESS
+// ─────────────────────────────────────────────
+
+model GraduationRequirement {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String   @db.Uuid
+  name          String   @db.VarChar(256) // e.g. "English Credits"
+  category      String   @db.VarChar(64) // "credits"|"assessment"|"service"|"portfolio"
+  subject       String?  @db.VarChar(64)
+  requiredValue Decimal  @db.Decimal(6, 2) // e.g. 4.0 credits or 21 ACT score
+  unit          String   @db.VarChar(32) // "credits"|"score"|"hours"|"items"
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  studentProgress StudentGraduationProgress[]
+
+  @@index([schoolId])
+  @@map("graduation_requirements")
+}
+
+model StudentGraduationProgress {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId     String    @db.Uuid
+  requirementId String    @db.Uuid
+  schoolId      String    @db.Uuid
+  currentValue  Decimal   @db.Decimal(6, 2)
+  isComplete    Boolean   @default(false)
+  completedAt   DateTime?
+  notes         String?   @db.Text
+  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime  @default(now())
+
+  requirement GraduationRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, requirementId])
+  @@index([schoolId, studentId])
+  @@map("student_graduation_progress")
+}
+
+// ─────────────────────────────────────────────
 // UPLOADS
 // ─────────────────────────────────────────────
 
@@ -1433,4 +1569,136 @@ model UploadedFile {
   @@index([schoolId, createdAt])
   @@index([uploadedBy, createdAt])
   @@map("uploaded_files")
+}
+
+// ─────────────────────────────────────────────
+// INTELLIGENCE / AI ORCHESTRATION
+// ─────────────────────────────────────────────
+
+model IntelligenceSnapshot {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String    @db.Uuid
+  type        String    @db.VarChar(64) // business | academic | risk | recommendation
+  subjectId   String?   @db.Uuid // optional student/course/teacher/user id
+  subjectType String?   @db.VarChar(64) // student | course | teacher | school
+  periodStart DateTime?
+  periodEnd   DateTime?
+  metrics     Json
+  insights    Json
+  provenance  Json
+  generatedBy String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, type, createdAt])
+  @@index([schoolId, subjectType, subjectId])
+  @@map("intelligence_snapshots")
+}
+
+model InsightCard {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId           String    @db.Uuid
+  type               String    @db.VarChar(64) // business | academic | risk | operational | integrity
+  title              String    @db.VarChar(256)
+  summary            String    @db.Text
+  severity           String    @default("info") @db.VarChar(32) // info | warning | critical
+  confidence         Decimal?  @db.Decimal(5, 4)
+  subjectType        String?   @db.VarChar(64)
+  subjectId          String?   @db.Uuid
+  recommendedActions Json      @default("[]")
+  evidence           Json      @default("[]")
+  status             String    @default("open") @db.VarChar(32) // open | acknowledged | resolved | dismissed
+  provenance         Json
+  createdBy          String?   @db.Uuid
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  resolvedAt         DateTime?
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, type, severity, status])
+  @@index([schoolId, subjectType, subjectId])
+  @@map("insight_cards")
+}
+
+model AIRun {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String?   @db.Uuid
+  userId      String?   @db.Uuid
+  mode        String    @db.VarChar(64) // tutor | essay_feedback | risk_summary | agent | recommendation
+  provider    String?   @db.VarChar(64)
+  model       String?   @db.VarChar(128)
+  promptHash  String?   @db.VarChar(128)
+  input       Json
+  output      Json?
+  status      String    @default("pending") @db.VarChar(32) // pending | running | succeeded | failed
+  error       String?   @db.Text
+  tokenUsage  Json?
+  provenance  Json
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([schoolId, userId, mode, startedAt])
+  @@index([status])
+  @@map("ai_runs")
+}
+
+model AIAgent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String?  @db.Uuid
+  key         String   @db.VarChar(128)
+  name        String   @db.VarChar(256)
+  description String   @db.Text
+  category    String   @db.VarChar(64) // academic | business | operations | integrity | tutoring
+  enabled     Boolean  @default(true)
+  autonomy    String   @default("assistive") @db.VarChar(32) // off | assistive | recommend | execute_with_approval
+  config      Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  runs AIAgentRun[]
+
+  @@unique([schoolId, key])
+  @@index([schoolId, category, enabled])
+  @@map("ai_agents")
+}
+
+model AIAgentRun {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId     String    @db.Uuid
+  schoolId    String    @db.Uuid
+  userId      String    @db.Uuid
+  status      String    @default("pending") @db.VarChar(32)
+  goal        String    @db.Text
+  input       Json
+  plan        Json?
+  output      Json?
+  provenance  Json
+  error       String?   @db.Text
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  agent     AIAgent           @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  toolCalls AIAgentToolCall[]
+
+  @@index([schoolId, userId, status, startedAt])
+  @@map("ai_agent_runs")
+}
+
+model AIAgentToolCall {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId       String    @db.Uuid
+  toolName    String    @db.VarChar(128)
+  input       Json
+  output      Json?
+  status      String    @default("pending") @db.VarChar(32)
+  error       String?   @db.Text
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  run AIAgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, toolName, status])
+  @@map("ai_agent_tool_calls")
 }

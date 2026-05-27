@@ -160,15 +160,78 @@ const MTSS = {
   delete:        p('mtss', 'delete', 'school'),
 };
 
+const AI = {
+  useOwn:        p('ai', 'use',    'own'),
+  useSchool:     p('ai', 'use',    'school'),
+  manage:        p('ai', 'manage', 'school'),
+};
+
 const RISK = {
   readOwn:       p('risk', 'read',  'own'),
   readSchool:    p('risk', 'read',  'school'),
-  write:         p('risk', 'write', 'school'),
+  writeSchool:   p('risk', 'write', 'school'),
+};
+
+const INTEGRATION = {
+  read:          p('integration', 'read',   'school'),
+  write:         p('integration', 'write',  'school'),
+  delete:        p('integration', 'delete', 'school'),
+};
+
+const WEBHOOK = {
+  read:          p('webhook', 'read',   'school'),
+  write:         p('webhook', 'write',  'school'),
+  delete:        p('webhook', 'delete', 'school'),
 };
 
 const AUDIT = {
   readSchool:    p('audit', 'read', 'school'),
   readGlobal:    p('audit', 'read', 'global'),
+};
+
+const DEPARTMENT = {
+  readSchool:    p('department', 'read',   'school'),
+  writeSchool:   p('department', 'write',  'school'),
+  deleteSchool:  p('department', 'delete', 'school'),
+};
+
+const TERM = {
+  readSchool:    p('term', 'read',   'school'),
+  writeSchool:   p('term', 'write',  'school'),
+  deleteSchool:  p('term', 'delete', 'school'),
+};
+
+const PROFILE = {
+  readOwn:       p('profile', 'read',  'own'),
+  readSchool:    p('profile', 'read',  'school'),
+  writeOwn:      p('profile', 'write', 'own'),
+  writeSchool:   p('profile', 'write', 'school'),
+};
+
+const ENROLLMENT = {
+  readOwn:       p('enrollment', 'read',   'own'),
+  readSchool:    p('enrollment', 'read',   'school'),
+  writeSchool:   p('enrollment', 'write',  'school'),
+  deleteSchool:  p('enrollment', 'delete', 'school'),
+};
+
+const SESSION = {
+  readOwn:       p('session', 'read',   'own'),
+  readSchool:    p('session', 'read',   'school'),
+  writeOwn:      p('session', 'write',  'own'),
+  deleteSchool:  p('session', 'delete', 'school'),
+};
+
+const PERMISSION = {
+  readSchool:    p('permission', 'read',   'school'),
+  readGlobal:    p('permission', 'read',   'global'),
+  manageGlobal:  p('permission', 'manage', 'global'),
+};
+
+const FAMILY = {
+  readOwn:       p('family', 'read',  'own'),
+  readSchool:    p('family', 'read',  'school'),
+  writeSchool:   p('family', 'write', 'school'),
 };
 
 // ─── role → permission map ────────────────────────────────────────────────────
@@ -195,8 +258,18 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ...Object.values(NOTIFICATION),
     ...Object.values(BEHAVIOR),
     ...Object.values(MTSS),
+    ...Object.values(AI),
     ...Object.values(RISK),
+    ...Object.values(INTEGRATION),
+    ...Object.values(WEBHOOK),
     ...Object.values(AUDIT),
+    ...Object.values(DEPARTMENT),
+    ...Object.values(TERM),
+    ...Object.values(PROFILE),
+    ...Object.values(ENROLLMENT),
+    ...Object.values(SESSION),
+    ...Object.values(PERMISSION),
+    ...Object.values(FAMILY),
   ],
 
   school_admin: [
@@ -220,8 +293,18 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
     BEHAVIOR.readSchool, BEHAVIOR.write, BEHAVIOR.delete,
     MTSS.readSchool, MTSS.write, MTSS.delete,
-    RISK.readSchool, RISK.write,
+    AI.useSchool, AI.manage,
+    RISK.readSchool, RISK.writeSchool,
+    INTEGRATION.read, INTEGRATION.write, INTEGRATION.delete,
+    WEBHOOK.read, WEBHOOK.write, WEBHOOK.delete,
     AUDIT.readSchool,
+    DEPARTMENT.readSchool, DEPARTMENT.writeSchool, DEPARTMENT.deleteSchool,
+    TERM.readSchool, TERM.writeSchool, TERM.deleteSchool,
+    PROFILE.readSchool, PROFILE.writeSchool,
+    ENROLLMENT.readSchool, ENROLLMENT.writeSchool, ENROLLMENT.deleteSchool,
+    SESSION.readSchool, SESSION.deleteSchool,
+    PERMISSION.readSchool,
+    FAMILY.readSchool, FAMILY.writeSchool,
   ],
 
   teacher: [
@@ -244,7 +327,10 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
     BEHAVIOR.readSchool, BEHAVIOR.write,
     MTSS.readSchool, MTSS.write,
+    AI.useOwn,
     RISK.readSchool,
+    PROFILE.readOwn, PROFILE.writeOwn,
+    ENROLLMENT.readSchool,
   ],
 
   student: [
@@ -266,7 +352,11 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
     BEHAVIOR.readOwn,
     MTSS.readOwn,
+    AI.useOwn,
     RISK.readOwn,
+    PROFILE.readOwn, PROFILE.writeOwn,
+    ENROLLMENT.readOwn,
+    SESSION.readOwn, SESSION.writeOwn,
   ],
 
   parent: [
@@ -283,6 +373,9 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     BEHAVIOR.readOwn,
     MTSS.readOwn,
     RISK.readOwn,
+    PROFILE.readOwn,
+    ENROLLMENT.readOwn,
+    FAMILY.readOwn,
   ],
 
   counselor: [
@@ -297,8 +390,12 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     NOTIFICATION.readOwn, NOTIFICATION.writeOwn,
     BEHAVIOR.readSchool, BEHAVIOR.write,
     MTSS.readSchool, MTSS.write, MTSS.delete,
+    AI.useSchool,
     RISK.readSchool,
     AUDIT.readSchool,
+    PROFILE.readSchool,
+    ENROLLMENT.readSchool,
+    FAMILY.readSchool,
   ],
 
   guest: [

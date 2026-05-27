@@ -11,7 +11,7 @@
  *                         exponential backoff, and updates Webhook.failCount.
  *   - REDIS_URL unset   → falls back to in-request synchronous fan-out via
  *                         dispatchWebhook(). Useful in dev / preview but
- *                         offers limited retries.
+ *                         offers no retries.
  *
  * Guards: requires X-Internal-Secret matching INTERNAL_WEBHOOK_SECRET in
  * production. Off in dev for ergonomics.
@@ -34,7 +34,10 @@ const bodySchema = z.object({
 export async function POST(request: NextRequest): Promise<NextResponse> {
   return handleError(async () => {
     const internalSecret = request.headers.get('x-internal-secret');
-    if (process.env.NODE_ENV === 'production' && (!process.env.INTERNAL_WEBHOOK_SECRET || internalSecret !== process.env.INTERNAL_WEBHOOK_SECRET)) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      internalSecret !== process.env.INTERNAL_WEBHOOK_SECRET
+    ) {
       return unauthorized('Invalid internal secret');
     }
 
@@ -61,7 +64,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
 
     const results = await Promise.allSettled(
-      (hooks as Array<{ id: string }>).map((h: { id: string }) =>
+      (hooks as Array<{ id: string }>).map(h =>
         dispatchWebhook(h.id, body.event, body.payload),
       ),
     );

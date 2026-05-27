@@ -1,5 +1,3 @@
-'use client';
-
 import type { LucideIcon } from 'lucide-react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
@@ -29,11 +27,10 @@ export function KPICard({
 
   return (
     <div
-      className="rounded-xl p-4 flex flex-col gap-2"
-      style={{ background: 'var(--t-surface)', border: '1px solid var(--t-border)' }}
+      className="rounded-xl p-4 flex flex-col gap-2 bg-[var(--t-surface)] border border-[var(--t-border)]"
     >
       <div className="flex items-center justify-between">
-        <span className={`${isSmall ? 'text-xs' : 'text-sm'} font-medium`} style={{ color: 'var(--t-text-secondary)' }}>
+        <span className={`${isSmall ? 'text-xs' : 'text-sm'} font-medium text-[var(--t-text-secondary)]`}>
           {title}
         </span>
         <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${color}20` }}>
@@ -41,14 +38,14 @@ export function KPICard({
         </div>
       </div>
 
-      <div className={isSmall ? 'text-xl font-bold' : 'text-2xl font-bold'} style={{ color: 'var(--t-text)' }}>
+      <div className={`${isSmall ? 'text-xl' : 'text-2xl'} font-bold text-[var(--t-text)]`}>
         {value}
       </div>
 
       {(subtitle || trend) && (
         <div className="flex items-center justify-between">
           {subtitle && (
-            <span className="text-xs" style={{ color: 'var(--t-text-muted)' }}>{subtitle}</span>
+            <span className="text-xs text-[var(--t-text-muted)]">{subtitle}</span>
           )}
           {trend && <TrendBadge value={trend.value} label={trend.label} />}
         </div>
