@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession, AuthError } from '@/lib/auth/session';
-import { requireSessionSchoolId } from '@/lib/tenant';
-import { rateLimit } from '@/lib/rate-limit';
-import { logger } from '@/lib/logger';
-import { ok, err } from '@/lib/api/response';
+import { ok, err, handleError } from '@/lib/api/response';
+import { guardRoute } from '@/lib/api/route-guard';
 import { getStorageAdapter, buildStorageKey } from '@/lib/storage';
 import { magicMatches } from '@/lib/storage/sniff';
 import { db } from '@/lib/db';
@@ -25,18 +22,20 @@ const ALLOWED_MIME_TYPES = new Set([
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
 const SNIFF_BYTES    = 16;
 
-export async function POST(req: NextRequest) {
-  try {
-    const session  = await requireSession();
-    const schoolId = requireSessionSchoolId(session);
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  return handleError(async () => {
+    const guarded = await guardRoute(req, {
+      resource: 'upload',
+      action: 'write',
+      scope: 'school',
+      requireSchool: true,
+      rateLimitKey: 'upload',
+      rateLimitMax: 10,
+      rateLimitWindowSec: 3600,
+    });
 
-    const rl = await rateLimit('upload', session.sub, { limit: 10, windowSec: 3600 });
-    if (!rl.allowed) {
-      return NextResponse.json(err('Upload rate limit exceeded. Try again later.'), {
-        status: 429,
-        headers: { 'Retry-After': String(rl.resetAt - Math.floor(Date.now() / 1000)) },
-      });
-    }
+    if (!guarded.ok) return guarded.response;
+    const { schoolId, session } = guarded.ctx;
 
     const contentType = req.headers.get('content-type') ?? '';
     if (!contentType.includes('multipart/form-data')) {
@@ -116,11 +115,5 @@ export async function POST(req: NextRequest) {
       key:       putResult.storageKey,
       provider:  putResult.provider,
     }, 201);
-  } catch (e) {
-    if (e instanceof AuthError) {
-      return NextResponse.json(err(e.message), { status: e.statusCode });
-    }
-    logger.error('Upload failed', { error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json(err('Upload failed'), { status: 500 });
-  }
+  });
 }

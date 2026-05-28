@@ -72,6 +72,92 @@ export interface ParentDashboardData {
   _demo?: boolean;
 }
 
+export interface EarlyWarningDashboardData {
+  schoolId: string;
+  generatedAt: string;
+  riskTotals: { critical: number; high: number; medium: number; low: number };
+  newThisWeek: number;
+  byGradeLevel: Array<{ gradeLevel: number; critical: number; high: number; medium: number; low: number }>;
+  topFactors: Array<{ factor: string; avgContribution: number; affectedStudents: number }>;
+  watchlist: Array<{
+    studentId: string;
+    name: string;
+    gradeLevel: number;
+    tier: string;
+    score: number;
+    factors: Record<string, number>;
+    attendanceRate: number;
+    missingAssignments: number;
+    behaviorIncidents: number;
+    counselorId: string | null;
+  }>;
+  _demo?: boolean;
+}
+
+export interface MTSSDashboardData {
+  schoolId: string;
+  generatedAt: string;
+  tierCounts: { tier1: number; tier2: number; tier3: number };
+  byDomain: Array<{ domain: string; active: number; completed: number; escalated: number }>;
+  dueForReview: Array<{
+    interventionId: string;
+    studentId: string;
+    studentName: string;
+    tier: number;
+    domain: string;
+    daysSinceLastReview: number;
+    reviewCycleDays: number;
+  }>;
+  recentlyEscalated: Array<{
+    interventionId: string;
+    studentId: string;
+    studentName: string;
+    fromTier: number | null;
+    toTier: number;
+    occurredAt: string;
+  }>;
+  fidelityRate: number;       // % of interventions meeting review-cycle SLA
+  successRate: number;        // % of completed interventions w/ outcome="met-goal"
+  _demo?: boolean;
+}
+
+export interface EquityDashboardData {
+  schoolId: string;
+  generatedAt: string;
+  cohorts: Array<{
+    label: string;
+    dimension: 'ethnicity' | 'gender' | 'iep' | 'ell' | 'frl';
+    enrollmentCount: number;
+    avgGpa: number | null;
+    attendanceRate: number;
+    suspensionRate: number;
+    proficiencyRate: number;
+    riskCriticalPct: number;
+  }>;
+  disparityFlags: Array<{ metric: string; cohort: string; gap: number; benchmark: number; observed: number }>;
+  _demo?: boolean;
+}
+
+export interface DistrictDashboardData {
+  district: string;
+  generatedAt: string;
+  schools: Array<{
+    id: string;
+    name: string;
+    studentCount: number;
+    teacherCount: number;
+    avgAttendanceRate: number;
+    avgCompletionRate: number;
+    atRiskCriticalCount: number;
+    integrityFlagsTotal: number;
+  }>;
+  totals: { students: number; teachers: number; courses: number; schools: number };
+  attendanceRate: number;
+  completionRate: number;
+  atRiskTotals: { critical: number; high: number; medium: number; low: number };
+  _demo?: boolean;
+}
+
 // ─── Mock data generators for dev/demo ───────────────────────────────────────
 // In production these would be replaced by real Prisma queries with schoolId scoping.
 
@@ -681,3 +767,499 @@ export async function getParentDashboard(studentId: string, schoolId: string): P
   };
 }
 
+
+// ─── Early Warning, MTSS/RTI, Equity, District dashboards ───────────────────
+
+export async function getEarlyWarningDashboard(schoolId: string): Promise<EarlyWarningDashboardData> {
+  const { db } = await import('@/lib/db');
+
+  const oneWeekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+
+  // Latest RiskScore per student via SQL window — simpler: take all scores
+  // computed within last 60 days, sort by student/time, keep newest per student.
+  const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 3600 * 1000);
+  const recent = await db.riskScore.findMany({
+    where: { schoolId, computedAt: { gte: sixtyDaysAgo } },
+    orderBy: { computedAt: 'desc' },
+    select: {
+      studentId: true, score: true, tier: true, factors: true, computedAt: true,
+      studentProfile: { select: { gradeLevel: true, counselorId: true, user: { select: { firstName: true, lastName: true } } } },
+    },
+  });
+
+  const latestByStudent = new Map<string, typeof recent[number]>();
+  for (const row of recent) {
+    if (!latestByStudent.has(row.studentId)) latestByStudent.set(row.studentId, row);
+  }
+
+  const latestRows = [...latestByStudent.values()];
+  const riskTotals = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const r of latestRows) {
+    if (r.tier === 'critical') riskTotals.critical++;
+    else if (r.tier === 'high') riskTotals.high++;
+    else if (r.tier === 'medium') riskTotals.medium++;
+    else riskTotals.low++;
+  }
+
+  const newThisWeek = latestRows.filter(r => r.computedAt && new Date(r.computedAt as Date) >= oneWeekAgo && (r.tier === 'high' || r.tier === 'critical')).length;
+
+  // Aggregate by grade level
+  const gradeBuckets = new Map<number, { critical: number; high: number; medium: number; low: number }>();
+  for (const r of latestRows) {
+    const g = r.studentProfile?.gradeLevel ?? 0;
+    const b = gradeBuckets.get(g) ?? { critical: 0, high: 0, medium: 0, low: 0 };
+    if (r.tier === 'critical') b.critical++;
+    else if (r.tier === 'high') b.high++;
+    else if (r.tier === 'medium') b.medium++;
+    else b.low++;
+    gradeBuckets.set(g, b);
+  }
+  const byGradeLevel = [...gradeBuckets.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([gradeLevel, v]) => ({ gradeLevel, ...v }));
+
+  // Top contributing factors (mean across high/critical only)
+  const factorAgg = new Map<string, { sum: number; n: number }>();
+  for (const r of latestRows) {
+    if (r.tier !== 'high' && r.tier !== 'critical') continue;
+    const factors = (r.factors ?? {}) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(factors)) {
+      if (typeof v !== 'number') continue;
+      const entry = factorAgg.get(k) ?? { sum: 0, n: 0 };
+      entry.sum += v;
+      entry.n += 1;
+      factorAgg.set(k, entry);
+    }
+  }
+  const topFactors = [...factorAgg.entries()]
+    .map(([factor, { sum, n }]) => ({ factor, avgContribution: n > 0 ? sum / n : 0, affectedStudents: n }))
+    .sort((a, b) => b.avgContribution - a.avgContribution)
+    .slice(0, 5);
+
+  // Watchlist — top 25 high/critical sorted by score desc, joined with attendance + behavior
+  const watchlistCandidates = latestRows
+    .filter(r => r.tier === 'high' || r.tier === 'critical')
+    .sort((a, b) => Number(b.score) - Number(a.score))
+    .slice(0, 25);
+
+  const watchlistIds = watchlistCandidates.map(r => r.studentId);
+  const [attendanceRows, behaviorRows, missingAssignmentRows] = watchlistIds.length > 0 ? await Promise.all([
+    db.attendanceRecord.findMany({
+      where: { schoolId, studentId: { in: watchlistIds } },
+      select: { studentId: true, status: true },
+    }),
+    db.behaviorIncident.count({ where: { schoolId, studentId: { in: watchlistIds } } }).then(() =>
+      db.behaviorIncident.findMany({ where: { schoolId, studentId: { in: watchlistIds } }, select: { studentId: true } }),
+    ),
+    db.submission.findMany({
+      where: { studentId: { in: watchlistIds }, status: 'DRAFT' },
+      select: { studentId: true },
+    }),
+  ]) : [[], [], []];
+
+  const attendance: Record<string, { present: number; total: number }> = {};
+  const presentStatuses = new Set(['PRESENT', 'LATE', 'REMOTE']);
+  for (const r of attendanceRows) {
+    const a = attendance[r.studentId] ?? { present: 0, total: 0 };
+    a.total++;
+    if (presentStatuses.has(r.status)) a.present++;
+    attendance[r.studentId] = a;
+  }
+
+  const behaviorCount: Record<string, number> = {};
+  for (const r of behaviorRows) behaviorCount[r.studentId] = (behaviorCount[r.studentId] ?? 0) + 1;
+
+  const missingCount: Record<string, number> = {};
+  for (const r of missingAssignmentRows) missingCount[r.studentId] = (missingCount[r.studentId] ?? 0) + 1;
+
+  const watchlist = watchlistCandidates.map(r => ({
+    studentId: r.studentId,
+    name: r.studentProfile?.user ? `${r.studentProfile.user.firstName} ${r.studentProfile.user.lastName[0]}.` : 'Unknown',
+    gradeLevel: r.studentProfile?.gradeLevel ?? 0,
+    tier: r.tier,
+    score: Number(r.score),
+    factors: r.factors as Record<string, number>,
+    attendanceRate: attendance[r.studentId] ? (attendance[r.studentId].present / Math.max(1, attendance[r.studentId].total)) * 100 : 100,
+    missingAssignments: missingCount[r.studentId] ?? 0,
+    behaviorIncidents: behaviorCount[r.studentId] ?? 0,
+    counselorId: r.studentProfile?.counselorId ?? null,
+  }));
+
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    riskTotals,
+    newThisWeek,
+    byGradeLevel,
+    topFactors,
+    watchlist,
+  };
+}
+
+export async function getMTSSDashboard(schoolId: string): Promise<MTSSDashboardData> {
+  const { db } = await import('@/lib/db');
+
+  const all = await db.mTSSIntervention.findMany({
+    where: { schoolId },
+    select: {
+      id: true, studentId: true, tier: true, domain: true, status: true,
+      reviewCycleDays: true, createdAt: true, updatedAt: true, progressNotes: true, outcomeData: true,
+      student: { select: { user: { select: { firstName: true, lastName: true } } } },
+    },
+  });
+
+  const tierCounts = { tier1: 0, tier2: 0, tier3: 0 };
+  const domainBuckets = new Map<string, { active: number; completed: number; escalated: number }>();
+
+  for (const i of all) {
+    if (i.status === 'active') {
+      if (i.tier === 1) tierCounts.tier1++;
+      else if (i.tier === 2) tierCounts.tier2++;
+      else if (i.tier === 3) tierCounts.tier3++;
+    }
+    const d = domainBuckets.get(i.domain) ?? { active: 0, completed: 0, escalated: 0 };
+    if (i.status === 'active') d.active++;
+    else if (i.status === 'completed') d.completed++;
+    else if (i.status === 'escalated') d.escalated++;
+    domainBuckets.set(i.domain, d);
+  }
+  const byDomain = [...domainBuckets.entries()].map(([domain, v]) => ({ domain, ...v }));
+
+  // Due for review = (now - last note date or createdAt) >= reviewCycleDays
+  const now = Date.now();
+  const dueForReview = all
+    .filter(i => i.status === 'active')
+    .map(i => {
+      const notes = Array.isArray(i.progressNotes) ? (i.progressNotes as Array<{ date?: string }>) : [];
+      const lastNoteDate = notes.length > 0 && notes[notes.length - 1].date
+        ? new Date(notes[notes.length - 1].date as string).getTime()
+        : new Date(i.createdAt as Date).getTime();
+      const daysSinceLastReview = Math.floor((now - lastNoteDate) / (24 * 3600 * 1000));
+      return {
+        interventionId: i.id,
+        studentId: i.studentId,
+        studentName: i.student?.user ? `${i.student.user.firstName} ${i.student.user.lastName[0]}.` : 'Unknown',
+        tier: i.tier,
+        domain: i.domain,
+        daysSinceLastReview,
+        reviewCycleDays: i.reviewCycleDays,
+      };
+    })
+    .filter(r => r.daysSinceLastReview >= r.reviewCycleDays)
+    .sort((a, b) => b.daysSinceLastReview - a.daysSinceLastReview)
+    .slice(0, 20);
+
+  // Recently escalated — last 14 days
+  const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 3600 * 1000);
+  const recentlyEscalated = all
+    .filter(i => i.status === 'escalated' && new Date(i.updatedAt as Date) >= fourteenDaysAgo)
+    .slice(0, 10)
+    .map(i => ({
+      interventionId: i.id,
+      studentId: i.studentId,
+      studentName: i.student?.user ? `${i.student.user.firstName} ${i.student.user.lastName[0]}.` : 'Unknown',
+      fromTier: null as number | null,
+      toTier: i.tier,
+      occurredAt: (i.updatedAt as Date).toISOString(),
+    }));
+
+  // Fidelity: % of active interventions reviewed within cycle
+  const active = all.filter(i => i.status === 'active');
+  const onTrack = active.filter(i => {
+    const notes = Array.isArray(i.progressNotes) ? (i.progressNotes as Array<{ date?: string }>) : [];
+    const lastNoteDate = notes.length > 0 && notes[notes.length - 1].date
+      ? new Date(notes[notes.length - 1].date as string).getTime()
+      : new Date(i.createdAt as Date).getTime();
+    return (now - lastNoteDate) / (24 * 3600 * 1000) <= i.reviewCycleDays;
+  }).length;
+  const fidelityRate = active.length > 0 ? (onTrack / active.length) * 100 : 100;
+
+  const completed = all.filter(i => i.status === 'completed');
+  const metGoal = completed.filter(i => {
+    const data = (i.outcomeData ?? {}) as { outcome?: string };
+    return data.outcome === 'met-goal' || data.outcome === 'partial';
+  }).length;
+  const successRate = completed.length > 0 ? (metGoal / completed.length) * 100 : 0;
+
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    tierCounts,
+    byDomain,
+    dueForReview,
+    recentlyEscalated,
+    fidelityRate,
+    successRate,
+  };
+}
+
+export async function getEquityDashboard(schoolId: string): Promise<EquityDashboardData> {
+  const { db } = await import('@/lib/db');
+
+  const profiles = await db.studentProfile.findMany({
+    where: { user: { schools: { some: { schoolId } } } },
+    select: {
+      userId: true, gradeLevel: true, gpa: true, iepStatus: true, ellStatus: true,
+      freeReducedLunch: true, ethnicity: true, gender: true,
+      riskScores: { orderBy: { computedAt: 'desc' }, take: 1, select: { tier: true } },
+      enrollments: { select: { finalGrade: true } },
+    },
+  });
+
+  const studentIds = profiles.map(p => p.userId);
+  const [attendanceRows, suspensionRows] = studentIds.length > 0 ? await Promise.all([
+    db.attendanceRecord.findMany({ where: { schoolId, studentId: { in: studentIds } }, select: { studentId: true, status: true } }),
+    db.behaviorIncident.findMany({ where: { schoolId, studentId: { in: studentIds }, severity: { in: ['major', 'critical'] } }, select: { studentId: true } }),
+  ]) : [[], []];
+
+  const attendancePerStudent: Record<string, { present: number; total: number }> = {};
+  const presentStatuses = new Set(['PRESENT', 'LATE', 'REMOTE']);
+  for (const r of attendanceRows) {
+    const a = attendancePerStudent[r.studentId] ?? { present: 0, total: 0 };
+    a.total++;
+    if (presentStatuses.has(r.status)) a.present++;
+    attendancePerStudent[r.studentId] = a;
+  }
+  const suspendedSet = new Set(suspensionRows.map(r => r.studentId));
+
+  type Cohort = { enrollmentCount: number; gpaTotal: number; gpaCount: number; presentSum: number; totalAttendanceDays: number; suspensions: number; proficient: number; gradedAssignments: number; risky: number };
+  const newCohort = (): Cohort => ({ enrollmentCount: 0, gpaTotal: 0, gpaCount: 0, presentSum: 0, totalAttendanceDays: 0, suspensions: 0, proficient: 0, gradedAssignments: 0, risky: 0 });
+
+  const cohorts: Record<string, { dimension: EquityDashboardData['cohorts'][number]['dimension']; data: Cohort }> = {};
+  function bump(key: string, dimension: EquityDashboardData['cohorts'][number]['dimension'], p: typeof profiles[number]) {
+    if (!cohorts[key]) cohorts[key] = { dimension, data: newCohort() };
+    const c = cohorts[key].data;
+    c.enrollmentCount++;
+    if (p.gpa != null) {
+      c.gpaTotal += Number(p.gpa);
+      c.gpaCount++;
+    }
+    const a = attendancePerStudent[p.userId];
+    if (a) { c.presentSum += a.present; c.totalAttendanceDays += a.total; }
+    if (suspendedSet.has(p.userId)) c.suspensions++;
+    for (const e of p.enrollments) {
+      if (e.finalGrade != null) {
+        c.gradedAssignments++;
+        if (Number(e.finalGrade) >= 80) c.proficient++;
+      }
+    }
+    if (p.riskScores[0] && p.riskScores[0].tier === 'critical') c.risky++;
+  }
+
+  for (const p of profiles) {
+    if (p.ethnicity) bump(`ethnicity:${p.ethnicity}`, 'ethnicity', p);
+    if (p.gender) bump(`gender:${p.gender}`, 'gender', p);
+    if (p.iepStatus) bump('iep:yes', 'iep', p);
+    if (p.ellStatus) bump('ell:yes', 'ell', p);
+    if (p.freeReducedLunch) bump('frl:yes', 'frl', p);
+  }
+
+  const cohortRows = Object.entries(cohorts).map(([key, { dimension, data }]) => ({
+    label: key,
+    dimension,
+    enrollmentCount: data.enrollmentCount,
+    avgGpa: data.gpaCount > 0 ? data.gpaTotal / data.gpaCount : null,
+    attendanceRate: data.totalAttendanceDays > 0 ? (data.presentSum / data.totalAttendanceDays) * 100 : 100,
+    suspensionRate: data.enrollmentCount > 0 ? (data.suspensions / data.enrollmentCount) * 100 : 0,
+    proficiencyRate: data.gradedAssignments > 0 ? (data.proficient / data.gradedAssignments) * 100 : 0,
+    riskCriticalPct: data.enrollmentCount > 0 ? (data.risky / data.enrollmentCount) * 100 : 0,
+  }));
+
+  // Disparity flags = cohorts whose rate gap vs school average exceeds 10 pts
+  const schoolGpa = profiles.filter(p => p.gpa != null).reduce((s, p) => s + Number(p.gpa), 0) /
+    Math.max(1, profiles.filter(p => p.gpa != null).length);
+  const schoolProf = cohortRows.reduce((s, c) => s + c.proficiencyRate * c.enrollmentCount, 0) /
+    Math.max(1, cohortRows.reduce((s, c) => s + c.enrollmentCount, 0));
+
+  const disparityFlags: EquityDashboardData['disparityFlags'] = [];
+  for (const c of cohortRows) {
+    if (c.avgGpa != null && Math.abs(c.avgGpa - schoolGpa) >= 0.5) {
+      disparityFlags.push({ metric: 'avgGpa', cohort: c.label, gap: c.avgGpa - schoolGpa, benchmark: schoolGpa, observed: c.avgGpa });
+    }
+    if (Math.abs(c.proficiencyRate - schoolProf) >= 10) {
+      disparityFlags.push({ metric: 'proficiencyRate', cohort: c.label, gap: c.proficiencyRate - schoolProf, benchmark: schoolProf, observed: c.proficiencyRate });
+    }
+  }
+
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    cohorts: cohortRows,
+    disparityFlags,
+  };
+}
+
+export async function getDistrictDashboard(district: string): Promise<DistrictDashboardData> {
+  const { db } = await import('@/lib/db');
+
+  const schools = await db.school.findMany({ where: { district }, select: { id: true, name: true } });
+
+  if (schools.length === 0) {
+    throw new Error('District not found or has no schools');
+  }
+
+  const schoolIds = schools.map(s => s.id);
+
+  const [studentCounts, teacherCounts, courseCount, enrollments, attendance, risk] = await Promise.all([
+    db.userRole.groupBy({ by: ['schoolId'], _count: { schoolId: true }, where: { schoolId: { in: schoolIds }, role: { name: 'student' } } }),
+    db.userRole.groupBy({ by: ['schoolId'], _count: { schoolId: true }, where: { schoolId: { in: schoolIds }, role: { name: 'teacher' } } }),
+    db.course.count({ where: { schoolId: { in: schoolIds }, isArchived: false } }),
+    db.enrollment.findMany({
+      where: { course: { schoolId: { in: schoolIds } } },
+      select: { finalGrade: true, status: true, course: { select: { schoolId: true } } },
+    }),
+    db.attendanceRecord.findMany({ where: { schoolId: { in: schoolIds } }, select: { status: true, schoolId: true } }),
+    db.riskScore.groupBy({ by: ['schoolId', 'tier'], _count: { tier: true }, where: { schoolId: { in: schoolIds } } }),
+  ]);
+
+  const studentCountMap = Object.fromEntries(studentCounts.map(s => [s.schoolId, s._count.schoolId]));
+  const teacherCountMap = Object.fromEntries(teacherCounts.map(s => [s.schoolId, s._count.schoolId]));
+
+  const presentStatuses = new Set(['PRESENT', 'LATE', 'REMOTE']);
+  const attendanceBySchool = new Map<string, { present: number; total: number }>();
+  for (const a of attendance) {
+    const e = attendanceBySchool.get(a.schoolId) ?? { present: 0, total: 0 };
+    e.total++;
+    if (presentStatuses.has(a.status)) e.present++;
+    attendanceBySchool.set(a.schoolId, e);
+  }
+
+  const completionBySchool = new Map<string, { submitted: number; total: number }>();
+  for (const e of enrollments) {
+    const k = e.course.schoolId;
+    const entry = completionBySchool.get(k) ?? { submitted: 0, total: 0 };
+    entry.total++;
+    if (e.status !== 'DROPPED' && e.finalGrade != null) entry.submitted++;
+    completionBySchool.set(k, entry);
+  }
+
+  const criticalBySchool = new Map<string, number>();
+  const atRiskTotals = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const g of risk) {
+    if (g.tier === 'critical') {
+      criticalBySchool.set(g.schoolId, (criticalBySchool.get(g.schoolId) ?? 0) + g._count.tier);
+      atRiskTotals.critical += g._count.tier;
+    } else if (g.tier === 'high') atRiskTotals.high += g._count.tier;
+    else if (g.tier === 'medium') atRiskTotals.medium += g._count.tier;
+    else if (g.tier === 'low') atRiskTotals.low += g._count.tier;
+  }
+
+  const schoolRows = schools.map(s => {
+    const att = attendanceBySchool.get(s.id) ?? { present: 0, total: 0 };
+    const comp = completionBySchool.get(s.id) ?? { submitted: 0, total: 0 };
+    return {
+      id: s.id,
+      name: s.name,
+      studentCount: studentCountMap[s.id] ?? 0,
+      teacherCount: teacherCountMap[s.id] ?? 0,
+      avgAttendanceRate: att.total > 0 ? (att.present / att.total) * 100 : 100,
+      avgCompletionRate: comp.total > 0 ? (comp.submitted / comp.total) * 100 : 0,
+      atRiskCriticalCount: criticalBySchool.get(s.id) ?? 0,
+      integrityFlagsTotal: 0,
+    };
+  });
+
+  const totalAtt = [...attendanceBySchool.values()].reduce((a, b) => ({ present: a.present + b.present, total: a.total + b.total }), { present: 0, total: 0 });
+  const totalComp = [...completionBySchool.values()].reduce((a, b) => ({ submitted: a.submitted + b.submitted, total: a.total + b.total }), { submitted: 0, total: 0 });
+
+  return {
+    district,
+    generatedAt: new Date().toISOString(),
+    schools: schoolRows,
+    totals: {
+      students: Object.values(studentCountMap).reduce((a, b) => a + b, 0),
+      teachers: Object.values(teacherCountMap).reduce((a, b) => a + b, 0),
+      courses: courseCount,
+      schools: schools.length,
+    },
+    attendanceRate: totalAtt.total > 0 ? (totalAtt.present / totalAtt.total) * 100 : 100,
+    completionRate: totalComp.total > 0 ? (totalComp.submitted / totalComp.total) * 100 : 0,
+    atRiskTotals,
+  };
+}
+
+// ─── Mock fallbacks for new dashboards ──────────────────────────────────────
+
+export function getMockEarlyWarningDashboard(schoolId: string): EarlyWarningDashboardData {
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    riskTotals: { critical: 8, high: 34, medium: 97, low: 312 },
+    newThisWeek: 6,
+    byGradeLevel: [
+      { gradeLevel: 9,  critical: 3, high: 11, medium: 28, low: 92 },
+      { gradeLevel: 10, critical: 2, high:  9, medium: 24, low: 81 },
+      { gradeLevel: 11, critical: 2, high:  8, medium: 23, low: 73 },
+      { gradeLevel: 12, critical: 1, high:  6, medium: 22, low: 66 },
+    ],
+    topFactors: [
+      { factor: 'missingAssignments', avgContribution: 0.28, affectedStudents: 42 },
+      { factor: 'attendance',         avgContribution: 0.23, affectedStudents: 38 },
+      { factor: 'gradeTrend',         avgContribution: 0.19, affectedStudents: 33 },
+      { factor: 'lateSubmissions',    avgContribution: 0.14, affectedStudents: 27 },
+    ],
+    watchlist: [
+      { studentId: 's1', name: 'Morgan T.', gradeLevel: 11, tier: 'critical', score: 0.84, factors: { attendance: 0.31, missingAssignments: 0.27, grades: 0.26 }, attendanceRate: 71, missingAssignments: 8, behaviorIncidents: 2, counselorId: null },
+      { studentId: 's2', name: 'Riley B.',  gradeLevel: 10, tier: 'high',     score: 0.72, factors: { engagement: 0.28, lateSubmissions: 0.22, grades: 0.22 }, attendanceRate: 81, missingAssignments: 5, behaviorIncidents: 0, counselorId: null },
+    ],
+    _demo: true,
+  };
+}
+
+export function getMockMTSSDashboard(schoolId: string): MTSSDashboardData {
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    tierCounts: { tier1: 218, tier2: 47, tier3: 12 },
+    byDomain: [
+      { domain: 'academic', active: 38, completed: 22, escalated: 4 },
+      { domain: 'behavior', active: 17, completed:  9, escalated: 3 },
+      { domain: 'attendance', active: 21, completed: 11, escalated: 2 },
+      { domain: 'sel',      active: 14, completed:  8, escalated: 1 },
+    ],
+    dueForReview: [
+      { interventionId: 'i1', studentId: 's1', studentName: 'Morgan T.', tier: 3, domain: 'academic',  daysSinceLastReview: 41, reviewCycleDays: 30 },
+      { interventionId: 'i2', studentId: 's2', studentName: 'Riley B.',  tier: 2, domain: 'attendance', daysSinceLastReview: 35, reviewCycleDays: 30 },
+    ],
+    recentlyEscalated: [
+      { interventionId: 'i3', studentId: 's3', studentName: 'Casey L.', fromTier: 2, toTier: 3, occurredAt: new Date(Date.now() - 3 * 86400000).toISOString() },
+    ],
+    fidelityRate: 78.4,
+    successRate: 62.1,
+    _demo: true,
+  };
+}
+
+export function getMockEquityDashboard(schoolId: string): EquityDashboardData {
+  return {
+    schoolId,
+    generatedAt: new Date().toISOString(),
+    cohorts: [
+      { label: 'ell:yes',   dimension: 'ell', enrollmentCount: 88,  avgGpa: 2.9, attendanceRate: 91.2, suspensionRate: 4.5, proficiencyRate: 64.8, riskCriticalPct: 8.0 },
+      { label: 'iep:yes',   dimension: 'iep', enrollmentCount: 142, avgGpa: 2.7, attendanceRate: 88.7, suspensionRate: 6.3, proficiencyRate: 58.4, riskCriticalPct: 10.6 },
+      { label: 'frl:yes',   dimension: 'frl', enrollmentCount: 503, avgGpa: 3.0, attendanceRate: 90.4, suspensionRate: 5.1, proficiencyRate: 71.2, riskCriticalPct: 6.1 },
+    ],
+    disparityFlags: [
+      { metric: 'avgGpa', cohort: 'iep:yes', gap: -0.6, benchmark: 3.3, observed: 2.7 },
+      { metric: 'proficiencyRate', cohort: 'iep:yes', gap: -22.8, benchmark: 81.2, observed: 58.4 },
+    ],
+    _demo: true,
+  };
+}
+
+export function getMockDistrictDashboard(district: string): DistrictDashboardData {
+  return {
+    district,
+    generatedAt: new Date().toISOString(),
+    schools: [
+      { id: 's1', name: 'Lincoln Park HS',  studentCount: 1247, teacherCount: 68, avgAttendanceRate: 92.8, avgCompletionRate: 86.4, atRiskCriticalCount: 8,  integrityFlagsTotal: 47 },
+      { id: 's2', name: 'Kennedy HS',       studentCount: 1108, teacherCount: 61, avgAttendanceRate: 91.4, avgCompletionRate: 84.1, atRiskCriticalCount: 11, integrityFlagsTotal: 39 },
+      { id: 's3', name: 'Roosevelt HS',     studentCount: 932,  teacherCount: 52, avgAttendanceRate: 90.6, avgCompletionRate: 81.3, atRiskCriticalCount: 14, integrityFlagsTotal: 31 },
+    ],
+    totals: { students: 3287, teachers: 181, courses: 412, schools: 3 },
+    attendanceRate: 91.7,
+    completionRate: 84.0,
+    atRiskTotals: { critical: 33, high: 142, medium: 318, low: 894 },
+    _demo: true,
+  };
+}

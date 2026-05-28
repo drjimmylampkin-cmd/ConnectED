@@ -6,28 +6,35 @@
  * upload time and never hit this route.
  *
  * Tenant scoping: the caller must belong to the same school the file was
- * uploaded to. There is no public-link mode; this route requires a session.
+ * uploaded to and hold upload:read:school. There is no public-link mode;
+ * this route requires a session.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
-import { requireSession, AuthError } from '@/lib/auth/session';
-import { requireSessionSchoolId } from '@/lib/tenant';
+import { handleError, err } from '@/lib/api/response';
+import { guardRoute } from '@/lib/api/route-guard';
 import { db } from '@/lib/db';
 import { getStorageAdapter } from '@/lib/storage';
-import { logger } from '@/lib/logger';
-import { err } from '@/lib/api/response';
 
 export const runtime = 'nodejs';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const { id }   = await params;
-    const session  = await requireSession();
-    const schoolId = requireSessionSchoolId(session);
+): Promise<NextResponse> {
+  return handleError(async () => {
+    const guarded = await guardRoute(req, {
+      resource: 'upload',
+      action: 'read',
+      scope: 'school',
+      requireSchool: true,
+    });
+
+    if (!guarded.ok) return guarded.response;
+    const { schoolId } = guarded.ctx;
+
+    const { id } = await params;
 
     const file = await db.uploadedFile.findFirst({
       where:  { id, schoolId, isDeleted: false },
@@ -65,11 +72,5 @@ export async function GET(
         'Cache-Control':       'private, max-age=300',
       },
     });
-  } catch (e) {
-    if (e instanceof AuthError) {
-      return NextResponse.json(err(e.message), { status: e.statusCode });
-    }
-    logger.error('Upload fetch failed', { error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json(err('Failed to fetch upload'), { status: 500 });
-  }
+  });
 }

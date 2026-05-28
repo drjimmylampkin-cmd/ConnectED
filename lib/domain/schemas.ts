@@ -87,6 +87,37 @@ export const webhookCreateSchema = rejectReadonlyFields({ url: z.string().url(),
 export const auditLogCreateSchema = rejectReadonlyFields({ actorId: uuidSchema.optional(), targetId: uuidSchema.optional(), resource: z.string().min(1).max(64), action: z.string().min(1).max(64), diff: jsonSchema.optional(), ipAddress: z.string().optional(), userAgent: z.string().optional() });
 export const metricsSnapshotCreateSchema = rejectReadonlyFields({ scope: z.string().max(16), scopeId: uuidSchema, periodType: z.string().max(16), periodStart: isoDateSchema, periodEnd: isoDateSchema, metrics: jsonSchema });
 
+export const behaviorIncidentCreateSchema = rejectReadonlyFields({
+  studentId: uuidSchema,
+  reporterId: uuidSchema.optional(),
+  courseId: uuidSchema.optional(),
+  occurredAt: isoDateSchema.optional(),
+  category: z.string().min(1).max(64),
+  severity: z.enum(['minor', 'moderate', 'major', 'critical']),
+  location: z.string().max(64).optional(),
+  description: z.string().min(1),
+  actionTaken: z.string().optional(),
+  resolution: z.string().optional(),
+  resolvedAt: isoDateSchema.optional(),
+  status: z.enum(['open', 'resolved', 'escalated']).optional(),
+});
+
+export const mtssInterventionCreateSchema = rejectReadonlyFields({
+  studentId: uuidSchema,
+  ownerId: uuidSchema.optional(),
+  tier: z.number().int().min(1).max(3),
+  domain: z.enum(['academic', 'behavior', 'attendance', 'sel']),
+  goal: z.string().min(1),
+  strategy: z.string().min(1),
+  frequency: z.string().max(64).optional(),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema.optional(),
+  reviewCycleDays: z.number().int().min(1).max(180).optional(),
+  status: z.enum(['active', 'paused', 'completed', 'escalated', 'discontinued']).optional(),
+  progressNotes: jsonSchema.optional(),
+  outcomeData: jsonSchema.optional(),
+});
+
 export function updateSchema(createSchema: z.ZodTypeAny) {
   if (createSchema instanceof z.ZodEffects) {
     const inner = createSchema.innerType();

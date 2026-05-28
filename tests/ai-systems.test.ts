@@ -59,6 +59,16 @@ test('AI detection computes all feature scores and textHash', async () => {
 });
 
 
+test('plagiarism engine returns zero match when no peer submissions exist', async () => {
+  const result = await checkForPlagiarism({
+    text: 'This is a long enough essay body to request a similarity check that finds no peer overlap because the corpus is empty.',
+    submissionId: 'sub-1', studentId: 'student-1', schoolId: 'school-1', courseId: 'course-1', assignmentId: 'assignment-1',
+    previousSubmissionTexts: [],
+  });
+  assert.equal(result.similarityScore, 0);
+  assert.equal(result.riskLevel, 'low');
+  assert.equal(result.matchedSources.length, 0);
+});
 test('teacher review audit data captures override transition', () => {
   const session = {
     sub: 'teacher-1', userId: 'teacher-1', schoolId: 'school-1', roles: ['teacher'], permissions: [],

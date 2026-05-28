@@ -41,6 +41,7 @@ const IDS = {
     teacher:   '00000000-0000-0000-0000-000000000022',
     admin:     '00000000-0000-0000-0000-000000000023',
     parent:    '00000000-0000-0000-0000-000000000024',
+    counselor: '00000000-0000-0000-0000-000000000025',
   },
   courses: {
     algebra:   '00000000-0000-0000-0000-000000000031',
@@ -96,10 +97,11 @@ async function main() {
 
   // ── Roles ────────────────────────────────────────────────────────────────────
   const roleDefs = [
-    { id: IDS.roles.student, name: 'student',      displayName: 'Student',       isSystem: true },
-    { id: IDS.roles.teacher, name: 'teacher',      displayName: 'Teacher',       isSystem: true },
-    { id: IDS.roles.admin,   name: 'school_admin', displayName: 'School Admin',  isSystem: true },
-    { id: IDS.roles.parent,  name: 'parent',       displayName: 'Parent/Guardian', isSystem: true },
+    { id: IDS.roles.student,   name: 'student',      displayName: 'Student',         isSystem: true },
+    { id: IDS.roles.teacher,   name: 'teacher',      displayName: 'Teacher',         isSystem: true },
+    { id: IDS.roles.admin,     name: 'school_admin', displayName: 'School Admin',    isSystem: true },
+    { id: IDS.roles.parent,    name: 'parent',       displayName: 'Parent/Guardian', isSystem: true },
+    { id: IDS.roles.counselor, name: 'counselor',    displayName: 'Counselor',       isSystem: true },
   ];
 
   for (const role of roleDefs) {

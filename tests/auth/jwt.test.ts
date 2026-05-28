@@ -9,9 +9,10 @@ beforeAll(() => {
 });
 
 function payload(over: Partial<SessionPayload> = {}): Omit<SessionPayload, 'iat' | 'exp'> {
+  const sub = over.sub ?? '00000000-0000-0000-0000-000000000001';
   return {
-    sub:         '00000000-0000-0000-0000-000000000001',
-    userId:      '00000000-0000-0000-0000-000000000001',
+    sub,
+    userId:      sub,
     jti:         '00000000-0000-0000-0000-0000000000aa',
     email:       'student@example.com',
     firstName:   'Pat',

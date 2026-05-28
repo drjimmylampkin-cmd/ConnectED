@@ -43,8 +43,13 @@ model School {
   webhookDeliveries     WebhookDelivery[]
   auditLogs             AuditLog[]
   integrationSyncRuns   IntegrationSyncRun[]
+  behaviorIncidents     BehaviorIncident[]
+  mtssInterventions     MTSSIntervention[]
   intelligenceSnapshots IntelligenceSnapshot[]
   insightCards          InsightCard[]
+  uploadedFiles         UploadedFile[]
+  aiRuns                AIRun[]
+  aiAgents              AIAgent[]
 
   @@index([slug])
   @@map("schools")
@@ -111,26 +116,31 @@ model User {
   updatedAt         DateTime  @updatedAt
 
   // Relations
-  schools          SchoolUser[]
-  sessions         UserSession[]
-  userRoles        UserRole[]
-  adminProfile     AdminProfile?
-  teacherProfile   TeacherProfile?
-  studentProfile   StudentProfile?
-  parentProfile    ParentProfile?
-  teacherCourses   TeacherCourseMap[]
-  parentStudents   StudentParentMap[] @relation("ParentMap")
-  studentParents   StudentParentMap[] @relation("StudentMap")
-  contentProgress  ContentProgress[]
-  submissions      Submission[]
-  threadMessages   Message[]
-  notifications    Notification[]
-  achievements     UserAchievement[]
-  aiConversations  AIConversation[]
-  departmentHeaded Department[]       @relation("DepartmentHead")
-  auditLogsActor   AuditLog[]         @relation("AuditActor")
-  auditLogsTarget  AuditLog[]         @relation("AuditTarget")
-  riskScores       RiskScore[]
+  schools                   SchoolUser[]
+  sessions                  UserSession[]
+  userRoles                 UserRole[]
+  adminProfile              AdminProfile?
+  teacherProfile            TeacherProfile?
+  studentProfile            StudentProfile?
+  parentProfile             ParentProfile?
+  teacherCourses            TeacherCourseMap[]
+  parentStudents            StudentParentMap[] @relation("ParentMap")
+  studentParents            StudentParentMap[] @relation("StudentMap")
+  contentProgress           ContentProgress[]
+  submissions               Submission[]
+  threadMessages            Message[]
+  notifications             Notification[]
+  achievements              UserAchievement[]
+  aiConversations           AIConversation[]
+  departmentHeaded          Department[]       @relation("DepartmentHead")
+  auditLogsActor            AuditLog[]         @relation("AuditActor")
+  auditLogsTarget           AuditLog[]         @relation("AuditTarget")
+  riskScores                RiskScore[]
+  counselees                StudentProfile[]   @relation("CounselorCaseload")
+  behaviorIncidentsReported BehaviorIncident[] @relation("IncidentReporter")
+  mtssInterventionsOwned    MTSSIntervention[] @relation("InterventionOwner")
+  uploadedFiles             UploadedFile[]
+  aiRuns                    AIRun[]
 
   @@index([email])
   @@index([isActive])
@@ -270,21 +280,30 @@ model TeacherProfile {
 }
 
 model StudentProfile {
-  userId         String   @id @db.Uuid
-  gradeLevel     Int // 9–12
-  graduationYear Int?
-  gpa            Decimal? @db.Decimal(4, 3)
-  counselorId    String?  @db.Uuid
-  iepStatus      Boolean  @default(false)
-  ellStatus      Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  userId           String   @id @db.Uuid
+  gradeLevel       Int // 9–12
+  graduationYear   Int?
+  gpa              Decimal? @db.Decimal(4, 3)
+  counselorId      String?  @db.Uuid
+  iepStatus        Boolean  @default(false)
+  ellStatus        Boolean  @default(false)
+  freeReducedLunch Boolean  @default(false) // FRL eligibility for equity reporting
+  ethnicity        String?  @db.VarChar(64) // self-identified for disaggregation
+  gender           String?  @db.VarChar(32)
+  homeLanguage     String?  @db.VarChar(64)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  enrollments   Enrollment[]
-  learningPaths LearningPath[]
-  riskScores    RiskScore[]
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  counselor         User?              @relation("CounselorCaseload", fields: [counselorId], references: [id], onDelete: SetNull)
+  enrollments       Enrollment[]
+  learningPaths     LearningPath[]
+  riskScores        RiskScore[]
+  behaviorIncidents BehaviorIncident[]
+  mtssInterventions MTSSIntervention[]
 
+  @@index([counselorId])
+  @@index([gradeLevel])
   @@map("student_profiles")
 }
 
@@ -732,6 +751,7 @@ model RiskScore {
   studentProfile StudentProfile @relation(fields: [studentId], references: [userId], map: "risk_scores_student_profile_fkey")
 
   @@index([schoolId, tier, computedAt])
+  @@index([studentId, computedAt])
   @@map("risk_scores")
 }
 
@@ -1118,6 +1138,66 @@ model StudentWritingBaseline {
 }
 
 // ─────────────────────────────────────────────
+// BEHAVIOR / MTSS-RTI
+// ─────────────────────────────────────────────
+
+model BehaviorIncident {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String    @db.Uuid
+  studentId   String    @db.Uuid
+  reporterId  String?   @db.Uuid
+  courseId    String?   @db.Uuid
+  occurredAt  DateTime  @default(now())
+  category    String    @db.VarChar(64) // "disruption"|"defiance"|"fighting"|"property"|"attendance"|...
+  severity    String    @db.VarChar(16) // "minor"|"moderate"|"major"|"critical"
+  location    String?   @db.VarChar(64) // classroom, cafeteria, hallway, ...
+  description String    @db.Text
+  actionTaken String?   @db.Text // intervention or consequence
+  resolvedAt  DateTime?
+  resolution  String?   @db.Text
+  status      String    @default("open") @db.VarChar(16) // open|resolved|escalated
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  reporter User?          @relation("IncidentReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, occurredAt])
+  @@index([studentId, occurredAt])
+  @@index([schoolId, severity, status])
+  @@map("behavior_incidents")
+}
+
+model MTSSIntervention {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String    @db.Uuid
+  studentId       String    @db.Uuid
+  ownerId         String?   @db.Uuid // counselor, teacher, or admin
+  tier            Int // 1 = universal, 2 = targeted, 3 = intensive
+  domain          String    @db.VarChar(32) // "academic"|"behavior"|"attendance"|"sel"
+  goal            String    @db.Text
+  strategy        String    @db.Text
+  frequency       String?   @db.VarChar(64) // "daily"|"3x/week"|"weekly"|...
+  startDate       DateTime  @db.Date
+  endDate         DateTime? @db.Date
+  reviewCycleDays Int       @default(30)
+  status          String    @default("active") @db.VarChar(16) // active|paused|completed|escalated|discontinued
+  progressNotes   Json      @default("[]") // [{date, note, dataPoint, recordedBy}]
+  outcomeData     Json      @default("{}") // baseline/current measurements
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
+  owner   User?          @relation("InterventionOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, tier, status])
+  @@index([studentId, status])
+  @@map("mtss_interventions")
+}
+
+// ─────────────────────────────────────────────
 // KPI METRICS SNAPSHOTS
 // ─────────────────────────────────────────────
 
@@ -1341,37 +1421,6 @@ enum AttendanceStatus {
 }
 
 // ─────────────────────────────────────────────
-// BEHAVIOR & DISCIPLINE
-// ─────────────────────────────────────────────
-
-model BehaviorIncident {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId        String    @db.Uuid
-  studentId       String    @db.Uuid
-  reportedBy      String    @db.Uuid
-  date            DateTime  @db.Date
-  type            String    @db.VarChar(64) // "referral"|"suspension"|"expulsion"|"tardy"|"positive"
-  category        String    @db.VarChar(64) // "academic"|"behavioral"|"attendance"|"positive_behavior"
-  description     String    @db.Text
-  location        String?   @db.VarChar(128) // "classroom"|"hallway"|"cafeteria"|"bus"
-  severity        String    @default("minor") @db.VarChar(16) // "minor"|"moderate"|"major"|"critical"
-  actionTaken     String?   @db.Text
-  consequenceType String?   @db.VarChar(64) // "warning"|"detention"|"iss"|"oss"|"expulsion"
-  consequenceDays Int?
-  parentNotified  Boolean   @default(false)
-  resolved        Boolean   @default(false)
-  resolvedAt      DateTime?
-  positivePoints  Int       @default(0) // for positive behavior tracking
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@index([schoolId, studentId, date])
-  @@index([schoolId, type, date])
-  @@index([schoolId, date])
-  @@map("behavior_incidents")
-}
-
-// ─────────────────────────────────────────────
 // STANDARDS & MASTERY TRACKING
 // ─────────────────────────────────────────────
 
@@ -1522,6 +1571,9 @@ model UploadedFile {
   isDeleted       Boolean  @default(false)
   createdAt       DateTime @default(now())
 
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  uploader User   @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
   @@index([schoolId, createdAt])
   @@index([uploadedBy, createdAt])
   @@map("uploaded_files")
@@ -1595,6 +1647,9 @@ model AIRun {
   startedAt   DateTime  @default(now())
   completedAt DateTime?
 
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
   @@index([schoolId, userId, mode, startedAt])
   @@index([status])
   @@map("ai_runs")
@@ -1613,7 +1668,8 @@ model AIAgent {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  runs AIAgentRun[]
+  school School?      @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  runs   AIAgentRun[]
 
   @@unique([schoolId, key])
   @@index([schoolId, category, enabled])

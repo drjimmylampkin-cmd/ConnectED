@@ -1,20 +1,42 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
-import { hasRole } from '@/lib/rbac/check';
-import { getMockMTSSDashboard } from '@/lib/analytics/k12-dashboards';
+import { assertRole } from '@/lib/rbac/check';
+import { getMTSSDashboard, getMockMTSSDashboard } from '@/lib/analytics/dashboard';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
+import { writeAuditLog } from '@/lib/audit';
 
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
-    if (!hasRole(session, 'teacher', 'school_admin', 'super_admin', 'counselor')) {
-      return NextResponse.json(err('Forbidden'), { status: 403 });
+
+    assertRole(session, 'counselor', 'teacher', 'school_admin', 'super_admin');
+
+    if (!session.schoolId) {
+      return NextResponse.json(err('No active school context'), { status: 403 });
     }
-    return ok(getMockMTSSDashboard());
+
+    await writeAuditLog({
+      schoolId: session.schoolId,
+      actorId: session.sub,
+      resource: 'mtss_dashboard',
+      action: 'read',
+      request: req,
+    });
+
+    try {
+      const data = await getMTSSDashboard(session.schoolId);
+      return ok(data);
+    } catch (e) {
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('MTSS dashboard unavailable', { error: e instanceof Error ? e.message : String(e) });
+        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      }
+      return ok(getMockMTSSDashboard(session.schoolId));
+    }
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

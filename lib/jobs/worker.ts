@@ -13,8 +13,12 @@
 
 import '@/lib/env';                 // validate env vars before anything else
 import { logger } from '@/lib/logger';
-import { startWebhookWorker, type WebhookWorker } from '@/lib/jobs/workers/webhook.worker';
-import { startIntelligenceWorker, type IntelligenceWorker } from '@/lib/jobs/workers/intelligence.worker';
+import {
+  startWebhookWorker,
+  startIntelligenceWorker,
+  type WebhookWorker,
+  type IntelligenceWorker,
+} from '@/lib/jobs/workers';
 
 interface WorkerHandle {
   close(): Promise<void>;
@@ -39,7 +43,7 @@ async function main() {
     });
     handles.push(intelligenceWorker);
   } catch (err) {
-    logger.error('failed to start webhook worker', {
+    logger.error('failed to start worker process', {
       error: err instanceof Error ? err.message : String(err),
     });
     process.exit(1);
