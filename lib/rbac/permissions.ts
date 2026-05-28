@@ -85,6 +85,7 @@ const ANALYTICS = {
   readOwn:       p('analytics', 'read', 'own'),
   readSchool:    p('analytics', 'read', 'school'),
   readGlobal:    p('analytics', 'read', 'global'),
+  writeSchool:   p('analytics', 'write', 'school'),
 };
 
 const SCHOOL = {
@@ -281,7 +282,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     CONTENT.readSchool, CONTENT.write, CONTENT.delete, CONTENT.publish,
     ANNOUNCEMENT.readSchool, ANNOUNCEMENT.write, ANNOUNCEMENT.delete,
     MESSAGE.readSchool,
-    ANALYTICS.readSchool,
+    ANALYTICS.readSchool, ANALYTICS.writeSchool,
     SCHOOL.read, SCHOOL.write,
     ROLE.manage,
     DISCUSSION.readSchool, DISCUSSION.writeSchool, DISCUSSION.moderate, DISCUSSION.deleteSchool,
@@ -382,7 +383,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     COURSE.readSchool,
     USER.readSchool,
     GRADE.readSchool,
-    ANALYTICS.readSchool,
+    ANALYTICS.readSchool, ANALYTICS.writeSchool,
     ANNOUNCEMENT.readSchool,
     MESSAGE.readOwn, MESSAGE.writeOwn,
     INTEGRITY.readSchool,
