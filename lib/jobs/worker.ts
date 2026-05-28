@@ -39,7 +39,7 @@ async function main() {
     });
     handles.push(intelligenceWorker);
   } catch (err) {
-    logger.error('failed to start webhook worker', {
+    logger.error('failed to start worker process', {
       error: err instanceof Error ? err.message : String(err),
     });
     process.exit(1);
