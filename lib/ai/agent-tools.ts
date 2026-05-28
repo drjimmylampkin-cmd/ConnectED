@@ -2,6 +2,12 @@ import { runAcademicIntelligenceEngine } from '@/lib/intelligence/academic-engin
 import { runBusinessIntelligenceEngine } from '@/lib/intelligence/business-engine';
 import { rankRecommendations } from '@/lib/intelligence/recommendation-engine';
 import { computeStudentRisk } from '@/lib/intelligence/risk-engine';
+import { recommendStudentInterventions } from '@/lib/intelligence/intervention-engine';
+import { analyzeStandardsMastery } from '@/lib/intelligence/standards-mastery-engine';
+import {
+  draftParentCommunication,
+  type ParentCommunicationPurpose,
+} from '@/lib/ai/parent-communication';
 import type { Insight } from '@/lib/intelligence/insight-types';
 
 export interface AgentToolInput {
@@ -9,6 +15,20 @@ export interface AgentToolInput {
   schoolId: string;
   userId: string;
   payload: Record<string, unknown>;
+}
+
+const PARENT_PURPOSES: ReadonlySet<ParentCommunicationPurpose> = new Set([
+  'attendance',
+  'missing_work',
+  'risk',
+  'integrity',
+  'positive_update',
+]);
+
+function coercePurpose(value: unknown): ParentCommunicationPurpose {
+  return typeof value === 'string' && PARENT_PURPOSES.has(value as ParentCommunicationPurpose)
+    ? (value as ParentCommunicationPurpose)
+    : 'risk';
 }
 
 export async function runAgentTool(input: AgentToolInput): Promise<unknown> {
@@ -31,6 +51,38 @@ export async function runAgentTool(input: AgentToolInput): Promise<unknown> {
         schoolId: input.schoolId,
         studentId: input.payload.studentId,
         computedBy: input.userId,
+      });
+    }
+
+    case 'intervention_recommendations': {
+      if (typeof input.payload.studentId !== 'string') {
+        throw new Error('intervention_recommendations requires studentId');
+      }
+      return recommendStudentInterventions({
+        schoolId: input.schoolId,
+        studentId: input.payload.studentId,
+        computedBy: input.userId,
+      });
+    }
+
+    case 'standards_mastery':
+      return analyzeStandardsMastery({
+        schoolId: input.schoolId,
+        studentId:
+          typeof input.payload.studentId === 'string' ? input.payload.studentId : undefined,
+        courseId:
+          typeof input.payload.courseId === 'string' ? input.payload.courseId : undefined,
+      });
+
+    case 'parent_communication_draft': {
+      if (typeof input.payload.studentId !== 'string') {
+        throw new Error('parent_communication_draft requires studentId');
+      }
+      return draftParentCommunication({
+        schoolId: input.schoolId,
+        teacherId: input.userId,
+        studentId: input.payload.studentId,
+        purpose: coercePurpose(input.payload.purpose),
       });
     }
 
