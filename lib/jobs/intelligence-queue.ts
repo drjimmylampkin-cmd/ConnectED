@@ -25,8 +25,22 @@ export interface IntelligenceJobPayload {
 
 export const INTELLIGENCE_QUEUE_NAME = 'intelligence';
 
+interface JobLike {
+  id?: string;
+  name: string;
+  progress: unknown;
+  attemptsMade: number;
+  failedReason?: string;
+  returnvalue: unknown;
+  timestamp: number;
+  processedOn?: number;
+  finishedOn?: number;
+  getState(): Promise<string>;
+}
+
 interface QueueLike {
   add(name: string, data: unknown, opts?: unknown): Promise<{ id?: string; name: string }>;
+  getJob(jobId: string): Promise<JobLike | undefined>;
 }
 
 class MockIntelligenceQueue implements QueueLike {
@@ -35,6 +49,9 @@ class MockIntelligenceQueue implements QueueLike {
       console.debug(`[queue:${INTELLIGENCE_QUEUE_NAME}] add "${name}"`, data);
     }
     return { id: crypto.randomUUID(), name };
+  }
+  async getJob(_jobId: string): Promise<JobLike | undefined> {
+    return undefined;
   }
 }
 

@@ -163,10 +163,10 @@ export const CAPABILITY_REGISTRY: CapabilityContract[] = [
   {
     key: 'intelligence.jobs',
     category: 'job',
-    title: 'Intelligence Job Enqueue',
-    description: 'Enqueues background intelligence jobs via the BullMQ intelligence queue.',
+    title: 'Intelligence Job Enqueue + Status',
+    description: 'Enqueues background intelligence jobs and reports per-job status from the BullMQ intelligence queue.',
     status: 'implemented',
-    routes: ['/api/intelligence/jobs'],
+    routes: ['/api/intelligence/jobs', '/api/intelligence/jobs/:jobId'],
     modules: ['lib/jobs/intelligence-queue.ts', 'lib/jobs/workers/intelligence.worker.ts'],
     requiredPermissions: [{ resource: 'analytics', action: 'read', scope: 'school' }],
     tenantScoped: true,

@@ -13,8 +13,12 @@
 
 import '@/lib/env';                 // validate env vars before anything else
 import { logger } from '@/lib/logger';
-import { startWebhookWorker, type WebhookWorker } from '@/lib/jobs/workers/webhook.worker';
-import { startIntelligenceWorker, type IntelligenceWorker } from '@/lib/jobs/workers/intelligence.worker';
+import {
+  startWebhookWorker,
+  startIntelligenceWorker,
+  type WebhookWorker,
+  type IntelligenceWorker,
+} from '@/lib/jobs/workers';
 
 interface WorkerHandle {
   close(): Promise<void>;
