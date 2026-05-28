@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     if (!district) return NextResponse.json(err('No district context'), { status: 400 });
 
     await writeAuditLog({
-      schoolId: session.schoolId ?? '',
+      schoolId: session.schoolId ?? null,
       actorId: session.sub,
       resource: 'district_dashboard',
       action: 'read',
