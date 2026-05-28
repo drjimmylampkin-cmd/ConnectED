@@ -3,89 +3,99 @@
  * POST /api/courses/[id]/enrollments  — enroll a student (admin)
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireSession } from '@/lib/auth/session';
-import { assertCan } from '@/lib/rbac/check';
-import { ok, created, notFound, conflict, handleError } from '@/lib/api/response';
-import { parseBody } from '@/lib/api/validate';
-import { getCourseById } from '@/lib/data/courses';
+import { db } from '@/lib/db';
+import { ok, created, err, handleError } from '@/lib/api/response';
+import { guardRoute } from '@/lib/api/route-guard';
 
-interface Enrollment {
-  id: string; studentId: string; courseId: string; termId: string;
-  status: 'ACTIVE' | 'DROPPED' | 'COMPLETED' | 'WAITLISTED';
-  enrolledAt: string; finalGrade: number | null; letterGrade: string | null;
-  student: { id: string; firstName: string; lastName: string; email: string };
-}
+export const runtime = 'nodejs';
 
-// In-memory store (mirrors seed data)
-const ENROLLMENTS: Enrollment[] = [
-  {
-    id: crypto.randomUUID(),
-    studentId: '00000000-0000-0000-0000-000000000001',
-    courseId:  '00000000-0000-0000-0000-000000000031',
-    termId:    '00000000-0000-0000-0000-000000000088',
-    status: 'ACTIVE', enrolledAt: '2025-08-25T00:00:00.000Z',
-    finalGrade: null, letterGrade: null,
-    student: { id: '00000000-0000-0000-0000-000000000001', firstName: 'Jordan', lastName: 'Williams', email: 'student@cps.edu' },
-  },
-  {
-    id: crypto.randomUUID(),
-    studentId: '00000000-0000-0000-0000-000000000005',
-    courseId:  '00000000-0000-0000-0000-000000000031',
-    termId:    '00000000-0000-0000-0000-000000000088',
-    status: 'ACTIVE', enrolledAt: '2025-08-25T00:00:00.000Z',
-    finalGrade: null, letterGrade: null,
-    student: { id: '00000000-0000-0000-0000-000000000005', firstName: 'Amara', lastName: 'Johnson', email: 'student2@cps.edu' },
-  },
-];
+const paramsSchema = z.object({ id: z.string().uuid() });
 
 const enrollSchema = z.object({
   studentId: z.string().uuid(),
-  termId:    z.string().uuid().optional(),
+  termId: z.string().uuid().optional(),
 });
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
-  return handleError(async () => {
-    const session = await requireSession();
-    assertCan(session, 'course', 'read', 'school');
-
-    const { id } = await params;
-    if (!getCourseById(id)) return notFound('Course');
-
-    const enrolled = ENROLLMENTS.filter(e => e.courseId === id && e.status === 'ACTIVE');
-    return ok({ enrollments: enrolled, total: enrolled.length });
+async function assertCourseInSchool(courseId: string, schoolId: string) {
+  return db.course.findFirst({
+    where: { id: courseId, schoolId },
+    select: { id: true, termId: true },
   });
 }
 
-export async function POST(req: NextRequest, { params }: Ctx) {
+export async function GET(request: NextRequest, { params }: Ctx) {
   return handleError(async () => {
-    const session = await requireSession();
-    assertCan(session, 'course', 'write', 'school');
+    const guarded = await guardRoute(request, {
+      resource: 'enrollment',
+      action: 'read',
+      scope: 'school',
+      requireSchool: true,
+    });
 
-    const { id }   = await params;
-    const course   = getCourseById(id);
-    if (!course) return notFound('Course');
+    if (!guarded.ok) return guarded.response;
 
-    const body     = await parseBody(req, enrollSchema);
-    const existing = ENROLLMENTS.find(e => e.studentId === body.studentId && e.courseId === id && e.status === 'ACTIVE');
-    if (existing)  return conflict('Student is already enrolled');
+    const { id } = paramsSchema.parse(await params);
+    const course = await assertCourseInSchool(id, guarded.ctx.schoolId);
+    if (!course) return NextResponse.json(err('Course not found'), { status: 404 });
 
-    const enrollment: Enrollment = {
-      id:          crypto.randomUUID(),
-      studentId:   body.studentId,
-      courseId:    id,
-      termId:      body.termId ?? course.termId,
-      status:      'ACTIVE',
-      enrolledAt:  new Date().toISOString(),
-      finalGrade:  null,
-      letterGrade: null,
-      student:     { id: body.studentId, firstName: 'Unknown', lastName: 'Student', email: '' },
-    };
+    const enrollments = await db.enrollment.findMany({
+      where: { courseId: id, status: 'ACTIVE' },
+      include: {
+        student: {
+          select: {
+            userId: true,
+            user: { select: { id: true, firstName: true, lastName: true, email: true } },
+          },
+        },
+      },
+    });
 
-    ENROLLMENTS.push(enrollment);
+    return ok({ enrollments, total: enrollments.length });
+  });
+}
+
+export async function POST(request: NextRequest, { params }: Ctx) {
+  return handleError(async () => {
+    const guarded = await guardRoute(request, {
+      resource: 'enrollment',
+      action: 'write',
+      scope: 'school',
+      requireSchool: true,
+    });
+
+    if (!guarded.ok) return guarded.response;
+
+    const { id } = paramsSchema.parse(await params);
+    const course = await assertCourseInSchool(id, guarded.ctx.schoolId);
+    if (!course) return NextResponse.json(err('Course not found'), { status: 404 });
+
+    const body = enrollSchema.parse(await request.json());
+
+    const termId = body.termId ?? course.termId;
+    if (!termId) {
+      return NextResponse.json(err('Course has no term and no termId supplied'), { status: 400 });
+    }
+
+    const existing = await db.enrollment.findFirst({
+      where: { courseId: id, studentId: body.studentId, status: 'ACTIVE' },
+    });
+    if (existing) {
+      return NextResponse.json(err('Student is already enrolled'), { status: 409 });
+    }
+
+    const enrollment = await db.enrollment.create({
+      data: {
+        courseId: id,
+        studentId: body.studentId,
+        termId,
+        status: 'ACTIVE',
+      },
+    });
+
     return created(enrollment);
   });
 }

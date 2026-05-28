@@ -1,28 +1,38 @@
 /**
- * GET  /api/courses/[id]/assignments   — list published assignments
+ * GET  /api/courses/[id]/assignments   — list assignments for a course
  * POST /api/courses/[id]/assignments   — create assignment (teacher/admin)
  */
 
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireSession } from '@/lib/auth/session';
-import { assertCan } from '@/lib/rbac/check';
-import { ok, created, notFound, handleError } from '@/lib/api/response';
-import { parseBody } from '@/lib/api/validate';
-import { getCourseById } from '@/lib/data/courses';
-import { ASSIGNMENTS, getAssignmentsByCourse, type Assignment, type AssignmentType } from '@/lib/data/assessments';
+import { db } from '@/lib/db';
+import { ok, created, err, handleError } from '@/lib/api/response';
+import { guardRoute } from '@/lib/api/route-guard';
 
-const TYPES = ['HOMEWORK','QUIZ','TEST','PROJECT','LAB','DISCUSSION','ESSAY','EXTRA_CREDIT'] as const;
+export const runtime = 'nodejs';
+
+const TYPES = [
+  'HOMEWORK',
+  'QUIZ',
+  'TEST',
+  'PROJECT',
+  'LAB',
+  'DISCUSSION',
+  'ESSAY',
+  'EXTRA_CREDIT',
+] as const;
+
+const paramsSchema = z.object({ id: z.string().uuid() });
 
 const createSchema = z.object({
-  title:          z.string().min(1).max(256),
-  description:    z.string().max(5000).optional(),
-  type:           z.enum(TYPES),
-  category:       z.string().default('classwork'),
+  title: z.string().min(1).max(256),
+  description: z.string().max(5000).optional(),
+  type: z.enum(TYPES),
+  category: z.string().default('classwork'),
   pointsPossible: z.number().min(0).max(1000),
-  weight:         z.number().min(0).max(10).default(1.0),
-  dueAt:          z.string().datetime().nullable().optional(),
-  availableFrom:  z.string().datetime().nullable().optional(),
+  weight: z.number().min(0).max(10).default(1.0),
+  dueAt: z.string().datetime().nullable().optional(),
+  availableFrom: z.string().datetime().nullable().optional(),
   allowLateSubmit: z.boolean().default(true),
   latePenaltyPct: z.number().min(0).max(100).default(0),
   submissionType: z.string().default('online_text'),
@@ -30,45 +40,72 @@ const createSchema = z.object({
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(_req: NextRequest, { params }: Ctx) {
-  return handleError(async () => {
-    await requireSession();
-    const { id } = await params;
-    if (!getCourseById(id)) return notFound('Course');
-    return ok(getAssignmentsByCourse(id));
+async function assertCourseInSchool(courseId: string, schoolId: string) {
+  return db.course.findFirst({
+    where: { id: courseId, schoolId },
+    select: { id: true },
   });
 }
 
-export async function POST(req: NextRequest, { params }: Ctx) {
+export async function GET(request: NextRequest, { params }: Ctx) {
   return handleError(async () => {
-    const session = await requireSession();
-    assertCan(session, 'assignment', 'write', 'school');
+    const guarded = await guardRoute(request, {
+      resource: 'assignment',
+      action: 'read',
+      scope: 'school',
+      requireSchool: true,
+    });
 
-    const { id }  = await params;
-    if (!getCourseById(id)) return notFound('Course');
+    if (!guarded.ok) return guarded.response;
 
-    const body    = await parseBody(req, createSchema);
-    const assignment: Assignment = {
-      id:             crypto.randomUUID(),
-      courseId:       id,
-      title:          body.title,
-      description:    body.description ?? null,
-      type:           body.type as AssignmentType,
-      category:       body.category ?? 'classwork',
-      pointsPossible: body.pointsPossible,
-      weight:         body.weight ?? 1.0,
-      dueAt:          body.dueAt ?? null,
-      availableFrom:  body.availableFrom ?? null,
-      lockAt:         null,
-      allowLateSubmit: body.allowLateSubmit ?? true,
-      latePenaltyPct: body.latePenaltyPct ?? 0,
-      submissionType: body.submissionType ?? 'online_text',
-      isPublished:    false,
-      createdAt:      new Date().toISOString(),
-      updatedAt:      new Date().toISOString(),
-    };
+    const { id } = paramsSchema.parse(await params);
+    const course = await assertCourseInSchool(id, guarded.ctx.schoolId);
+    if (!course) return NextResponse.json(err('Course not found'), { status: 404 });
 
-    ASSIGNMENTS.push(assignment);
+    const assignments = await db.assignment.findMany({
+      where: { courseId: id },
+      orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return ok(assignments);
+  });
+}
+
+export async function POST(request: NextRequest, { params }: Ctx) {
+  return handleError(async () => {
+    const guarded = await guardRoute(request, {
+      resource: 'assignment',
+      action: 'write',
+      scope: 'school',
+      requireSchool: true,
+    });
+
+    if (!guarded.ok) return guarded.response;
+
+    const { id } = paramsSchema.parse(await params);
+    const course = await assertCourseInSchool(id, guarded.ctx.schoolId);
+    if (!course) return NextResponse.json(err('Course not found'), { status: 404 });
+
+    const body = createSchema.parse(await request.json());
+
+    const assignment = await db.assignment.create({
+      data: {
+        courseId: id,
+        title: body.title,
+        description: body.description ?? null,
+        type: body.type,
+        category: body.category,
+        pointsPossible: body.pointsPossible,
+        weight: body.weight,
+        dueAt: body.dueAt ? new Date(body.dueAt) : null,
+        availableFrom: body.availableFrom ? new Date(body.availableFrom) : null,
+        allowLateSubmit: body.allowLateSubmit,
+        latePenaltyPct: body.latePenaltyPct,
+        submissionType: body.submissionType,
+        isPublished: false,
+      },
+    });
+
     return created(assignment);
   });
 }

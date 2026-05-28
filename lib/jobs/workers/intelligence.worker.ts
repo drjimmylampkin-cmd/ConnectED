@@ -10,6 +10,8 @@ import { logger } from '@/lib/logger';
 import { runBusinessIntelligenceEngine } from '@/lib/intelligence/business-engine';
 import { runAcademicIntelligenceEngine } from '@/lib/intelligence/academic-engine';
 import { computeStudentRisk } from '@/lib/intelligence/risk-engine';
+import { recommendStudentInterventions } from '@/lib/intelligence/intervention-engine';
+import { analyzeStandardsMastery } from '@/lib/intelligence/standards-mastery-engine';
 import { runAgent } from '@/lib/ai/agent-orchestrator';
 import type { AgentKey } from '@/lib/ai/agent-registry';
 import {
@@ -54,6 +56,26 @@ async function handle(job: IntelligenceJob): Promise<unknown> {
         userId: job.data.userId,
         goal: job.data.goal,
         payload: job.data.payload ?? {},
+      });
+
+    case 'intervention-recommendations':
+      if (!job.data.studentId) {
+        throw new Error('intervention-recommendations requires studentId');
+      }
+      if (!job.data.userId) {
+        throw new Error('intervention-recommendations requires userId');
+      }
+      return recommendStudentInterventions({
+        schoolId: job.data.schoolId,
+        studentId: job.data.studentId,
+        computedBy: job.data.userId,
+      });
+
+    case 'standards-mastery':
+      return analyzeStandardsMastery({
+        schoolId: job.data.schoolId,
+        studentId: job.data.studentId,
+        courseId: job.data.courseId,
       });
 
     default:

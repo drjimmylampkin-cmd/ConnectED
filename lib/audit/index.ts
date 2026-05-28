@@ -22,7 +22,8 @@
 import { logger } from '@/lib/logger';
 
 export interface AuditWriteInput {
-  schoolId: string;
+  /** Nullable for cross-tenant actions (e.g. super-admin district view). */
+  schoolId: string | null;
   actorId?: string | null;
   targetId?: string | null;
   resource: string;

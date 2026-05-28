@@ -11,7 +11,9 @@ export type IntelligenceJobName =
   | 'business-intelligence'
   | 'academic-intelligence'
   | 'student-risk'
-  | 'agent-run';
+  | 'agent-run'
+  | 'intervention-recommendations'
+  | 'standards-mastery';
 
 export interface IntelligenceJobPayload {
   schoolId: string;
