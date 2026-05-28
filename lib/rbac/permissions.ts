@@ -235,6 +235,12 @@ const FAMILY = {
   writeSchool:   p('family', 'write', 'school'),
 };
 
+const UPLOAD = {
+  readSchool:    p('upload', 'read',   'school'),
+  writeSchool:   p('upload', 'write',  'school'),
+  deleteSchool:  p('upload', 'delete', 'school'),
+};
+
 // ─── role → permission map ────────────────────────────────────────────────────
 
 export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
@@ -271,6 +277,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     ...Object.values(SESSION),
     ...Object.values(PERMISSION),
     ...Object.values(FAMILY),
+    ...Object.values(UPLOAD),
   ],
 
   school_admin: [
@@ -306,6 +313,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     SESSION.readSchool, SESSION.deleteSchool,
     PERMISSION.readSchool,
     FAMILY.readSchool, FAMILY.writeSchool,
+    UPLOAD.readSchool, UPLOAD.writeSchool, UPLOAD.deleteSchool,
   ],
 
   teacher: [
@@ -332,6 +340,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     RISK.readSchool,
     PROFILE.readOwn, PROFILE.writeOwn,
     ENROLLMENT.readSchool,
+    UPLOAD.readSchool, UPLOAD.writeSchool,
   ],
 
   student: [
@@ -358,6 +367,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     PROFILE.readOwn, PROFILE.writeOwn,
     ENROLLMENT.readOwn,
     SESSION.readOwn, SESSION.writeOwn,
+    UPLOAD.writeSchool,
   ],
 
   parent: [
@@ -397,6 +407,7 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     PROFILE.readSchool,
     ENROLLMENT.readSchool,
     FAMILY.readSchool,
+    UPLOAD.readSchool,
   ],
 
   guest: [

@@ -47,6 +47,9 @@ model School {
   mtssInterventions     MTSSIntervention[]
   intelligenceSnapshots IntelligenceSnapshot[]
   insightCards          InsightCard[]
+  uploadedFiles         UploadedFile[]
+  aiRuns                AIRun[]
+  aiAgents              AIAgent[]
 
   @@index([slug])
   @@map("schools")
@@ -136,6 +139,8 @@ model User {
   counselees                StudentProfile[]   @relation("CounselorCaseload")
   behaviorIncidentsReported BehaviorIncident[] @relation("IncidentReporter")
   mtssInterventionsOwned    MTSSIntervention[] @relation("InterventionOwner")
+  uploadedFiles             UploadedFile[]
+  aiRuns                    AIRun[]
 
   @@index([email])
   @@index([isActive])
@@ -1566,6 +1571,9 @@ model UploadedFile {
   isDeleted       Boolean  @default(false)
   createdAt       DateTime @default(now())
 
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  uploader User   @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
   @@index([schoolId, createdAt])
   @@index([uploadedBy, createdAt])
   @@map("uploaded_files")
@@ -1639,6 +1647,9 @@ model AIRun {
   startedAt   DateTime  @default(now())
   completedAt DateTime?
 
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
   @@index([schoolId, userId, mode, startedAt])
   @@index([status])
   @@map("ai_runs")
@@ -1657,7 +1668,8 @@ model AIAgent {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  runs AIAgentRun[]
+  school School?      @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  runs   AIAgentRun[]
 
   @@unique([schoolId, key])
   @@index([schoolId, category, enabled])
