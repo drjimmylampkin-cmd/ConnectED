@@ -74,6 +74,7 @@ export async function POST(request: NextRequest) {
           sourceType: 'llm',
           provider: response.provider,
           model: response.model,
+          degraded: response.degraded,
           mode: 'risk_summary',
         },
       });

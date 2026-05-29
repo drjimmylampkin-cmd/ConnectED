@@ -21,6 +21,13 @@ export interface AIProviderResponse<T> {
   rawText: string;
   tokenUsage?: { input?: number; output?: number; total?: number };
   attempts: number;
+  /**
+   * True when the primary provider failed and a later provider in the
+   * fallback chain produced this response. Surfaced through AIRun
+   * provenance so operators can see when AI output came from a
+   * non-preferred provider.
+   */
+  degraded: boolean;
 }
 
 export class AIProviderUnavailableError extends Error {
@@ -61,7 +68,7 @@ async function retry<T>(fn: (attempt: number) => Promise<T>, maxAttempts: number
   throw new AIProviderUnavailableError(`${provider} failed after ${maxAttempts} attempts`, lastError);
 }
 
-async function callAnthropic(request: AIProviderRequest): Promise<Omit<AIProviderResponse<string>, 'output'>> {
+async function callAnthropic(request: AIProviderRequest): Promise<Omit<AIProviderResponse<string>, 'output' | 'degraded'>> {
   if (!process.env.ANTHROPIC_API_KEY) throw new AIProviderUnavailableError('Anthropic is not configured: set ANTHROPIC_API_KEY');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -84,7 +91,7 @@ async function callAnthropic(request: AIProviderRequest): Promise<Omit<AIProvide
   };
 }
 
-async function callOpenAI(request: AIProviderRequest): Promise<Omit<AIProviderResponse<string>, 'output'>> {
+async function callOpenAI(request: AIProviderRequest): Promise<Omit<AIProviderResponse<string>, 'output' | 'degraded'>> {
   if (!process.env.OPENAI_API_KEY) throw new AIProviderUnavailableError('OpenAI fallback is not configured: set OPENAI_API_KEY');
   const { default: OpenAI } = await import('openai');
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -110,17 +117,19 @@ async function callOpenAI(request: AIProviderRequest): Promise<Omit<AIProviderRe
 }
 
 export async function generateValidatedJson<T>(request: AIProviderRequest, schema: z.ZodSchema<T>): Promise<AIProviderResponse<T>> {
-  const providers: Array<() => Promise<Omit<AIProviderResponse<string>, 'output'>>> = [
+  const providers: Array<() => Promise<Omit<AIProviderResponse<string>, 'output' | 'degraded'>>> = [
     () => callAnthropic(request),
     () => callOpenAI(request),
   ];
   const failures: string[] = [];
-  for (const provider of providers) {
+  for (let i = 0; i < providers.length; i++) {
+    const provider = providers[i];
     try {
       const response = await provider();
       const output = parseProviderJson(response.rawText, schema);
-      logger.info('AI provider response validated', { provider: response.provider, model: response.model, mode: request.mode, attempts: response.attempts });
-      return { ...response, output };
+      const degraded = i > 0;
+      logger.info('AI provider response validated', { provider: response.provider, model: response.model, mode: request.mode, attempts: response.attempts, degraded });
+      return { ...response, output, degraded };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       failures.push(message);

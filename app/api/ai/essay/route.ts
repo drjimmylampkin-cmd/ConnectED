@@ -89,6 +89,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           sourceType: 'llm',
           provider: response.provider,
           model: response.model,
+          degraded: response.degraded,
           mode: 'essay_feedback',
           conversationId: conversation.id,
         },

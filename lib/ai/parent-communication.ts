@@ -144,6 +144,7 @@ export async function draftParentCommunication(input: {
         sourceType: 'llm',
         provider: response.provider,
         model: response.model,
+        degraded: response.degraded,
         mode: 'parent_communication',
       },
     });

@@ -54,4 +54,14 @@ describe('webhook dispatch is DB-backed', () => {
     expect(routeSource).toMatch(/INTERNAL_WEBHOOK_SECRET/);
     expect(routeSource).toMatch(/process\.env\.NODE_ENV\s*===\s*'production'/);
   });
+
+  it('persists a WebhookDelivery row per attempt with outcome', () => {
+    expect(helperSource).toMatch(/db\.webhookDelivery\.create/);
+    expect(helperSource).toMatch(/db\.webhookDelivery\.update/);
+    expect(helperSource).toMatch(/status:\s*['"]pending['"]/);
+    // delivered/failed outcome and deliveredAt are written on completion
+    expect(helperSource).toMatch(/['"]delivered['"]/);
+    expect(helperSource).toMatch(/['"]failed['"]/);
+    expect(helperSource).toMatch(/deliveredAt/);
+  });
 });
