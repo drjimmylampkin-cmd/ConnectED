@@ -21,7 +21,10 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return ok(getMockStudentProfileDashboard(targetStudentId));
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+      return ok(getMockStudentProfileDashboard(targetStudentId));
+    }
+    return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

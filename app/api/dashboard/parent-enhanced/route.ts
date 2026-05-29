@@ -18,7 +18,10 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get('studentId') ?? session.sub;
 
-    return ok(getMockParentDashboardEnhanced(studentId));
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+      return ok(getMockParentDashboardEnhanced(studentId));
+    }
+    return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

@@ -8,6 +8,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { track } from '@/lib/analytics/track';
 import { assertAIConfigured, generateValidatedJson } from '@/lib/ai/provider';
 import { essayFeedbackSchema } from '@/lib/ai/json-schema';
+import { createAIRun, completeAIRun, failAIRun } from '@/lib/ai/run-log';
 import { db } from '@/lib/db';
 
 const bodySchema = z.object({
@@ -49,27 +50,55 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { sourceId: submission.id, sourceType: 'submission', title: 'Student essay submission', excerpt: submission.body.slice(0, 5000) },
     ];
 
-    const response = await generateValidatedJson({
+    const run = await createAIRun({
+      schoolId: session.schoolId,
+      userId: session.sub,
       mode: 'essay_feedback',
-      maxTokens: 2200,
-      system: 'You are a ConnectED essay feedback coach. Use only assignment, rubric, template, and submission context. Return strict JSON only. Do not assign grades. Do not make plagiarism or AI-use claims.',
-      prompt: `Return essay feedback using only these sources. Cite source IDs.\n\n${sources.map((source, index) => `[${index + 1}] ${source.sourceType}:${source.sourceId} ${source.title}\n${source.excerpt}`).join('\n\n')}`,
-      metadata: { userId: session.sub, schoolId: session.schoolId, submissionId: submission.id },
-    }, essayFeedbackSchema);
-
-    const conversation = await db.aIConversation.create({
-      data: {
-        userId: session.sub,
-        schoolId: session.schoolId,
-        mode: 'essay_feedback',
-        context: { submissionId: submission.id, assignmentId: submission.assignmentId, retrievedSources: sources, provider: response.provider, model: response.model },
-        messages: [{ role: 'assistant', content: response.output, ts: new Date().toISOString() }],
-        tokenCount: response.tokenUsage?.total ?? 0,
-      },
+      input: { submissionId: submission.id, sources },
     });
 
-    await db.submission.update({ where: { id: submission.id }, data: { aiGradeSuggestion: { type: 'essay_feedback', conversationId: conversation.id, feedback: response.output } } });
-    track('ai.essay_feedback', session.sub, session.schoolId, { submissionId: submission.id, conversationId: conversation.id });
-    return ok({ ...response.output, conversationId: conversation.id, provider: response.provider, model: response.model });
+    try {
+      const response = await generateValidatedJson({
+        mode: 'essay_feedback',
+        maxTokens: 2200,
+        system: 'You are a ConnectED essay feedback coach. Use only assignment, rubric, template, and submission context. Return strict JSON only. Do not assign grades. Do not make plagiarism or AI-use claims.',
+        prompt: `Return essay feedback using only these sources. Cite source IDs.\n\n${sources.map((source, index) => `[${index + 1}] ${source.sourceType}:${source.sourceId} ${source.title}\n${source.excerpt}`).join('\n\n')}`,
+        metadata: { userId: session.sub, schoolId: session.schoolId, submissionId: submission.id },
+      }, essayFeedbackSchema);
+
+      const conversation = await db.aIConversation.create({
+        data: {
+          userId: session.sub,
+          schoolId: session.schoolId,
+          mode: 'essay_feedback',
+          context: { submissionId: submission.id, assignmentId: submission.assignmentId, retrievedSources: sources, provider: response.provider, model: response.model },
+          messages: [{ role: 'assistant', content: response.output, ts: new Date().toISOString() }],
+          tokenCount: response.tokenUsage?.total ?? 0,
+        },
+      });
+
+      await db.submission.update({ where: { id: submission.id }, data: { aiGradeSuggestion: { type: 'essay_feedback', conversationId: conversation.id, feedback: response.output } } });
+
+      await completeAIRun({
+        id: run.id,
+        provider: response.provider,
+        model: response.model,
+        output: response.output,
+        tokenUsage: response.tokenUsage ?? {},
+        provenance: {
+          sourceType: 'llm',
+          provider: response.provider,
+          model: response.model,
+          mode: 'essay_feedback',
+          conversationId: conversation.id,
+        },
+      });
+
+      track('ai.essay_feedback', session.sub, session.schoolId, { submissionId: submission.id, conversationId: conversation.id });
+      return ok({ ...response.output, conversationId: conversation.id, provider: response.provider, model: response.model });
+    } catch (error) {
+      await failAIRun({ id: run.id, error });
+      throw error;
+    }
   });
 }

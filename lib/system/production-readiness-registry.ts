@@ -1,0 +1,319 @@
+/**
+ * Production readiness registry — names each readiness category the team
+ * scores ConnectED against (mirrors the rubric in docs/ and the attached
+ * checklist) and records evidence, gaps, and a coarse 0–10 score per
+ * check.
+ *
+ * Statuses are honest reflections of branch reality, not aspirations.
+ * When evidence is added (passing tests, shipped routes, runbooks),
+ * raise the score and flip the status here in the same commit so the
+ * snapshot exposed by GET /api/system/production-readiness stays true.
+ */
+
+export type ReadinessStatus = 'pass' | 'partial' | 'fail' | 'not_applicable';
+
+export type ReadinessCategory =
+  | 'architecture'
+  | 'security'
+  | 'infrastructure'
+  | 'database'
+  | 'apis'
+  | 'application_quality'
+  | 'testing'
+  | 'observability'
+  | 'reliability'
+  | 'cicd'
+  | 'operations'
+  | 'ai'
+  | 'legal_business';
+
+export interface ReadinessCheck {
+  key: string;
+  category: ReadinessCategory;
+  label: string;
+  status: ReadinessStatus;
+  score: number;
+  maxScore: number;
+  evidence: string[];
+  gaps: string[];
+  requiredForProduction: boolean;
+}
+
+export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
+  {
+    key: 'security.rbac',
+    category: 'security',
+    label: 'RBAC implemented and enforced',
+    status: 'partial',
+    score: 8,
+    maxScore: 10,
+    evidence: [
+      'Role/Permission/UserRole schema present',
+      'guardRoute() centralises session + tenant + RBAC + rate limit',
+      'tests/intelligence/rbac-domain-consistency.test.ts asserts every domain rbacResource has at least one permission',
+      'tests/api/no-tenant-fallback.test.ts blocks sentinel-UUID tenant fallbacks',
+    ],
+    gaps: [
+      'No end-to-end RBAC permission-matrix test per route',
+      'Many routes still use getSession()+early-return rather than guardRoute()',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'apis.no_mock_storage',
+    category: 'apis',
+    label: 'Production APIs do not use in-memory mock storage',
+    status: 'pass',
+    score: 10,
+    maxScore: 10,
+    evidence: [
+      'Course detail/units/content/assignments/enrollments and submissions routes migrated to Prisma',
+      'tests/api/no-in-memory-api-routes.test.ts fails CI on any @/lib/data import from app/api',
+      'lib/api/api-registry.ts catalogues real vs partial vs deprecated routes',
+    ],
+    gaps: [],
+    requiredForProduction: true,
+  },
+  {
+    key: 'apis.tenant_isolation',
+    category: 'apis',
+    label: 'No hardcoded tenant fallback UUIDs in production routes',
+    status: 'pass',
+    score: 10,
+    maxScore: 10,
+    evidence: [
+      'Admin integrations routes now require session.schoolId',
+      'dashboard/district passes null (not empty string) to AuditWriteInput',
+      'tests/api/no-tenant-fallback.test.ts blocks sentinel-UUID + unsafe ?? fallbacks',
+    ],
+    gaps: [],
+    requiredForProduction: true,
+  },
+  {
+    key: 'application_quality.demo_gating',
+    category: 'application_quality',
+    label: 'Mock/demo fallback paths require explicit demo-mode opt-in',
+    status: 'partial',
+    score: 7,
+    maxScore: 10,
+    evidence: [
+      'Dashboard routes gate getMock* responses on NEXT_PUBLIC_DEMO_MODE === "true"',
+      'In production, dashboards without a real implementation return 503 instead of silent mock data',
+      'tests/api/no-silent-demo-fallback.test.ts pins this invariant',
+    ],
+    gaps: [
+      'Dashboards without a real implementation still need their real engines',
+      'No staging environment proof that gate works in deployed builds',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'apis.upload_persistence',
+    category: 'apis',
+    label: 'Uploads write retrievable bytes through a real storage adapter',
+    status: 'pass',
+    score: 10,
+    maxScore: 10,
+    evidence: [
+      'app/api/uploads/route.ts delegates to getStorageAdapter() + storage.put',
+      'UploadedFile row records provider, key, and download URL',
+      'GET /api/uploads/[id] reads from UploadedFile',
+      'tests/api/uploads-persistence.test.ts pins this',
+    ],
+    gaps: [],
+    requiredForProduction: true,
+  },
+  {
+    key: 'apis.webhook_dispatch',
+    category: 'apis',
+    label: 'Webhook dispatch is DB-backed (no hardcoded subscriber array)',
+    status: 'partial',
+    score: 8,
+    maxScore: 10,
+    evidence: [
+      'app/api/webhooks/dispatch/route.ts reads from db.webhook via enqueueForEvent',
+      'INTERNAL_WEBHOOK_SECRET guard enforced in production',
+      'tests/api/webhook-dispatch-db-backed.test.ts pins this',
+    ],
+    gaps: [
+      'WebhookDelivery row persistence not yet wired in the worker',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'ai.deterministic_risk',
+    category: 'ai',
+    label: 'AI risk scoring is DB-backed and deterministic-first',
+    status: 'pass',
+    score: 10,
+    maxScore: 10,
+    evidence: [
+      '/api/ai/risk pulls signals via computeRiskSignals, scores via scoreRisk',
+      'Persists RiskScore with model version',
+      'Validates body with Zod and verifies school membership',
+      'tests/api/ai-risk-deterministic.test.ts pins this',
+    ],
+    gaps: [],
+    requiredForProduction: true,
+  },
+  {
+    key: 'ai.provenance',
+    category: 'ai',
+    label: 'AI output provenance persisted and exposed',
+    status: 'partial',
+    score: 7,
+    maxScore: 10,
+    evidence: [
+      'AIRun model persisted by tutor-engine and (via run-log helpers) by essay, risk-summary, and parent-communication libs',
+      'AI provider layer surfaces provider/model on every response',
+      'lib/ai/safety.ts requireProviderProvenance enforces provenance shape',
+      'tests/ai/ai-run-logging.test.ts pins per-route persistence',
+    ],
+    gaps: [
+      'Token-usage accounting not aggregated for cost reporting',
+      'Degraded/fallback path not yet surfaced through a dedicated flag',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'ai.governed_agents',
+    category: 'ai',
+    label: 'AI agents are tool-restricted and persisted',
+    status: 'partial',
+    score: 9,
+    maxScore: 10,
+    evidence: [
+      'lib/ai/agent-registry.ts declares allowedTools + autonomyDefault per agent',
+      'lib/ai/agent-orchestrator.ts persists AIAgentRun + AIAgentToolCall rows',
+      'tests/ai/agent-tools-consistency.test.ts pins registry <-> runAgentTool consistency',
+    ],
+    gaps: [
+      'Per-agent rate limiting not separated from per-user RBAC rate limit',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'ai.intervention_intelligence',
+    category: 'ai',
+    label: 'Intervention/standards-mastery engines are deterministic and queued',
+    status: 'partial',
+    score: 9,
+    maxScore: 10,
+    evidence: [
+      'lib/intelligence/intervention-engine.ts derives recommendations from deterministic risk factors',
+      'lib/intelligence/standards-mastery-engine.ts reads only StandardMastery rows',
+      'intelligence worker handles intervention-recommendations and standards-mastery jobs',
+    ],
+    gaps: [
+      'No progress monitoring loop closes the InterventionProgress feedback path automatically',
+    ],
+    requiredForProduction: false,
+  },
+  {
+    key: 'testing.regression_suite',
+    category: 'testing',
+    label: 'API regression suite covers in-memory, tenant, AI, upload, webhook patterns',
+    status: 'partial',
+    score: 7,
+    maxScore: 10,
+    evidence: [
+      '14 ai/api/system contract test files passing on this branch',
+      'Static-source guards prevent reintroduction of unsafe patterns',
+    ],
+    gaps: [
+      '7 pre-existing failing test files predate this branch (rbac/check, risk/score, crypto, ai-systems, auth-jwt, domain-access, production-hardening)',
+      'No end-to-end smoke beyond playwright placeholder',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'database.schema_breadth',
+    category: 'database',
+    label: 'Schema covers tenant, courses, assessments, integrity, AI, intelligence, billing-ready hooks',
+    status: 'partial',
+    score: 9,
+    maxScore: 10,
+    evidence: [
+      'Prisma schema includes Intervention, StandardMastery, AIRun, AIAgent*, IntelligenceSnapshot, WebhookDelivery, AuditLog',
+    ],
+    gaps: [
+      'No SaaS billing models (Plan/Subscription/Entitlement/Invoice) — deferred until commercial launch is confirmed',
+    ],
+    requiredForProduction: false,
+  },
+  {
+    key: 'observability.audit_logs',
+    category: 'observability',
+    label: 'Mutations write audit logs through a single helper',
+    status: 'partial',
+    score: 7,
+    maxScore: 10,
+    evidence: [
+      'lib/audit/writeAuditLog accepts nullable schoolId for cross-tenant super-admin reads',
+      'Course update/archive routes call writeAuditLog with before/after diff',
+    ],
+    gaps: [
+      'Not every mutation route writes audit logs',
+      'No log-shipper / SIEM target configured',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'reliability.workers',
+    category: 'reliability',
+    label: 'Long-running work runs in BullMQ workers with retry/backoff',
+    status: 'partial',
+    score: 8,
+    maxScore: 10,
+    evidence: [
+      'lib/jobs/queues.ts configures attempts + exponential backoff',
+      'Intelligence worker handles 6 job names',
+      'Webhook worker exists with retries',
+    ],
+    gaps: [
+      'No DLQ inspection route',
+      'Circuit-breaker around AI provider not implemented',
+    ],
+    requiredForProduction: true,
+  },
+  {
+    key: 'legal_business.saas_billing',
+    category: 'legal_business',
+    label: 'Billing and subscription lifecycle implemented',
+    status: 'fail',
+    score: 1,
+    maxScore: 10,
+    evidence: [
+      'School tenant model exists as billing anchor',
+    ],
+    gaps: [
+      'Missing SaaSPlan / SaaSSubscription / SaaSEntitlement / SaaSUsageEvent / SaaSInvoice',
+      'No billing provider integration',
+      'No tenant onboarding flow',
+    ],
+    requiredForProduction: false,
+  },
+];
+
+export interface ReadinessScore {
+  score: number;
+  maxScore: number;
+  percent: number;
+  productionReady: boolean;
+  blockingChecks: string[];
+}
+
+export function getReadinessScore(): ReadinessScore {
+  const score = PRODUCTION_READINESS_CHECKS.reduce((sum, item) => sum + item.score, 0);
+  const maxScore = PRODUCTION_READINESS_CHECKS.reduce((sum, item) => sum + item.maxScore, 0);
+  const required = PRODUCTION_READINESS_CHECKS.filter((item) => item.requiredForProduction);
+  const blocking = required.filter((item) => item.status !== 'pass');
+
+  return {
+    score,
+    maxScore,
+    percent: Math.round((score / maxScore) * 100),
+    productionReady: blocking.length === 0,
+    blockingChecks: blocking.map((item) => item.key),
+  };
+}

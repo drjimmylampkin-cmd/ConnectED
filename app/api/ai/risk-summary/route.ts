@@ -6,6 +6,7 @@ import { computeStudentRisk } from '@/lib/intelligence/risk-engine';
 import { assertAIConfigured, generateValidatedJson } from '@/lib/ai/provider';
 import { riskSummarySchema } from '@/lib/ai/json-schema';
 import { assertNoProductionDemoAI } from '@/lib/ai/safety';
+import { createAIRun, completeAIRun, failAIRun } from '@/lib/ai/run-log';
 
 export const runtime = 'nodejs';
 
@@ -39,27 +40,53 @@ export async function POST(request: NextRequest) {
     assertNoProductionDemoAI();
     assertAIConfigured();
 
-    const response = await generateValidatedJson(
-      {
-        mode: 'risk_summary',
-        maxTokens: 800,
-        system:
-          'You explain deterministic academic risk results to educators. Do not invent facts or new scores. Return strict JSON only. Include a caution that risk scores support, but do not replace, professional judgment.',
-        prompt: JSON.stringify(risk),
-        metadata: {
-          schoolId: guarded.ctx.schoolId,
-          userId: guarded.ctx.session.sub,
-          studentId: body.studentId,
-        },
-      },
-      riskSummarySchema,
-    );
-
-    return ok({
-      risk,
-      explanation: response.output,
-      provider: response.provider,
-      model: response.model,
+    const run = await createAIRun({
+      schoolId: guarded.ctx.schoolId,
+      userId: guarded.ctx.session.sub,
+      mode: 'risk_summary',
+      input: { studentId: body.studentId, risk },
     });
+
+    try {
+      const response = await generateValidatedJson(
+        {
+          mode: 'risk_summary',
+          maxTokens: 800,
+          system:
+            'You explain deterministic academic risk results to educators. Do not invent facts or new scores. Return strict JSON only. Include a caution that risk scores support, but do not replace, professional judgment.',
+          prompt: JSON.stringify(risk),
+          metadata: {
+            schoolId: guarded.ctx.schoolId,
+            userId: guarded.ctx.session.sub,
+            studentId: body.studentId,
+          },
+        },
+        riskSummarySchema,
+      );
+
+      await completeAIRun({
+        id: run.id,
+        provider: response.provider,
+        model: response.model,
+        output: response.output,
+        tokenUsage: response.tokenUsage ?? {},
+        provenance: {
+          sourceType: 'llm',
+          provider: response.provider,
+          model: response.model,
+          mode: 'risk_summary',
+        },
+      });
+
+      return ok({
+        risk,
+        explanation: response.output,
+        provider: response.provider,
+        model: response.model,
+      });
+    } catch (error) {
+      await failAIRun({ id: run.id, error });
+      throw error;
+    }
   });
 }

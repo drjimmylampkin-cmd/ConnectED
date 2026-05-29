@@ -14,7 +14,10 @@ export async function GET() {
     if (!hasRole(session, 'school_admin', 'super_admin')) {
       return NextResponse.json(err('Forbidden'), { status: 403 });
     }
-    return ok(getMockSchoolLeaderDashboard());
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+      return ok(getMockSchoolLeaderDashboard());
+    }
+    return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });
