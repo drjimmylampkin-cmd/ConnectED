@@ -111,6 +111,7 @@ export async function draftParentCommunication(input: {
     schoolId: input.schoolId,
     userId: input.teacherId,
     mode: 'parent_communication',
+    promptVersion: 'parent-communication-v1',
     input: runInput,
   });
 

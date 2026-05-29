@@ -80,4 +80,25 @@ describe('AI routes persist AIRun for auditing', () => {
     expect(content!).toMatch(/export\s+async\s+function\s+completeAIRun/);
     expect(content!).toMatch(/export\s+async\s+function\s+failAIRun/);
   });
+
+  it('createAIRun accepts a promptVersion and persists it under provenance', () => {
+    const content = readIfExists('lib/ai/run-log.ts');
+    expect(content).not.toBeNull();
+    expect(content!).toMatch(/promptVersion\?\s*:\s*string/);
+    expect(content!).toMatch(/promptVersion:\s*input\.promptVersion\s*\?\?\s*['"]unversioned['"]/);
+  });
+
+  it('each persisted AI surface records a promptVersion', () => {
+    const sources: Array<{ label: string; file: string; expected: RegExp }> = [
+      { label: 'tutor', file: 'lib/ai/tutor-engine.ts', expected: /promptVersion:\s*['"]tutor-v1['"]/ },
+      { label: 'essay', file: 'app/api/ai/essay/route.ts', expected: /promptVersion:\s*['"]essay-feedback-v1['"]/ },
+      { label: 'risk-summary', file: 'app/api/ai/risk-summary/route.ts', expected: /promptVersion:\s*['"]risk-summary-v1['"]/ },
+      { label: 'parent-communication', file: 'lib/ai/parent-communication.ts', expected: /promptVersion:\s*['"]parent-communication-v1['"]/ },
+    ];
+    for (const src of sources) {
+      const content = readIfExists(src.file);
+      expect(content, `${src.label}: ${src.file} not readable`).not.toBeNull();
+      expect(content!, `${src.label} must record a promptVersion`).toMatch(src.expected);
+    }
+  });
 });

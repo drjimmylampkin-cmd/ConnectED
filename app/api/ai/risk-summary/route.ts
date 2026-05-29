@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
       schoolId: guarded.ctx.schoolId,
       userId: guarded.ctx.session.sub,
       mode: 'risk_summary',
+      promptVersion: 'risk-summary-v1',
       input: { studentId: body.studentId, risk },
     });
 

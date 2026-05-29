@@ -18,6 +18,7 @@ export async function createAIRun(input: {
   mode: AIRunMode | string;
   input: unknown;
   promptHash?: string;
+  promptVersion?: string;
   provenance?: Record<string, unknown>;
 }) {
   return db.aIRun.create({
@@ -28,7 +29,10 @@ export async function createAIRun(input: {
       promptHash: input.promptHash,
       input: input.input as Prisma.InputJsonValue,
       status: 'running',
-      provenance: (input.provenance ?? {}) as Prisma.InputJsonValue,
+      provenance: {
+        promptVersion: input.promptVersion ?? 'unversioned',
+        ...(input.provenance ?? {}),
+      } as Prisma.InputJsonValue,
     },
   });
 }

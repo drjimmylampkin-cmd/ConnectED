@@ -54,6 +54,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       schoolId: session.schoolId,
       userId: session.sub,
       mode: 'essay_feedback',
+      promptVersion: 'essay-feedback-v1',
       input: { submissionId: submission.id, sources },
     });
 
