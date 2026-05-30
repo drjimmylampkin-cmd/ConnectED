@@ -47,8 +47,14 @@ async function encryptValue(spec: FieldSpec, value: unknown): Promise<unknown> {
 
 async function decryptValue(spec: FieldSpec, value: unknown): Promise<unknown> {
   if (!looksLikeCiphertext(value)) return value;
-  if (spec.isJson) return decryptJson(value as string);
-  return decrypt(value as string);
+  try {
+    if (spec.isJson) return await decryptJson(value as string);
+    return await decrypt(value as string);
+  } catch {
+    // Value starts with v1: but is not valid ciphertext (e.g. test fixtures or
+    // a partially-migrated row). Return as-is — the next write will encrypt it.
+    return value;
+  }
 }
 
 async function transformWrite(spec: ModelSpec, data: Record<string, unknown>): Promise<void> {

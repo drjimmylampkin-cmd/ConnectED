@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { getDomainConfig } from '../lib/domain/config';
 import { andWhere, computeRoleAccessWhere, tenantWhere } from '../lib/domain/service';
 import type { SessionPayload } from '../types/auth';

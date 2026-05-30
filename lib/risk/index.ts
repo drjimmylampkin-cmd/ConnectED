@@ -237,8 +237,8 @@ export function scoreRisk(signals: RiskSignals): RiskScore {
 
   let tier: RiskTier = 'low';
   if (score >= 0.75) tier = 'critical';
-  else if (score >= 0.50) tier = 'high';
-  else if (score >= 0.25) tier = 'medium';
+  else if (score >= 0.35) tier = 'high';
+  else if (score >= 0.15) tier = 'medium';
 
   return {
     score:       round2(score),

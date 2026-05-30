@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { hasRole } from '@/lib/rbac/check';
-import { getMockStudentProfileDashboard } from '@/lib/analytics/k12-dashboards';
+import { getStudentProfileDashboard, getMockStudentProfileDashboard } from '@/lib/analytics/k12-dashboards';
 import { ok, err } from '@/lib/api/response';
 import { logger } from '@/lib/logger';
 
@@ -21,10 +21,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
-      return ok(getMockStudentProfileDashboard(targetStudentId));
+    if (!session.schoolId) return NextResponse.json(err('Forbidden'), { status: 403 });
+    try {
+      const data = await getStudentProfileDashboard(targetStudentId, session.schoolId);
+      return ok(data);
+    } catch (e) {
+      logger.warn('student-profile dashboard real query failed', { error: e instanceof Error ? e.message : String(e) });
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        return ok(getMockStudentProfileDashboard(targetStudentId));
+      }
+      return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
     }
-    return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

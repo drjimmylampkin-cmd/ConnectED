@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import { assertAIConfigured, AIProviderUnavailableError } from '../lib/ai/provider';
 import { parseProviderJson, tutorResponseSchema } from '../lib/ai/json-schema';
 import { buildTutorContext } from '../lib/ai/tutor-context';

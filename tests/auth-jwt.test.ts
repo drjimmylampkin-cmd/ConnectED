@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { decodeTokenUnsafe, hashTokenId, signToken, verifyToken } from '../lib/auth/jwt';
 
 process.env.JWT_SECRET = 'test-secret-with-at-least-thirty-two-characters';

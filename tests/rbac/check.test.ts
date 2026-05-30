@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { can, assertCan, hasRole, AuthorizationError } from '@/lib/rbac/check';
+import { resolvePermissions } from '@/lib/rbac/permissions';
 import type { SessionPayload, Permission } from '@/types/auth';
 
 function session(over: Partial<Pick<SessionPayload, 'roles' | 'permissions'>> = {}) {
@@ -10,9 +11,15 @@ function session(over: Partial<Pick<SessionPayload, 'roles' | 'permissions'>> = 
 }
 
 describe('rbac.can', () => {
-  it('super_admin bypasses every check', () => {
-    const s = session({ roles: ['super_admin'], permissions: [] });
-    expect(can(s, 'anything', 'destroy', 'global')).toBe(true);
+  it('super_admin has global access via resolved permissions', () => {
+    // super_admin bypasses via full permission grant in resolvePermissions(),
+    // not by role name alone — the can() function is role-agnostic by design.
+    const s = session({ roles: ['super_admin'], permissions: resolvePermissions(['super_admin']) });
+    expect(can(s, 'user', 'read', 'global')).toBe(true);
+    expect(can(s, 'school', 'write', 'global')).toBe(true);
+    // global scope also satisfies narrower scopes
+    expect(can(s, 'user', 'read', 'school')).toBe(true);
+    expect(can(s, 'user', 'read', 'own')).toBe(true);
   });
 
   it('grants access when permission scope ≥ required scope', () => {

@@ -20,6 +20,7 @@
  */
 
 import { logger } from '@/lib/logger';
+import { shipAuditEvent } from './shipper';
 
 export interface AuditWriteInput {
   /** Nullable for cross-tenant actions (e.g. super-admin district view). */
@@ -47,7 +48,7 @@ export async function writeAuditLog(input: AuditWriteInput): Promise<void> {
     const ipAddress = input.ipAddress ?? extractIpAddress(input.request);
     const userAgent = input.userAgent ?? input.request?.headers.get('user-agent') ?? null;
 
-    await db.auditLog.create({
+    const record = await db.auditLog.create({
       data: {
         schoolId: input.schoolId,
         actorId: input.actorId ?? null,
@@ -59,6 +60,18 @@ export async function writeAuditLog(input: AuditWriteInput): Promise<void> {
         userAgent,
       },
     });
+
+    // Fire-and-forget SIEM forwarding — never blocks the request path.
+    shipAuditEvent({
+      id: record.id,
+      schoolId: record.schoolId,
+      actorId: record.actorId,
+      targetId: record.targetId,
+      resource: record.resource,
+      action: record.action,
+      ipAddress: record.ipAddress,
+      userAgent: record.userAgent,
+    }).catch(() => undefined);
   } catch (e) {
     // Audit failure must not break the request path. Surface the error
     // via the structured logger for monitoring/alerting instead.

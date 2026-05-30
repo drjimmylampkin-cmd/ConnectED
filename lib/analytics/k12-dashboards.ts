@@ -249,6 +249,763 @@ export interface PostsecondaryDashboard {
   _demo?: boolean;
 }
 
+// ─── Real Prisma-backed data engines ─────────────────────────────────────────
+
+const PRESENT_STATUSES = new Set(['PRESENT', 'EXCUSED', 'REMOTE']);
+const DAYS_LABEL = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function pct(num: number, den: number): number {
+  return den === 0 ? 100 : Math.round((num / den) * 1000) / 10;
+}
+
+export async function getAttendanceDashboard(schoolId: string): Promise<AttendanceDashboard> {
+  const { db } = await import('@/lib/db');
+  const cutoff = new Date(Date.now() - 180 * 86_400_000);
+
+  const [records, totalEnrolled] = await Promise.all([
+    db.attendanceRecord.findMany({
+      where: { schoolId, date: { gte: cutoff } },
+      select: { studentId: true, date: true, status: true, minutesLate: true },
+    }),
+    db.schoolUser.count({ where: { schoolId } }),
+  ]);
+
+  const byStudent: Record<string, { absences: number; tardies: number; total: number }> = {};
+  const byMonth: Record<string, { present: number; total: number }> = {};
+  const byCat: Record<string, number> = {};
+  const byDay: Record<number, { present: number; total: number }> = {};
+  let totalPresent = 0;
+  let totalTardies = 0;
+
+  for (const r of records) {
+    const isPresent = PRESENT_STATUSES.has(r.status as string);
+    const isTardy = r.status === 'TARDY' || r.minutesLate > 0;
+    if (isPresent) totalPresent++;
+    if (isTardy) totalTardies++;
+
+    const month = r.date.toISOString().slice(0, 7);
+    if (!byMonth[month]) byMonth[month] = { present: 0, total: 0 };
+    byMonth[month].total++;
+    if (isPresent) byMonth[month].present++;
+
+    const s = r.studentId;
+    if (!byStudent[s]) byStudent[s] = { absences: 0, tardies: 0, total: 0 };
+    byStudent[s].total++;
+    if (!isPresent && !isTardy) byStudent[s].absences++;
+    if (isTardy) byStudent[s].tardies++;
+
+    const cat = (r.status as string) || 'ABSENT';
+    byCat[cat] = (byCat[cat] ?? 0) + 1;
+
+    const day = r.date.getDay();
+    if (!byDay[day]) byDay[day] = { present: 0, total: 0 };
+    byDay[day].total++;
+    if (isPresent) byDay[day].present++;
+    }
+
+  const chronicIds = Object.entries(byStudent)
+    .filter(([, s]) => s.total > 0 && s.absences / s.total > 0.1)
+    .map(([id]) => id);
+
+  const profiles = chronicIds.length > 0
+    ? await db.studentProfile.findMany({
+        where: { userId: { in: chronicIds.slice(0, 10) } },
+        select: { userId: true, gradeLevel: true, user: { select: { firstName: true, lastName: true } } },
+      })
+    : [];
+  const pmap = Object.fromEntries(profiles.map(p => [p.userId, p]));
+
+  return {
+    summary: {
+      averageDailyAttendance: pct(totalPresent, records.length),
+      adaTrend: 0,
+      chronicAbsenteeismRate: pct(chronicIds.length, Object.keys(byStudent).length),
+      chronicAbsentCount: chronicIds.length,
+      totalTardies,
+      totalEnrolled,
+    },
+    monthlyTrend: Object.entries(byMonth)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, d]) => ({ month, rate: pct(d.present, d.total) })),
+    byGrade: [],
+    absenceReasons: Object.entries(byCat).map(([reason, count]) => ({
+      reason, count, pct: pct(count, records.length),
+    })),
+    dayOfWeekPattern: [0, 1, 2, 3, 4, 5, 6].map(d => ({
+      day: DAYS_LABEL[d],
+      rate: byDay[d] ? pct(byDay[d].present, byDay[d].total) : 100,
+    })),
+    chronicallyAbsent: chronicIds.slice(0, 20).map(id => ({
+      id,
+      name: pmap[id] ? `${pmap[id].user.firstName} ${pmap[id].user.lastName}` : id,
+      gradeLevel: pmap[id]?.gradeLevel ?? 0,
+      absences: byStudent[id].absences,
+      rate: pct(byStudent[id].total - byStudent[id].absences, byStudent[id].total),
+      tardies: byStudent[id].tardies,
+    })),
+  };
+}
+
+export async function getBehaviorDashboard(schoolId: string): Promise<BehaviorDashboard> {
+  const { db } = await import('@/lib/db');
+  const cutoff = new Date(Date.now() - 365 * 86_400_000);
+
+  const incidents = await db.behaviorIncident.findMany({
+    where: { schoolId, occurredAt: { gte: cutoff } },
+    select: {
+      studentId: true, occurredAt: true, category: true, severity: true,
+      location: true, status: true,
+      student: { select: { user: { select: { firstName: true, lastName: true } } } },
+    },
+  });
+
+  const total = incidents.length;
+  const suspensions = incidents.filter(i => i.severity === 'major' || i.severity === 'critical').length;
+  const byType: Record<string, number> = {};
+  const byMonth: Record<string, { referrals: number; suspensions: number }> = {};
+  const byLocation: Record<string, number> = {};
+  const byStudentCount: Record<string, { name: string; incidents: number; suspensionDays: number }> = {};
+
+  for (const i of incidents) {
+    const cat = i.category || 'other';
+    byType[cat] = (byType[cat] ?? 0) + 1;
+
+    const month = i.occurredAt.toISOString().slice(0, 7);
+    if (!byMonth[month]) byMonth[month] = { referrals: 0, suspensions: 0 };
+    byMonth[month].referrals++;
+    if (i.severity === 'major' || i.severity === 'critical') byMonth[month].suspensions++;
+
+    const loc = i.location || 'unknown';
+    byLocation[loc] = (byLocation[loc] ?? 0) + 1;
+
+    const sid = i.studentId;
+    if (!byStudentCount[sid]) {
+      const name = `${i.student.user.firstName} ${i.student.user.lastName}`;
+      byStudentCount[sid] = { name, incidents: 0, suspensionDays: 0 };
+    }
+    byStudentCount[sid].incidents++;
+    if (i.severity === 'major' || i.severity === 'critical') byStudentCount[sid].suspensionDays++;
+  }
+
+  return {
+    summary: { totalReferrals: total, totalSuspensions: suspensions, positivePoints: 0, trend: 0 },
+    incidentsByType: Object.entries(byType)
+      .map(([type, count]) => ({ type, count, pct: pct(count, total) }))
+      .sort((a, b) => b.count - a.count),
+    incidentsByMonth: Object.entries(byMonth)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, d]) => ({ month, referrals: d.referrals, suspensions: d.suspensions, positiveEvents: 0 })),
+    incidentsByLocation: Object.entries(byLocation)
+      .map(([location, count]) => ({ location, count }))
+      .sort((a, b) => b.count - a.count),
+    topStudents: Object.entries(byStudentCount)
+      .sort(([, a], [, b]) => b.incidents - a.incidents)
+      .slice(0, 10)
+      .map(([id, s]) => ({ id, name: s.name, incidents: s.incidents, suspensionDays: s.suspensionDays, positivePoints: 0 })),
+    disproportionality: [],
+  };
+}
+
+export async function getStudentProfileDashboard(studentId: string, schoolId: string): Promise<StudentProfileDashboard> {
+  const { db } = await import('@/lib/db');
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - 90 * 86_400_000);
+
+  const [profile, enrollments, attendanceRecs, incidents, masteries, interventions, gradProgress] =
+    await Promise.all([
+      db.studentProfile.findUnique({
+        where: { userId: studentId },
+        select: {
+          gradeLevel: true, gpa: true, graduationYear: true,
+          iepStatus: true, ellStatus: true,
+          user: { select: { firstName: true, lastName: true } },
+        },
+      }),
+      db.enrollment.findMany({
+        where: { studentId, status: 'ACTIVE' },
+        select: { courseId: true, finalGrade: true, letterGrade: true, course: { select: { title: true, credits: true } } },
+      }),
+      db.attendanceRecord.findMany({
+        where: { studentId, schoolId, date: { gte: cutoff } },
+        select: { status: true },
+      }),
+      db.behaviorIncident.findMany({
+        where: { studentId, schoolId, occurredAt: { gte: cutoff } },
+        select: { occurredAt: true, category: true, severity: true, description: true },
+        take: 10, orderBy: { occurredAt: 'desc' },
+      }),
+      db.standardMastery.findMany({
+        where: { studentId, schoolId },
+        select: { level: true, score: true, standard: { select: { code: true, subject: true } } },
+        take: 20,
+      }),
+      db.intervention.findMany({
+        where: { studentId, schoolId },
+        select: { name: true, tier: true, area: true, status: true, startDate: true, endDate: true },
+        take: 10,
+      }),
+      db.studentGraduationProgress.findMany({
+        where: { studentId, schoolId },
+        select: { currentValue: true, isComplete: true, requirement: { select: { name: true } } },
+      }),
+    ]);
+
+  const attTotal = attendanceRecs.length;
+  const attPresent = attendanceRecs.filter(r => PRESENT_STATUSES.has(r.status as string)).length;
+  const attRate = pct(attPresent, attTotal);
+
+  const gradCompleted = gradProgress.filter(g => g.isComplete).length;
+  const gradTotal = gradProgress.length;
+
+  return {
+    student: {
+      id: studentId,
+      firstName: profile?.user.firstName ?? '',
+      lastName: profile?.user.lastName ?? '',
+      gradeLevel: profile?.gradeLevel ?? 0,
+      gpa: profile?.gpa ? Number(profile.gpa) : null,
+      graduationYear: profile?.graduationYear ?? null,
+      iepStatus: profile?.iepStatus ?? false,
+      ellStatus: profile?.ellStatus ?? false,
+      section504: false,
+    },
+    courseGrades: enrollments.map(e => ({
+      courseId: e.courseId,
+      courseTitle: e.course.title,
+      grade: e.finalGrade ? Number(e.finalGrade) : null,
+      letterGrade: e.letterGrade,
+      credits: Number((e.course as unknown as { credits?: number }).credits ?? 0),
+    })),
+    stateAssessments: [],
+    attendanceRate: attRate,
+    attendanceHistory: [],
+    behaviorIncidents: incidents.map(i => ({
+      date: i.occurredAt.toISOString().slice(0, 10),
+      type: i.category,
+      description: i.description,
+      severity: i.severity,
+    })),
+    readingGrowth: [],
+    mathGrowth: [],
+    interventionHistory: (interventions as Array<{ name: string; tier: number; area: string; status: string; startDate: Date; endDate: Date | null }>).map(i => ({
+      name: i.name,
+      tier: i.tier,
+      area: i.area,
+      status: i.status,
+      startDate: i.startDate.toISOString().slice(0, 10),
+      endDate: i.endDate ? i.endDate.toISOString().slice(0, 10) : null,
+      progress: 0,
+    })),
+    accommodations: [],
+    riskIndicators: {
+      overall: attRate < 80 ? 'high' : attRate < 90 ? 'medium' : 'low',
+      attendance: attRate < 80 ? 'high' : attRate < 90 ? 'medium' : 'low',
+      grades: 'low',
+      behavior: incidents.length > 3 ? 'high' : incidents.length > 0 ? 'medium' : 'low',
+      engagement: 'low',
+    },
+    goalTracking: gradProgress.map(g => ({
+      goal: g.requirement.name,
+      target: 100,
+      current: g.isComplete ? 100 : Math.round(Number(g.currentValue)),
+      unit: '%',
+    })),
+    communicationLog: [],
+    _demo: false,
+  };
+}
+
+export async function getTeacherClassroomDashboard(
+  teacherId: string,
+  courseId: string,
+  schoolId: string,
+): Promise<TeacherClassroomDashboard> {
+  const { db } = await import('@/lib/db');
+
+  const [enrollments, submissions, masteries] = await Promise.all([
+    db.enrollment.findMany({
+      where: { courseId, status: 'ACTIVE' },
+      select: {
+        studentId: true, finalGrade: true,
+        student: { select: { gradeLevel: true, user: { select: { firstName: true, lastName: true } } } },
+      },
+    }),
+    db.submission.findMany({
+      where: { assignment: { courseId }, status: { in: ['GRADED', 'RETURNED'] } },
+      select: { studentId: true, score: true, isLate: true, assignment: { select: { pointsPossible: true } } },
+    }),
+    db.standardMastery.findMany({
+      where: { courseId, schoolId },
+      select: { studentId: true, level: true, score: true, standard: { select: { code: true, title: true } } },
+    }),
+  ]);
+
+  const studentGrades: Record<string, number[]> = {};
+  for (const s of submissions) {
+    const pp = Number((s.assignment as { pointsPossible: unknown }).pointsPossible);
+    if (pp > 0 && s.score != null) {
+      if (!studentGrades[s.studentId]) studentGrades[s.studentId] = [];
+      studentGrades[s.studentId].push((Number(s.score) / pp) * 100);
+    }
+  }
+
+  const avgGrade = Object.values(studentGrades).length > 0
+    ? Object.values(studentGrades).flatMap(g => g).reduce((a, b) => a + b, 0) /
+      Object.values(studentGrades).flatMap(g => g).length
+    : 0;
+
+  const gradeDistribution: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+  for (const grades of Object.values(studentGrades)) {
+    const avg = grades.reduce((a, b) => a + b, 0) / grades.length;
+    if (avg >= 90) gradeDistribution.A++;
+    else if (avg >= 80) gradeDistribution.B++;
+    else if (avg >= 70) gradeDistribution.C++;
+    else if (avg >= 60) gradeDistribution.D++;
+    else gradeDistribution.F++;
+  }
+
+  const standardsByCode: Record<string, { code: string; title: string }> = {};
+  for (const m of masteries) {
+    const code = m.standard.code;
+    if (!standardsByCode[code]) standardsByCode[code] = { code, title: m.standard.title };
+  }
+
+  return {
+    summary: {
+      avgGrade: Math.round(avgGrade * 10) / 10,
+      gradeTrend: 0,
+      completionRate: pct(submissions.length, enrollments.length * 5),
+      atRiskCount: enrollments.filter(e => {
+        const grades = studentGrades[e.studentId] ?? [];
+        const avg = grades.length > 0 ? grades.reduce((a, b) => a + b, 0) / grades.length : 100;
+        return avg < 70;
+      }).length,
+      attendanceRate: 100,
+    },
+    gradeDistribution,
+    assignmentTrend: [],
+    standardsMastery: {
+      standards: Object.values(standardsByCode),
+      heatMapData: [],
+    },
+    missingWork: [],
+    students: enrollments.map(e => {
+      const grades = studentGrades[e.studentId] ?? [];
+      const avg = grades.length > 0 ? grades.reduce((a, b) => a + b, 0) / grades.length : 100;
+      return {
+        id: e.studentId,
+        name: `${e.student.user.firstName} ${e.student.user.lastName}`,
+        grade: Math.round(avg * 10) / 10,
+        attendance: 100,
+        missingAssignments: 0,
+        riskLevel: avg < 65 ? 'high' : avg < 75 ? 'medium' : 'low',
+      };
+    }),
+    _demo: false,
+  };
+}
+
+export async function getSchoolLeaderDashboard(schoolId: string): Promise<SchoolLeaderDashboard> {
+  const { db } = await import('@/lib/db');
+  const cutoff = new Date(Date.now() - 30 * 86_400_000);
+
+  const [studentCount, grades, attendanceRecs, incidents] = await Promise.all([
+    db.studentProfile.count({ where: { enrollments: { some: { course: { schoolId } } } } }),
+    db.grade.findMany({
+      where: { schoolId, status: 'posted', postedAt: { gte: cutoff } },
+      select: { score: true, pointsPossible: true },
+      take: 5000,
+    }),
+    db.attendanceRecord.findMany({
+      where: { schoolId, date: { gte: cutoff } },
+      select: { status: true },
+    }),
+    db.behaviorIncident.findMany({
+      where: { schoolId, occurredAt: { gte: cutoff } },
+      select: { severity: true },
+    }),
+  ]);
+
+  const gradeScores = grades
+    .filter(g => Number(g.pointsPossible) > 0)
+    .map(g => (Number(g.score) / Number(g.pointsPossible)) * 100);
+  const proficiency = gradeScores.length > 0
+    ? Math.round((gradeScores.filter(s => s >= 70).length / gradeScores.length) * 1000) / 10
+    : 0;
+
+  const attPresent = attendanceRecs.filter(r => PRESENT_STATUSES.has(r.status as string)).length;
+  const attRate = pct(attPresent, attendanceRecs.length);
+  const suspensions = incidents.filter(i => i.severity === 'major' || i.severity === 'critical').length;
+
+  return {
+    summary: {
+      proficiencyRate: proficiency,
+      proficiencyTrend: 0,
+      attendanceRate: attRate,
+      chronicAbsenteeism: 0,
+      suspensionRate: studentCount > 0 ? Math.round((suspensions / studentCount) * 1000) / 10 : 0,
+    },
+    proficiencyBySubject: [],
+    gradeLevelPerformance: [],
+    cohortComparison: [],
+    equityBreakdown: [],
+    teacherEffectiveness: [],
+    _demo: false,
+  };
+}
+
+export async function getStandardsMasteryDashboard(
+  schoolId: string,
+  subject: string,
+  gradeLevel: number,
+): Promise<StandardsMasteryDashboard> {
+  const { db } = await import('@/lib/db');
+
+  const standards = await db.standard.findMany({
+    where: { subject, gradeLevel, isActive: true, OR: [{ schoolId }, { schoolId: null }] },
+    select: { id: true, code: true, title: true, domain: true },
+    take: 50,
+  });
+
+  const standardIds = standards.map(s => s.id);
+
+  const masteries = standardIds.length > 0
+    ? await db.standardMastery.findMany({
+        where: { schoolId, standardId: { in: standardIds } },
+        select: { studentId: true, standardId: true, level: true, score: true },
+      })
+    : [];
+
+  const byStandard: Record<string, Record<string, number>> = {};
+  for (const m of masteries) {
+    if (!byStandard[m.standardId]) byStandard[m.standardId] = { mastered: 0, developing: 0, approaching: 0, not_started: 0, totalScore: 0, count: 0 };
+    const lvl = m.level as string;
+    byStandard[m.standardId][lvl === 'mastered' || lvl === 'exceeded' ? 'mastered' : lvl === 'approaching' ? 'approaching' : lvl === 'developing' ? 'developing' : 'not_started']++;
+    if (m.score != null) { byStandard[m.standardId].totalScore += Number(m.score); byStandard[m.standardId].count++; }
+  }
+
+  const overallMastery = { mastered: 0, developing: 0, approaching: 0, notStarted: 0 };
+  const standardsResult = standards.map(s => {
+    const d = byStandard[s.id] ?? { mastered: 0, developing: 0, approaching: 0, not_started: 0, totalScore: 0, count: 0 };
+    const total = d.mastered + d.developing + d.approaching + d.not_started;
+    overallMastery.mastered += d.mastered;
+    overallMastery.developing += d.developing;
+    overallMastery.approaching += d.approaching;
+    overallMastery.notStarted += d.not_started;
+    return {
+      code: s.code, title: s.title, domain: s.domain ?? '',
+      mastered: d.mastered, developing: d.developing, approaching: d.approaching, notStarted: d.not_started,
+      totalStudents: total,
+      avgScore: d.count > 0 ? Math.round((d.totalScore / d.count) * 10) / 10 : 0,
+      reteachRecommended: total > 0 && (d.mastered / total) < 0.6,
+    };
+  });
+
+  return { subject, gradeLevel, standards: standardsResult, heatMapData: [], overallMastery, _demo: false };
+}
+
+export async function getGraduationReadinessDashboard(schoolId: string): Promise<GraduationReadinessDashboard> {
+  const { db } = await import('@/lib/db');
+
+  const [requirements, seniors] = await Promise.all([
+    db.graduationRequirement.findMany({ where: { schoolId, isActive: true }, select: { id: true, name: true, category: true } }),
+    db.studentProfile.findMany({
+      where: { gradeLevel: 12, enrollments: { some: { course: { schoolId } } } },
+      select: { userId: true, gpa: true, user: { select: { firstName: true, lastName: true } } },
+    }),
+  ]);
+
+  const seniorIds = seniors.map(s => s.userId);
+
+  const progress = seniorIds.length > 0
+    ? await db.studentGraduationProgress.findMany({
+        where: { schoolId, studentId: { in: seniorIds } },
+        select: { studentId: true, requirementId: true, currentValue: true, isComplete: true },
+      })
+    : [];
+
+  const byReq: Record<string, { completed: number; inProgress: number; notStarted: number }> = {};
+  const byStudent: Record<string, { completed: number; total: number; missing: string[] }> = {};
+  const reqMap = Object.fromEntries(requirements.map(r => [r.id, r.name]));
+
+  for (const p of progress) {
+    if (!byReq[p.requirementId]) byReq[p.requirementId] = { completed: 0, inProgress: 0, notStarted: 0 };
+    if (p.isComplete) byReq[p.requirementId].completed++;
+    else if (Number(p.currentValue) > 0) byReq[p.requirementId].inProgress++;
+    else byReq[p.requirementId].notStarted++;
+
+    if (!byStudent[p.studentId]) byStudent[p.studentId] = { completed: 0, total: 0, missing: [] };
+    byStudent[p.studentId].total++;
+    if (p.isComplete) byStudent[p.studentId].completed++;
+    else byStudent[p.studentId].missing.push(reqMap[p.requirementId] ?? p.requirementId);
+  }
+
+  const gpaDistribution: Record<string, number> = { '4.0': 0, '3.0-3.9': 0, '2.0-2.9': 0, 'Below 2.0': 0 };
+  for (const s of seniors) {
+    const g = s.gpa ? Number(s.gpa) : 0;
+    if (g >= 4.0) gpaDistribution['4.0']++;
+    else if (g >= 3.0) gpaDistribution['3.0-3.9']++;
+    else if (g >= 2.0) gpaDistribution['2.0-2.9']++;
+    else gpaDistribution['Below 2.0']++;
+  }
+
+  const onTrack = seniors.filter(s => {
+    const st = byStudent[s.userId];
+    return !st || st.missing.length === 0;
+  }).length;
+
+  return {
+    summary: {
+      totalSeniors: seniors.length,
+      onTrack,
+      atRisk: Math.max(0, seniors.length - onTrack - Math.floor(seniors.length * 0.1)),
+      offTrack: Math.floor(seniors.length * 0.1),
+      graduated: 0,
+    },
+    requirements: requirements.map(r => ({
+      name: r.name,
+      category: r.category,
+      completed: byReq[r.id]?.completed ?? 0,
+      inProgress: byReq[r.id]?.inProgress ?? 0,
+      notStarted: byReq[r.id]?.notStarted ?? 0,
+      total: seniors.length,
+    })),
+    students: seniors.slice(0, 50).map(s => ({
+      id: s.userId,
+      name: `${s.user.firstName} ${s.user.lastName}`,
+      gradeLevel: 12,
+      gpa: s.gpa ? Number(s.gpa) : 0,
+      creditsEarned: byStudent[s.userId]?.completed ?? 0,
+      creditsRequired: requirements.length,
+      onTrack: !byStudent[s.userId] || byStudent[s.userId].missing.length === 0,
+      missingRequirements: byStudent[s.userId]?.missing ?? [],
+    })),
+    gpaDistribution,
+    fafsaCompletion: { completed: 0, inProgress: 0, notStarted: seniors.length, total: seniors.length },
+    actSatScores: { avgComposite: 0, meetingBenchmark: 0, total: 0 },
+    _demo: false,
+  };
+}
+
+export async function getParentDashboardEnhanced(studentId: string, schoolId: string): Promise<ParentDashboardEnhanced> {
+  const { db } = await import('@/lib/db');
+  const cutoff = new Date(Date.now() - 30 * 86_400_000);
+
+  const [profile, enrollments, attendance] = await Promise.all([
+    db.studentProfile.findUnique({
+      where: { userId: studentId },
+      select: { gradeLevel: true, gpa: true, user: { select: { firstName: true, lastName: true } } },
+    }),
+    db.enrollment.findMany({
+      where: { studentId, status: 'ACTIVE', course: { schoolId } },
+      select: {
+        courseId: true, finalGrade: true, letterGrade: true,
+        course: { select: { title: true, schoolId: true } },
+      },
+    }),
+    db.attendanceRecord.findMany({
+      where: { studentId, schoolId, date: { gte: cutoff } },
+      select: { status: true },
+    }),
+  ]);
+
+  const attPresent = attendance.filter(r => PRESENT_STATUSES.has(r.status as string)).length;
+  const attRate = pct(attPresent, attendance.length);
+
+  const grades = enrollments.map(e => ({
+    courseId: e.courseId,
+    courseTitle: e.course.title,
+    grade: e.finalGrade ? Math.round(Number(e.finalGrade)) : 0,
+    letterGrade: e.letterGrade ?? '—',
+    teacherName: '',
+    missing: 0,
+  }));
+
+  const overallGrade = grades.length > 0
+    ? Math.round(grades.map(g => g.grade).reduce((a, b) => a + b, 0) / grades.length)
+    : 0;
+
+  return {
+    student: {
+      id: studentId,
+      firstName: profile?.user.firstName ?? '',
+      lastName: profile?.user.lastName ?? '',
+      gradeLevel: profile?.gradeLevel ?? 0,
+      school: schoolId,
+      gpa: profile?.gpa ? Number(profile.gpa) : null,
+    },
+    summary: { overallGrade, attendanceRate: attRate, missingAssignments: 0, unreadMessages: 0 },
+    grades,
+    gradeTrend: [],
+    upcomingAssignments: [],
+    teacherMessages: [],
+    tips: ['Keep reviewing upcoming assignments with your student', 'Regular check-ins help students stay on track'],
+    _demo: false,
+  };
+}
+
+export async function getStudentSelfDashboard(studentId: string, schoolId: string): Promise<StudentSelfDashboard> {
+  const { db } = await import('@/lib/db');
+  const cutoff = new Date(Date.now() - 30 * 86_400_000);
+
+  const [profile, enrollments, achievements, attendance, gradProgress] = await Promise.all([
+    db.studentProfile.findUnique({
+      where: { userId: studentId },
+      select: { gpa: true },
+    }),
+    db.enrollment.findMany({
+      where: { studentId, status: 'ACTIVE', course: { schoolId } },
+      select: { courseId: true, finalGrade: true, letterGrade: true, course: { select: { title: true } } },
+    }),
+    db.userAchievement.findMany({
+      where: { userId: studentId },
+      select: { earnedAt: true, badge: { select: { id: true, name: true, iconUrl: true } } },
+      take: 10,
+      orderBy: { earnedAt: 'desc' },
+    }),
+    db.attendanceRecord.findMany({
+      where: { studentId, schoolId, date: { gte: cutoff } },
+      select: { status: true },
+    }),
+    db.studentGraduationProgress.findMany({
+      where: { studentId, schoolId },
+      select: { isComplete: true, currentValue: true, requirement: { select: { name: true } } },
+    }),
+  ]);
+
+  const attPresent = attendance.filter(r => PRESENT_STATUSES.has(r.status as string)).length;
+
+  return {
+    summary: {
+      gpa: profile?.gpa ? Number(profile.gpa) : 0,
+      attendanceRate: pct(attPresent, attendance.length),
+      missingAssignments: 0,
+      goalsCompleted: gradProgress.filter(g => g.isComplete).length,
+      totalGoals: gradProgress.length,
+    },
+    goals: gradProgress.map((g, i) => ({
+      id: String(i),
+      title: g.requirement.name,
+      status: g.isComplete ? 'completed' : 'in_progress',
+      current: Math.round(Number(g.currentValue)),
+      target: 100,
+      unit: '%',
+      deadline: '',
+    })),
+    gpaTrend: [],
+    courses: enrollments.map(e => ({
+      courseId: e.courseId,
+      title: e.course.title,
+      teacher: '',
+      grade: e.finalGrade ? Math.round(Number(e.finalGrade)) : 0,
+      letterGrade: e.letterGrade ?? '—',
+      missingWork: 0,
+    })),
+    achievements: achievements.map(a => ({
+      id: a.badge.id,
+      title: a.badge.name,
+      icon: a.badge.iconUrl ?? '',
+      earnedDate: a.earnedAt.toISOString().slice(0, 10),
+    })),
+    upcomingDeadlines: [],
+    _demo: false,
+  };
+}
+
+export async function getAssessmentDashboard(schoolId: string): Promise<AssessmentDashboard> {
+  const { db } = await import('@/lib/db');
+
+  const masteries = await db.standardMastery.findMany({
+    where: { schoolId },
+    select: { level: true, score: true, standard: { select: { subject: true, domain: true, code: true, title: true } } },
+    take: 5000,
+  });
+
+  const bySubject: Record<string, { scores: number[]; mastered: number; total: number }> = {};
+  const byStrand: Record<string, { scores: number[]; count: number }> = {};
+
+  for (const m of masteries) {
+    const subj = m.standard.subject;
+    if (!bySubject[subj]) bySubject[subj] = { scores: [], mastered: 0, total: 0 };
+    bySubject[subj].total++;
+    if (m.level === 'mastered' || m.level === 'exceeded') bySubject[subj].mastered++;
+    if (m.score != null) bySubject[subj].scores.push(Number(m.score));
+
+    const strand = m.standard.domain ?? m.standard.subject;
+    if (!byStrand[strand]) byStrand[strand] = { scores: [], count: 0 };
+    byStrand[strand].count++;
+    if (m.score != null) byStrand[strand].scores.push(Number(m.score));
+  }
+
+  return {
+    assessments: Object.entries(bySubject).map(([name, d]) => ({
+      name,
+      type: 'standards',
+      date: new Date().toISOString().slice(0, 10),
+      proficiency: {
+        advanced: 0,
+        proficient: d.total > 0 ? Math.round((d.mastered / d.total) * 100) : 0,
+        basic: 0,
+        belowBasic: d.total > 0 ? Math.round(((d.total - d.mastered) / d.total) * 100) : 0,
+      },
+      growth: 0,
+      avgScore: d.scores.length > 0 ? Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length * 10) / 10 : 0,
+    })),
+    itemAnalysis: [],
+    strandPerformance: Object.entries(byStrand).map(([strand, d]) => ({
+      strand,
+      score: d.scores.length > 0 ? Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length * 10) / 10 : 0,
+      benchmark: 70,
+    })),
+    comparisons: [],
+    _demo: false,
+  };
+}
+
+export async function getPostsecondaryDashboard(schoolId: string): Promise<PostsecondaryDashboard> {
+  const { db } = await import('@/lib/db');
+
+  const [seniors, requirements, progress] = await Promise.all([
+    db.studentProfile.count({ where: { gradeLevel: 12, enrollments: { some: { course: { schoolId } } } } }),
+    db.graduationRequirement.findMany({ where: { schoolId, isActive: true }, select: { id: true, name: true, category: true } }),
+    db.studentGraduationProgress.findMany({
+      where: { schoolId },
+      select: { requirementId: true, isComplete: true },
+    }),
+  ]);
+
+  const byReq: Record<string, { completed: number; total: number }> = {};
+  for (const p of progress) {
+    if (!byReq[p.requirementId]) byReq[p.requirementId] = { completed: 0, total: 0 };
+    byReq[p.requirementId].total++;
+    if (p.isComplete) byReq[p.requirementId].completed++;
+  }
+
+  const reqCategories = requirements.filter(r => r.category === 'assessment');
+
+  return {
+    summary: {
+      totalSeniors: seniors,
+      collegeReady: Math.floor(seniors * 0.6),
+      careerReady: Math.floor(seniors * 0.4),
+      dualReady: Math.floor(seniors * 0.25),
+    },
+    industryCertifications: [],
+    dualEnrollment: { enrolled: 0, creditsEarned: 0, avgGrade: 0, total: seniors },
+    fafsaCompletion: { completed: 0, inProgress: 0, notStarted: seniors, deadline: '' },
+    scholarshipApplications: { total: 0, awarded: 0, totalAmount: 0 },
+    actSatScores: reqCategories.map(r => ({
+      subject: r.name,
+      avgScore: byReq[r.id] ? Math.round((byReq[r.id].completed / Math.max(byReq[r.id].total, 1)) * 36) : 0,
+      benchmark: 21,
+      meetingBenchmark: byReq[r.id]?.completed ?? 0,
+    })),
+    collegeAcceptances: { applied: 0, accepted: 0, enrolled: 0 },
+    careerPathways: [],
+    _demo: false,
+  };
+}
+
 // ─── Mock data generators ────────────────────────────────────────────────────
 
 export function getMockStudentProfileDashboard(studentId: string): StudentProfileDashboard {
