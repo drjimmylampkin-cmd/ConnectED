@@ -181,17 +181,18 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     key: 'ai.governed_agents',
     category: 'ai',
     label: 'AI agents are tool-restricted and persisted',
-    status: 'partial',
-    score: 9,
+    status: 'pass',
+    score: 10,
     maxScore: 10,
     evidence: [
       'lib/ai/agent-registry.ts declares allowedTools + autonomyDefault per agent',
       'lib/ai/agent-orchestrator.ts persists AIAgentRun + AIAgentToolCall rows',
+      'Per-agent rateLimit field set on every agent (LLM-backed agents throttle harder than deterministic ones); getAgentRateLimit() applied at the run route via guardRoute keyed on ai.agent.<key>',
+      'POST /api/ai/agents/run uses AGENT_KEYS as the validated enum so every registered agent is reachable from the API',
       'tests/ai/agent-tools-consistency.test.ts pins registry <-> runAgentTool consistency',
+      'tests/ai/agent-registry.test.ts pins per-agent rate-limit bounds',
     ],
-    gaps: [
-      'Per-agent rate limiting not separated from per-user RBAC rate limit',
-    ],
+    gaps: [],
     requiredForProduction: true,
   },
   {
@@ -264,8 +265,8 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     key: 'reliability.workers',
     category: 'reliability',
     label: 'Long-running work runs in BullMQ workers with retry/backoff',
-    status: 'partial',
-    score: 9,
+    status: 'pass',
+    score: 10,
     maxScore: 10,
     evidence: [
       'lib/jobs/queues.ts configures attempts + exponential backoff',
@@ -274,10 +275,10 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
       'Webhook worker exists with retries',
       'GET /api/system/queues/:name/failed exposes BullMQ failed sets read-only with an allowlist-validated queue name (lib/jobs/dlq.ts)',
       'tests/api/dlq-inspection.test.ts pins the read-only contract',
+      'lib/ai/circuit-breaker.ts implements per-provider closed/open/half_open state machine wired into generateValidatedJson; trips only on AIProviderUnavailableError, never on schema parse failures',
+      'tests/ai/circuit-breaker.test.ts covers all four state transitions and per-provider isolation',
     ],
-    gaps: [
-      'Circuit-breaker around AI provider not implemented',
-    ],
+    gaps: [],
     requiredForProduction: true,
   },
   {

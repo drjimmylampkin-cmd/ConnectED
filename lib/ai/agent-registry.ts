@@ -20,6 +20,24 @@ export type AgentCategory =
   | 'operations'
   | 'intervention';
 
+export interface AgentRateLimit {
+  /** Per-user request cap inside the rolling window. */
+  max: number;
+  /** Window size in seconds. */
+  windowSec: number;
+}
+
+/**
+ * Default rate limit applied to any agent that does not declare its own.
+ * Conservative: 30 runs per hour per user. LLM-heavy agents should
+ * override this with a tighter budget; deterministic-only agents can
+ * relax it.
+ */
+export const DEFAULT_AGENT_RATE_LIMIT: AgentRateLimit = {
+  max: 30,
+  windowSec: 3600,
+};
+
 export interface AgentDefinition {
   key: AgentKey;
   name: string;
@@ -33,6 +51,17 @@ export interface AgentDefinition {
   allowedTools: string[];
   autonomyDefault: AgentAutonomy;
   competitiveAdvantage: string;
+  /**
+   * Per-agent rate limit, separate from the route-level guardRoute
+   * limit. Lets us throttle expensive LLM-backed agents harder than
+   * cheap deterministic ones without overloading the per-user RBAC
+   * limit.
+   */
+  rateLimit?: AgentRateLimit;
+}
+
+export function getAgentRateLimit(definition: AgentDefinition): AgentRateLimit {
+  return definition.rateLimit ?? DEFAULT_AGENT_RATE_LIMIT;
 }
 
 export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
@@ -51,6 +80,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'recommend',
     competitiveAdvantage:
       'Turns LMS data into explainable academic intervention actions.',
+    rateLimit: { max: 60, windowSec: 3600 },
   },
   'business-intelligence-analyst': {
     key: 'business-intelligence-analyst',
@@ -63,6 +93,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'recommend',
     competitiveAdvantage:
       'Gives administrators operational insights without manual spreadsheet exports.',
+    rateLimit: { max: 60, windowSec: 3600 },
   },
   'tutor-support-agent': {
     key: 'tutor-support-agent',
@@ -75,6 +106,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'assistive',
     competitiveAdvantage:
       'Connects AI tutoring to real course and mastery data instead of generic chat.',
+    rateLimit: { max: 40, windowSec: 3600 },
   },
   'integrity-review-assistant': {
     key: 'integrity-review-assistant',
@@ -87,6 +119,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'assistive',
     competitiveAdvantage:
       'Combines academic integrity scoring with teacher-governed due process.',
+    rateLimit: { max: 40, windowSec: 3600 },
   },
   'parent-communication-drafter': {
     key: 'parent-communication-drafter',
@@ -98,6 +131,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'assistive',
     competitiveAdvantage:
       'Helps teachers communicate earlier, safer, and with less administrative load.',
+    rateLimit: { max: 20, windowSec: 3600 },
   },
   'intervention-planner': {
     key: 'intervention-planner',
@@ -114,6 +148,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'recommend',
     competitiveAdvantage:
       'Bridges analytics and actual MTSS intervention planning.',
+    rateLimit: { max: 60, windowSec: 3600 },
   },
   'standards-mastery-coach': {
     key: 'standards-mastery-coach',
@@ -126,6 +161,7 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'recommend',
     competitiveAdvantage:
       'Turns gradebook data into standards-aligned learning recovery.',
+    rateLimit: { max: 60, windowSec: 3600 },
   },
   'attendance-nudge-agent': {
     key: 'attendance-nudge-agent',
@@ -138,5 +174,8 @@ export const AGENT_REGISTRY: Record<AgentKey, AgentDefinition> = {
     autonomyDefault: 'assistive',
     competitiveAdvantage:
       'Moves from attendance reporting to proactive engagement.',
+    rateLimit: { max: 30, windowSec: 3600 },
   },
 };
+
+export const AGENT_KEYS: readonly AgentKey[] = Object.keys(AGENT_REGISTRY) as AgentKey[];

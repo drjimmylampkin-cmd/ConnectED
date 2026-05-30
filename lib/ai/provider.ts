@@ -1,6 +1,11 @@
 import type { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { parseProviderJson } from './json-schema';
+import {
+  recordProviderFailure,
+  recordSuccess,
+  shouldAttempt,
+} from './circuit-breaker';
 
 export type AIProviderName = 'anthropic' | 'openai';
 
@@ -117,22 +122,39 @@ async function callOpenAI(request: AIProviderRequest): Promise<Omit<AIProviderRe
 }
 
 export async function generateValidatedJson<T>(request: AIProviderRequest, schema: z.ZodSchema<T>): Promise<AIProviderResponse<T>> {
-  const providers: Array<() => Promise<Omit<AIProviderResponse<string>, 'output' | 'degraded'>>> = [
-    () => callAnthropic(request),
-    () => callOpenAI(request),
+  const providers: Array<{ name: AIProviderName; call: () => Promise<Omit<AIProviderResponse<string>, 'output' | 'degraded'>> }> = [
+    { name: 'anthropic', call: () => callAnthropic(request) },
+    { name: 'openai', call: () => callOpenAI(request) },
   ];
   const failures: string[] = [];
+  let skipped = 0;
   for (let i = 0; i < providers.length; i++) {
-    const provider = providers[i];
+    const { name, call } = providers[i];
+
+    if (!shouldAttempt(name)) {
+      skipped += 1;
+      failures.push(`${name}: breaker open`);
+      logger.warn('AI provider skipped (breaker open)', { provider: name, mode: request.mode });
+      continue;
+    }
+
     try {
-      const response = await provider();
+      const response = await call();
       const output = parseProviderJson(response.rawText, schema);
-      const degraded = i > 0;
+      // Validation succeeded: provider produced usable output, breaker closes.
+      recordSuccess(name);
+      const degraded = i > 0 || skipped > 0;
       logger.info('AI provider response validated', { provider: response.provider, model: response.model, mode: request.mode, attempts: response.attempts, degraded });
       return { ...response, output, degraded };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      failures.push(message);
+      failures.push(`${name}: ${message}`);
+      // Only provider-level failures should trip the breaker. Schema
+      // parse failures get logged but do not count toward the threshold
+      // because they indicate a prompt issue, not a provider outage.
+      if (error instanceof AIProviderUnavailableError) {
+        recordProviderFailure(name);
+      }
       logger.warn('AI provider unavailable or invalid', { mode: request.mode, error: message });
     }
   }
