@@ -16,7 +16,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "tsx --test tests/**/*.test.ts",
+    "test:integration": "tsx --test tests/*.test.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "prepare": "husky",

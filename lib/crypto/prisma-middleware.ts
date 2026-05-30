@@ -14,6 +14,7 @@
  */
 
 import { encrypt, decrypt, encryptJson, decryptJson } from './encrypt';
+import { logger } from '@/lib/logger';
 
 interface FieldSpec {
   field: string;
@@ -62,7 +63,21 @@ async function transformWrite(spec: ModelSpec, data: Record<string, unknown>): P
 async function transformRead(spec: ModelSpec, row: Record<string, unknown>): Promise<void> {
   for (const f of spec.fields) {
     if (Object.prototype.hasOwnProperty.call(row, f.field)) {
-      row[f.field] = await decryptValue(f, row[f.field]);
+      const original = row[f.field];
+      try {
+        row[f.field] = await decryptValue(f, original);
+      } catch (err) {
+        // A single corrupt, truncated, or wrong-key value must not crash the
+        // whole read (e.g. one bad row blowing up an entire findMany). Leave the
+        // value untouched and surface it for investigation. The value stays as
+        // stored ciphertext rather than leaking anything.
+        logger.error('Field decryption failed; leaving value as-is', {
+          model: spec.model,
+          field: f.field,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        row[f.field] = original;
+      }
     }
   }
 }

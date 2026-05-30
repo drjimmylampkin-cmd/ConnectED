@@ -10,9 +10,18 @@ function session(over: Partial<Pick<SessionPayload, 'roles' | 'permissions'>> = 
 }
 
 describe('rbac.can', () => {
-  it('super_admin bypasses every check', () => {
-    const s = session({ roles: ['super_admin'], permissions: [] });
-    expect(can(s, 'anything', 'destroy', 'global')).toBe(true);
+  it('does not implicitly bypass on role name alone — even super_admin needs the claim', () => {
+    // Hardened model: authorization is driven by explicit permission claims in
+    // the signed session, never by a role string. A super_admin with no
+    // permissions is denied; it must carry the claim to be granted.
+    const noClaim = session({ roles: ['super_admin'], permissions: [] });
+    expect(can(noClaim, 'anything', 'destroy', 'global')).toBe(false);
+
+    const withClaim = session({
+      roles: ['super_admin'],
+      permissions: [{ resource: 'anything', action: 'destroy', scope: 'global' }],
+    });
+    expect(can(withClaim, 'anything', 'destroy', 'global')).toBe(true);
   });
 
   it('grants access when permission scope ≥ required scope', () => {

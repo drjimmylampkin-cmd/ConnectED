@@ -78,6 +78,18 @@ function validateEnv(): void {
   // Only validate server-side
   if (typeof window !== 'undefined') return;
 
+  // Skip during `next build`. Next.js imports server modules to collect page
+  // data at build time, but build machines legitimately lack runtime-only
+  // secrets (REDIS_URL, ENCRYPTION_KEY, etc.). Validation still runs at server
+  // boot (`next start` / runtime), which is where a misconfiguration matters.
+  // Set SKIP_ENV_VALIDATION=true to bypass explicitly (e.g. tooling/codegen).
+  if (
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    process.env.SKIP_ENV_VALIDATION === 'true'
+  ) {
+    return;
+  }
+
   const errors: string[] = [];
 
   for (const v of VARS) {
