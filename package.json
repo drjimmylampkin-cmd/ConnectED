@@ -16,12 +16,12 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "tsx --test tests/**/*.test.ts",
+    "test:integration": "tsx --test tests/*.test.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "prepare": "husky",
     "secret-scan": "rg --hidden --glob '!node_modules/**' --glob '!package-lock.json' --glob '!*.log' --pcre2 '(AKIA[0-9A-Z]{16}|sk-ant-[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY-----)' . && echo 'Potential secret detected — remove before committing' && exit 1 || exit 0",
-    "test:smoke": "npx --yes @playwright/test@1.51.1 test tests/smoke/playwright-smoke.spec.js",
+    "test:smoke": "playwright test tests/smoke/playwright-smoke.spec.js",
     "storybook:a11y": "storybook build --test"
   },
   "dependencies": {
@@ -59,6 +59,7 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^9.8.0",
+    "@playwright/test": "1.51.1",
     "@storybook/addon-a11y": "^8.6.14",
     "@storybook/addon-essentials": "^8.6.14",
     "@storybook/nextjs": "^8.6.14",

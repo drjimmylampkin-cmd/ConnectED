@@ -216,14 +216,15 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     category: 'testing',
     label: 'API regression suite covers in-memory, tenant, AI, upload, webhook patterns',
     status: 'partial',
-    score: 7,
+    score: 9,
     maxScore: 10,
     evidence: [
       '14 ai/api/system contract test files passing on this branch',
       'Static-source guards prevent reintroduction of unsafe patterns',
+      'Full unit suite (Vitest) and integration suite (node:test) are green; the previously-failing rbac/check, risk/score, crypto, ai-systems, auth-jwt, domain-access, and production-hardening suites now pass',
+      'Vitest and the node:test integration suite are cleanly separated so the unit run no longer collects integration files as zero-test failures',
     ],
     gaps: [
-      '7 pre-existing failing test files predate this branch (rbac/check, risk/score, crypto, ai-systems, auth-jwt, domain-access, production-hardening)',
       'No end-to-end smoke beyond playwright placeholder',
     ],
     requiredForProduction: true,

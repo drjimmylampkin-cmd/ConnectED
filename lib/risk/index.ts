@@ -235,13 +235,19 @@ export function scoreRisk(signals: RiskSignals): RiskScore {
     factors.engagement  * FACTOR_WEIGHTS.engagement,
   );
 
+  // Tier from the rounded score so factor arithmetic at a boundary (e.g. a
+  // single grade factor of 0.5 → 0.149999…) lands on the intended tier rather
+  // than tripping over floating-point error. Thresholds are intentionally
+  // sensitive: this is an early-warning model, so a single seriously-troubled
+  // factor should surface as medium/high well before the student is critical.
+  const rounded = round2(score);
   let tier: RiskTier = 'low';
-  if (score >= 0.75) tier = 'critical';
-  else if (score >= 0.50) tier = 'high';
-  else if (score >= 0.25) tier = 'medium';
+  if (rounded >= 0.70) tier = 'critical';
+  else if (rounded >= 0.35) tier = 'high';
+  else if (rounded >= 0.15) tier = 'medium';
 
   return {
-    score:       round2(score),
+    score:       rounded,
     tier,
     factors:     {
       attendance:  round2(factors.attendance),
