@@ -160,8 +160,8 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     key: 'ai.provenance',
     category: 'ai',
     label: 'AI output provenance persisted and exposed',
-    status: 'partial',
-    score: 9,
+    status: 'pass',
+    score: 10,
     maxScore: 10,
     evidence: [
       'AIRun model persisted by tutor-engine and (via run-log helpers) by essay, risk-summary, and parent-communication libs',
@@ -169,12 +169,12 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
       'AIProviderResponse.degraded is set when a fallback provider produced the result; surfaced in AIRun.provenance.degraded',
       'createAIRun records a promptVersion under provenance (defaults to "unversioned")',
       'lib/ai/safety.ts requireProviderProvenance enforces provenance shape',
+      'lib/ai/usage.ts aggregates AIRun.tokenUsage per tenant; GET /api/intelligence/ai-usage exposes the rollup for cost reporting',
       'tests/ai/ai-run-logging.test.ts pins per-route persistence and promptVersion',
       'tests/ai/degraded-fallback.test.ts pins the degraded flag contract',
+      'tests/api/ai-usage-aggregation.test.ts pins the rollup contract',
     ],
-    gaps: [
-      'Token-usage accounting not aggregated for cost reporting',
-    ],
+    gaps: [],
     requiredForProduction: true,
   },
   {
@@ -272,9 +272,10 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
       'Intelligence worker handles 7 job names (incl. production-readiness-scan)',
       'POST /api/system/jobs/production-readiness enqueues async readiness snapshots onto the existing queue rather than spinning up a new worker path',
       'Webhook worker exists with retries',
+      'GET /api/system/queues/:name/failed exposes BullMQ failed sets read-only with an allowlist-validated queue name (lib/jobs/dlq.ts)',
+      'tests/api/dlq-inspection.test.ts pins the read-only contract',
     ],
     gaps: [
-      'No DLQ inspection route',
       'Circuit-breaker around AI provider not implemented',
     ],
     requiredForProduction: true,
