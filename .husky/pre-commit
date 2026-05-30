@@ -1,5 +1,4 @@
-#!/bin/sh
-# Scan staged files for common secret patterns before committing
-. "$(dirname "$0")/_/husky.sh"
-
+# Scan staged files for common secret patterns + typecheck before committing.
+# husky v9+ no longer sources _/husky.sh and removed the shebang line; the two
+# lines that used to be here are deprecated and fail under husky v10.
 npx lint-staged
