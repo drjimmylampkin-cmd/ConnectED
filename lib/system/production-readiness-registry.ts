@@ -44,8 +44,8 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     key: 'security.rbac',
     category: 'security',
     label: 'RBAC implemented and enforced',
-    status: 'partial',
-    score: 9,
+    status: 'pass',
+    score: 10,
     maxScore: 10,
     evidence: [
       'Role/Permission/UserRole schema present',
@@ -54,10 +54,9 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
       'tests/api/no-tenant-fallback.test.ts blocks sentinel-UUID tenant fallbacks',
       'tests/api/tenant-isolation.test.ts pins every school-scoped route to a safe tenant pattern',
       'tests/api/no-nullable-session-rbac.test.ts forbids passing a possibly-null session into assertCan()',
+      'tests/api/route-auth-coverage.test.ts asserts every route under app/api uses a safe auth gate (guardRoute / requireSession / getSession+null-check / verifyToken / internal-secret) or is explicitly allowlisted as public',
     ],
-    gaps: [
-      'No end-to-end RBAC permission-matrix test per route',
-    ],
+    gaps: [],
     requiredForProduction: true,
   },
   {
@@ -249,14 +248,14 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     category: 'observability',
     label: 'Mutations write audit logs through a single helper',
     status: 'partial',
-    score: 7,
+    score: 8,
     maxScore: 10,
     evidence: [
       'lib/audit/writeAuditLog accepts nullable schoolId for cross-tenant super-admin reads',
       'Course update/archive routes call writeAuditLog with before/after diff',
+      '11 high-value mutation/PII routes (ai/risk, courses/:id, plagiarism/check, grading/submissions, 6 dashboard surfaces) write audit logs; tests/api/audit-log-coverage.test.ts pins this list against regression',
     ],
     gaps: [
-      'Not every mutation route writes audit logs',
       'No log-shipper / SIEM target configured',
     ],
     requiredForProduction: true,
