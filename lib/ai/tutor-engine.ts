@@ -103,6 +103,8 @@ export async function runTutorEngine(input: {
         sourceType: 'llm',
         provider: response.provider,
         model: response.model,
+        degraded: response.degraded,
+        promptVersion: 'tutor-v1',
         contextSourceCount: context.sources.length,
         generatedAt: new Date().toISOString(),
       },

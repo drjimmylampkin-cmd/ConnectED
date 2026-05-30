@@ -10,7 +10,10 @@ export async function GET() {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json(err('Unauthorized'), { status: 401 });
-    return ok(getMockStudentSelfDashboard());
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+      return ok(getMockStudentSelfDashboard());
+    }
+    return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
     return NextResponse.json(err('Internal server error'), { status: 500 });

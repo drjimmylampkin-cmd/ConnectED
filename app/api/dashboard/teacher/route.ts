@@ -22,11 +22,13 @@ export async function GET(req: NextRequest) {
       const data = await getTeacherDashboard(session.sub, session.schoolId);
       return ok(data);
     } catch (e) {
-      if (process.env.NODE_ENV === 'production') {
-        logger.error('Teacher dashboard data unavailable', { error: e instanceof Error ? e.message : String(e) });
-        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      logger.warn('Teacher dashboard real query failed', {
+        error: e instanceof Error ? e.message : String(e),
+      });
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        return ok(getMockTeacherDashboard());
       }
-      return ok(getMockTeacherDashboard());
+      return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
     }
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });

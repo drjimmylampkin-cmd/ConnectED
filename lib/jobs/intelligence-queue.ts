@@ -13,7 +13,8 @@ export type IntelligenceJobName =
   | 'student-risk'
   | 'agent-run'
   | 'intervention-recommendations'
-  | 'standards-mastery';
+  | 'standards-mastery'
+  | 'production-readiness-scan';
 
 export interface IntelligenceJobPayload {
   schoolId: string;

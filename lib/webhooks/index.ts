@@ -14,6 +14,7 @@
  */
 
 import { db } from '@/lib/db';
+import type { Prisma } from '@prisma/client';
 import { logger } from '@/lib/logger';
 import { enqueueWebhook } from '@/lib/jobs/queues';
 
@@ -71,6 +72,32 @@ export async function dispatchWebhook(
     return { webhookId, url: hook.url, status: null, ok: false, error: 'Event not subscribed' };
   }
 
+  // Persist a WebhookDelivery row per attempt so operators can audit
+  // every delivery outcome. We create the row before the fetch (status
+  // 'pending') and update it with the outcome after; persistence
+  // failures are logged but never block the dispatch itself.
+  let deliveryId: string | null = null;
+  try {
+    const delivery = await db.webhookDelivery.create({
+      data: {
+        webhookId: hook.id,
+        schoolId: hook.schoolId,
+        event,
+        payload: payload as Prisma.InputJsonValue,
+        status: 'pending',
+        attempts: 1,
+      },
+      select: { id: true },
+    });
+    deliveryId = delivery.id;
+  } catch (persistErr) {
+    logger.warn('WebhookDelivery row creation failed', {
+      webhookId: hook.id,
+      event,
+      error: persistErr instanceof Error ? persistErr.message : String(persistErr),
+    });
+  }
+
   const body: WebhookPayload = { event, payload, timestamp: Date.now().toString() };
   const raw  = JSON.stringify(body);
 
@@ -78,12 +105,23 @@ export async function dispatchWebhook(
   try {
     signature = await signPayload(hook.secret, raw);
   } catch (err) {
+    const error = `HMAC sign failed: ${err instanceof Error ? err.message : String(err)}`;
+    if (deliveryId) {
+      try {
+        await db.webhookDelivery.update({
+          where: { id: deliveryId },
+          data: { status: 'failed', lastError: error },
+        });
+      } catch {
+        // already-logged in the create branch path; swallow here
+      }
+    }
     return {
       webhookId,
       url:    hook.url,
       status: null,
       ok:     false,
-      error:  `HMAC sign failed: ${err instanceof Error ? err.message : String(err)}`,
+      error,
     };
   }
 
@@ -130,6 +168,27 @@ export async function dispatchWebhook(
       webhookId: hook.id,
       error:     persistErr instanceof Error ? persistErr.message : String(persistErr),
     });
+  }
+
+  // Finalize the WebhookDelivery row with the attempt's outcome.
+  if (deliveryId) {
+    try {
+      await db.webhookDelivery.update({
+        where: { id: deliveryId },
+        data: {
+          status: ok ? 'delivered' : 'failed',
+          lastStatus: status,
+          lastError: ok ? null : (error ?? null),
+          deliveredAt: ok ? new Date() : null,
+        },
+      });
+    } catch (persistErr) {
+      logger.warn('WebhookDelivery outcome persistence failed', {
+        webhookId: hook.id,
+        deliveryId,
+        error: persistErr instanceof Error ? persistErr.message : String(persistErr),
+      });
+    }
   }
 
   return { webhookId: hook.id, url: hook.url, status, ok, error };

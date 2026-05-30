@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_REGISTRY } from '@/lib/ai/agent-registry';
+import {
+  AGENT_KEYS,
+  AGENT_REGISTRY,
+  DEFAULT_AGENT_RATE_LIMIT,
+  getAgentRateLimit,
+  type AgentKey,
+} from '@/lib/ai/agent-registry';
 
 describe('agent registry', () => {
   it('has unique agent keys', () => {
@@ -33,6 +39,28 @@ describe('agent registry', () => {
   it('agent.key matches its registry slot', () => {
     for (const [slot, agent] of Object.entries(AGENT_REGISTRY)) {
       expect(agent.key).toBe(slot);
+    }
+  });
+
+  it('AGENT_KEYS lists every registered agent', () => {
+    expect([...AGENT_KEYS].sort()).toEqual(Object.keys(AGENT_REGISTRY).sort());
+  });
+
+  it('every agent has a positive, sensible rateLimit (explicit or default)', () => {
+    for (const agent of Object.values(AGENT_REGISTRY)) {
+      const limit = getAgentRateLimit(agent);
+      expect(limit.max).toBeGreaterThan(0);
+      expect(limit.max).toBeLessThanOrEqual(10_000);
+      expect(limit.windowSec).toBeGreaterThan(0);
+      expect(limit.windowSec).toBeLessThanOrEqual(86_400);
+    }
+  });
+
+  it('LLM-backed agents have a tighter rate limit than the default', () => {
+    const llmBacked: AgentKey[] = ['parent-communication-drafter'];
+    for (const key of llmBacked) {
+      const limit = getAgentRateLimit(AGENT_REGISTRY[key]);
+      expect(limit.max).toBeLessThan(DEFAULT_AGENT_RATE_LIMIT.max);
     }
   });
 });

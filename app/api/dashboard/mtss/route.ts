@@ -31,11 +31,13 @@ export async function GET(req: NextRequest) {
       const data = await getMTSSDashboard(session.schoolId);
       return ok(data);
     } catch (e) {
-      if (process.env.NODE_ENV === 'production') {
-        logger.error('MTSS dashboard unavailable', { error: e instanceof Error ? e.message : String(e) });
-        return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
+      logger.warn('MTSS dashboard real query failed', {
+        error: e instanceof Error ? e.message : String(e),
+      });
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        return ok(getMockMTSSDashboard(session.schoolId));
       }
-      return ok(getMockMTSSDashboard(session.schoolId));
+      return NextResponse.json(err('Dashboard data unavailable'), { status: 503 });
     }
   } catch (e) {
     logger.error('Request failed', { error: e instanceof Error ? e.message : String(e) });
