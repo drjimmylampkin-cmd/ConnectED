@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreRisk, MODEL_VERSION, type RiskSignals } from '@/lib/risk';
+import { scoreRisk, MODEL_VERSION, TIER_THRESHOLDS, type RiskSignals } from '@/lib/risk';
 
 function signals(over: Partial<RiskSignals> = {}): RiskSignals {
   return {
@@ -78,5 +78,44 @@ describe('risk.scoreRisk', () => {
     expect(seq).toContain('medium');
     expect(seq).toContain('high');
     expect(seq[3]).toBe('critical');
+  });
+
+  // Exact-boundary and just-below transitions for the rounded-score → tier
+  // mapping. Each case is a real signal combination whose weighted score lands
+  // on (or just under) a TIER_THRESHOLDS cutoff; see the inline raw scores.
+  describe('tier boundaries', () => {
+    it('exposes the cutoffs it tests against', () => {
+      expect(TIER_THRESHOLDS).toEqual({ critical: 0.70, high: 0.35, medium: 0.15 });
+    });
+
+    it('rounded 0.70 ⇒ critical, 0.69 ⇒ high', () => {
+      // A=G=E maxed → 0.25+0.30+0.15 = 0.70
+      expect(scoreRisk(signals({ attendancePct: 70, avgGrade: 45, loginDaysLast14: 0 })).tier)
+        .toBe('critical');
+      // same but engagement factor 0.9 → 0.685 → rounds to 0.69
+      expect(scoreRisk(signals({ attendancePct: 70, avgGrade: 45, loginDaysLast14: 1 })).tier)
+        .toBe('high');
+    });
+
+    it('rounded 0.35 ⇒ high, 0.34 ⇒ medium', () => {
+      // attendance maxed (0.25) + grades factor 0.333 (0.10) → 0.35
+      expect(scoreRisk(signals({ attendancePct: 70, avgGrade: 65 })).tier).toBe('high');
+      // attendance maxed (0.25) + grades factor 0.30 (0.09) → 0.34
+      expect(scoreRisk(signals({ attendancePct: 70, avgGrade: 66 })).tier).toBe('medium');
+    });
+
+    it('rounded 0.15 ⇒ medium, 0.14 ⇒ low', () => {
+      // engagement maxed (login 0) → 0.15
+      expect(scoreRisk(signals({ loginDaysLast14: 0 })).tier).toBe('medium');
+      // engagement factor 0.9 (login 1) → 0.135 → rounds to 0.14
+      expect(scoreRisk(signals({ loginDaysLast14: 1 })).tier).toBe('low');
+    });
+
+    it('rounds a raw score just under 0.15 up into medium', () => {
+      // grades factor (75-60.2)/30 = 0.4933 → 0.4933*0.30 = 0.148 → round2 → 0.15
+      const r = scoreRisk(signals({ avgGrade: 60.2 }));
+      expect(r.score).toBe(0.15);
+      expect(r.tier).toBe('medium');
+    });
   });
 });
