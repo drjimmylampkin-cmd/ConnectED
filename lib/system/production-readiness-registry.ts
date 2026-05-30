@@ -265,11 +265,12 @@ export const PRODUCTION_READINESS_CHECKS: ReadinessCheck[] = [
     category: 'reliability',
     label: 'Long-running work runs in BullMQ workers with retry/backoff',
     status: 'partial',
-    score: 8,
+    score: 9,
     maxScore: 10,
     evidence: [
       'lib/jobs/queues.ts configures attempts + exponential backoff',
-      'Intelligence worker handles 6 job names',
+      'Intelligence worker handles 7 job names (incl. production-readiness-scan)',
+      'POST /api/system/jobs/production-readiness enqueues async readiness snapshots onto the existing queue rather than spinning up a new worker path',
       'Webhook worker exists with retries',
     ],
     gaps: [
@@ -334,21 +335,56 @@ export interface ReadinessScore {
   score: number;
   maxScore: number;
   percent: number;
+  /**
+   * True when every check marked requiredForProduction has status === 'pass'.
+   * Independent of the percentage threshold.
+   */
+  requiredPassing: boolean;
+  /**
+   * True only when `requiredPassing` AND the rolled-up percent score is at
+   * least 85. Matches the release gate in docs/runbooks/deployment.md.
+   */
   productionReady: boolean;
   blockingChecks: string[];
 }
+
+export const PRODUCTION_READY_PERCENT_THRESHOLD = 85;
 
 export function getReadinessScore(): ReadinessScore {
   const score = PRODUCTION_READINESS_CHECKS.reduce((sum, item) => sum + item.score, 0);
   const maxScore = PRODUCTION_READINESS_CHECKS.reduce((sum, item) => sum + item.maxScore, 0);
   const required = PRODUCTION_READINESS_CHECKS.filter((item) => item.requiredForProduction);
   const blocking = required.filter((item) => item.status !== 'pass');
+  const percent = Math.round((score / maxScore) * 100);
+  const requiredPassing = blocking.length === 0;
 
   return {
     score,
     maxScore,
-    percent: Math.round((score / maxScore) * 100),
-    productionReady: blocking.length === 0,
+    percent,
+    requiredPassing,
+    productionReady: requiredPassing && percent >= PRODUCTION_READY_PERCENT_THRESHOLD,
     blockingChecks: blocking.map((item) => item.key),
   };
+}
+
+export interface ReadinessCategorySummary {
+  score: number;
+  maxScore: number;
+  percent: number;
+}
+
+export function getReadinessByCategory(): Record<ReadinessCategory, ReadinessCategorySummary> {
+  const acc: Partial<Record<ReadinessCategory, ReadinessCategorySummary>> = {};
+  for (const item of PRODUCTION_READINESS_CHECKS) {
+    const current = acc[item.category] ?? { score: 0, maxScore: 0, percent: 0 };
+    current.score += item.score;
+    current.maxScore += item.maxScore;
+    acc[item.category] = current;
+  }
+  for (const key of Object.keys(acc) as ReadinessCategory[]) {
+    const c = acc[key]!;
+    c.percent = c.maxScore === 0 ? 0 : Math.round((c.score / c.maxScore) * 100);
+  }
+  return acc as Record<ReadinessCategory, ReadinessCategorySummary>;
 }

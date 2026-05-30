@@ -12,6 +12,11 @@ import { runAcademicIntelligenceEngine } from '@/lib/intelligence/academic-engin
 import { computeStudentRisk } from '@/lib/intelligence/risk-engine';
 import { recommendStudentInterventions } from '@/lib/intelligence/intervention-engine';
 import { analyzeStandardsMastery } from '@/lib/intelligence/standards-mastery-engine';
+import {
+  PRODUCTION_READINESS_CHECKS,
+  getReadinessByCategory,
+  getReadinessScore,
+} from '@/lib/system/production-readiness-registry';
 import { runAgent } from '@/lib/ai/agent-orchestrator';
 import type { AgentKey } from '@/lib/ai/agent-registry';
 import {
@@ -77,6 +82,22 @@ async function handle(job: IntelligenceJob): Promise<unknown> {
         studentId: job.data.studentId,
         courseId: job.data.courseId,
       });
+
+    case 'production-readiness-scan':
+      // Deterministic snapshot of the current readiness registry.
+      // Recorded as a job result so historical scores can be tracked
+      // by inspecting the BullMQ completed-job stream.
+      return {
+        scannedAt: new Date().toISOString(),
+        summary: getReadinessScore(),
+        byCategory: getReadinessByCategory(),
+        checks: PRODUCTION_READINESS_CHECKS.map((check) => ({
+          key: check.key,
+          status: check.status,
+          score: check.score,
+          maxScore: check.maxScore,
+        })),
+      };
 
     default:
       throw new Error(`Unknown intelligence job: ${(job as { name: string }).name}`);

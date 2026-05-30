@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRODUCTION_READINESS_CHECKS,
+  PRODUCTION_READY_PERCENT_THRESHOLD,
+  getReadinessByCategory,
   getReadinessScore,
 } from '@/lib/system/production-readiness-registry';
 
@@ -61,6 +63,29 @@ describe('production readiness registry', () => {
       (item) => item.requiredForProduction && item.status !== 'pass',
     ).map((item) => item.key);
     expect(summary.blockingChecks).toEqual(expected);
-    expect(summary.productionReady).toBe(expected.length === 0);
+  });
+
+  it('productionReady requires both requiredPassing and percent >= threshold', () => {
+    const summary = getReadinessScore();
+    expect(summary.requiredPassing).toBe(summary.blockingChecks.length === 0);
+    expect(summary.productionReady).toBe(
+      summary.requiredPassing && summary.percent >= PRODUCTION_READY_PERCENT_THRESHOLD,
+    );
+  });
+
+  it('byCategory rolls up scores and percents per category', () => {
+    const byCategory = getReadinessByCategory();
+    // Every distinct category in the registry has a rolled-up entry.
+    const categories = new Set(PRODUCTION_READINESS_CHECKS.map((c) => c.category));
+    for (const category of categories) {
+      expect(byCategory[category]).toBeTruthy();
+      expect(byCategory[category].percent).toBe(
+        Math.round((byCategory[category].score / byCategory[category].maxScore) * 100),
+      );
+    }
+    // Total score across categories equals the registry total.
+    const total = Object.values(byCategory).reduce((sum, c) => sum + c.score, 0);
+    const expectedTotal = PRODUCTION_READINESS_CHECKS.reduce((sum, c) => sum + c.score, 0);
+    expect(total).toBe(expectedTotal);
   });
 });

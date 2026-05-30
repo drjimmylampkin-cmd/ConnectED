@@ -3,6 +3,7 @@ import { ok, handleError } from '@/lib/api/response';
 import { guardRoute } from '@/lib/api/route-guard';
 import {
   PRODUCTION_READINESS_CHECKS,
+  getReadinessByCategory,
   getReadinessScore,
 } from '@/lib/system/production-readiness-registry';
 
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
 
     return ok({
       summary: getReadinessScore(),
+      byCategory: getReadinessByCategory(),
       checks: PRODUCTION_READINESS_CHECKS,
     });
   });
