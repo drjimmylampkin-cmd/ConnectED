@@ -82,11 +82,26 @@ function validateEnv(): void {
   // data at build time, but build machines legitimately lack runtime-only
   // secrets (REDIS_URL, ENCRYPTION_KEY, etc.). Validation still runs at server
   // boot (`next start` / runtime), which is where a misconfiguration matters.
-  // Set SKIP_ENV_VALIDATION=true to bypass explicitly (e.g. tooling/codegen).
-  if (
-    process.env.NEXT_PHASE === 'phase-production-build' ||
-    process.env.SKIP_ENV_VALIDATION === 'true'
-  ) {
+  const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+  const skipRequested = process.env.SKIP_ENV_VALIDATION === 'true';
+
+  // The explicit bypass is for tooling/codegen only. Refuse it on a production
+  // *runtime* boot so a stray SKIP_ENV_VALIDATION=true can never let a server
+  // start with missing or malformed secrets that would only fail deep at
+  // runtime. The build phase is exempt — it has its own legitimate skip below.
+  if (skipRequested && !isBuildPhase && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'SKIP_ENV_VALIDATION=true is not allowed in production. ' +
+      'Remove it so DATABASE_URL, JWT_SECRET, ENCRYPTION_KEY, etc. are validated at boot.',
+    );
+  }
+
+  if (isBuildPhase || skipRequested) {
+    // Surface the skip so a misconfigured deploy/CI step is visible in logs
+    // rather than silently bypassing validation.
+    console.warn(
+      `[env] validation skipped (${isBuildPhase ? 'next build phase' : 'SKIP_ENV_VALIDATION=true'})`,
+    );
     return;
   }
 

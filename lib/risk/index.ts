@@ -202,6 +202,18 @@ const FACTOR_WEIGHTS: Record<keyof RiskFactors, number> = {
   engagement:  0.15,
 };
 
+/**
+ * Tier cutoffs applied to the rounded [0, 1] risk score. Intentionally
+ * sensitive — this is an early-warning model, so a single seriously-troubled
+ * factor should surface as medium/high well before the student is critical.
+ * Exported so tests assert against the same symbols the implementation uses.
+ */
+export const TIER_THRESHOLDS = {
+  critical: 0.70,
+  high:     0.35,
+  medium:   0.15,
+} as const;
+
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
 }
@@ -237,14 +249,12 @@ export function scoreRisk(signals: RiskSignals): RiskScore {
 
   // Tier from the rounded score so factor arithmetic at a boundary (e.g. a
   // single grade factor of 0.5 → 0.149999…) lands on the intended tier rather
-  // than tripping over floating-point error. Thresholds are intentionally
-  // sensitive: this is an early-warning model, so a single seriously-troubled
-  // factor should surface as medium/high well before the student is critical.
+  // than tripping over floating-point error. Thresholds live in TIER_THRESHOLDS.
   const rounded = round2(score);
   let tier: RiskTier = 'low';
-  if (rounded >= 0.70) tier = 'critical';
-  else if (rounded >= 0.35) tier = 'high';
-  else if (rounded >= 0.15) tier = 'medium';
+  if (rounded >= TIER_THRESHOLDS.critical) tier = 'critical';
+  else if (rounded >= TIER_THRESHOLDS.high) tier = 'high';
+  else if (rounded >= TIER_THRESHOLDS.medium) tier = 'medium';
 
   return {
     score:       rounded,
