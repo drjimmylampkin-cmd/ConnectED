@@ -3,6 +3,7 @@ import { assertCan, can, hasRole } from '@/lib/rbac/check';
 import type { SessionPayload } from '@/types/auth';
 import { getDomainConfig, type DomainConfig } from './config';
 import { listQuerySchema } from './schemas';
+import { assertDomainWriteWithinTenant } from './tenant-integrity';
 
 export type DomainListQuery = ReturnType<typeof listQuerySchema.parse>;
 
@@ -179,6 +180,9 @@ export async function createDomainRecord(resource: string, session: SessionPaylo
     await assertTeacherCanGradeCourse(session, parsed.courseId);
     if (hasRole(session, 'teacher')) parsed.scorerId = session.sub;
   }
+
+  await assertDomainWriteWithinTenant(config, session, parsed);
+
   const data = config.injectSchoolId && config.schoolIdField
     ? { ...parsed, [config.schoolIdField]: session.schoolId }
     : parsed;
@@ -199,6 +203,9 @@ export async function updateDomainRecord(resource: string, id: string, session: 
     if (courseId) await assertTeacherCanGradeCourse(session, courseId);
     if (hasRole(session, 'teacher')) parsed.scorerId = session.sub;
   }
+
+  await assertDomainWriteWithinTenant(config, session, parsed);
+
   const updated = await delegateFor(config).update({ where: { id }, data: parsed });
   await auditDomainAction({ session, config, action: 'update', targetId: id, before, after: updated, request });
   return updated;

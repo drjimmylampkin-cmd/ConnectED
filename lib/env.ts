@@ -72,6 +72,36 @@ const VARS: EnvVar[] = [
     validate: (v) => v.length > 0,
     hint: 'Optional OpenAI model name.',
   },
+  {
+    name: 'JWT_ALG',
+    required: false,
+    validate: (v) => v === 'HS256' || v === 'RS256',
+    hint: 'Must be HS256 or RS256.',
+  },
+  {
+    name: 'JWT_KEY_ID',
+    required: process.env.JWT_ALG === 'RS256',
+    validate: (v) => v.length > 0,
+    hint: 'Required when JWT_ALG=RS256.',
+  },
+  {
+    name: 'JWT_PRIVATE_KEY_PEM',
+    required: process.env.JWT_ALG === 'RS256',
+    validate: (v) => v.includes('BEGIN PRIVATE KEY'),
+    hint: 'Required when JWT_ALG=RS256.',
+  },
+  {
+    name: 'JWT_PUBLIC_KEY_PEM',
+    required: process.env.JWT_ALG === 'RS256',
+    validate: (v) => v.includes('BEGIN PUBLIC KEY'),
+    hint: 'Required when JWT_ALG=RS256.',
+  },
+  {
+    name: 'STORAGE_PROVIDER',
+    required: process.env.NODE_ENV === 'production',
+    validate: (v) => ['s3', 'gcs', 'azure', 'local'].includes(v),
+    hint: 'Production should use s3, gcs, or azure; local is only acceptable for single-node pilots.',
+  },
 ];
 
 function validateEnv(): void {

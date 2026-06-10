@@ -1,5 +1,6 @@
 import type { IntegrationAdapter, IntegrationContext } from './types';
 import { contextHeaders, normalizeError, normalizeHttpResult, readJsonSafely, timedHealthCheck, validateRequired } from './health';
+import { reconcileOneRosterSnapshot, type OneRosterSnapshot } from './oneroster-sync';
 
 type OneRosterConfig = Record<string, unknown> & { baseUrl: string; clientId: string; clientSecret: string; tokenUrl?: string };
 
@@ -12,6 +13,19 @@ async function bearer(config: OneRosterConfig): Promise<string> {
   });
   const data = await response.json() as { access_token?: string };
   return data.access_token ?? '';
+}
+
+async function fetchEndpoint(config: OneRosterConfig, context: IntegrationContext, endpoint: string): Promise<unknown[]> {
+  const base = config.baseUrl.replace(/\/$/, '');
+  const response = await fetch(`${base}/${endpoint}`, {
+    headers: { Authorization: `Bearer ${await bearer(config)}`, ...contextHeaders(context) },
+  });
+  if (!response.ok) return [];
+  const json = await readJsonSafely(response);
+  if (json && typeof json === 'object' && endpoint in (json as Record<string, unknown>)) {
+    return (json as Record<string, unknown[]>)[endpoint] ?? [];
+  }
+  return Array.isArray(json) ? json : [];
 }
 
 export const oneRosterAdapter: IntegrationAdapter<OneRosterConfig> = {
@@ -30,8 +44,19 @@ export const oneRosterAdapter: IntegrationAdapter<OneRosterConfig> = {
   },
   async sync(config, context) {
     try {
-      const response = await fetch(`${config.baseUrl.replace(/\/$/, '')}/users`, { headers: { Authorization: `Bearer ${await bearer(config)}`, ...contextHeaders(context) } });
-      return normalizeHttpResult('oneroster', 'sync', response, await readJsonSafely(response));
+      const [users, classes, enrollments] = await Promise.all([
+        fetchEndpoint(config, context, 'users'),
+        fetchEndpoint(config, context, 'classes'),
+        fetchEndpoint(config, context, 'enrollments'),
+      ]);
+
+      const snapshot: OneRosterSnapshot = {
+        users: users as OneRosterSnapshot['users'],
+        classes: classes as OneRosterSnapshot['classes'],
+        enrollments: enrollments as OneRosterSnapshot['enrollments'],
+      };
+
+      return reconcileOneRosterSnapshot(context, snapshot);
     } catch (err) { return normalizeError('oneroster', 'sync', err); }
   },
   async import(config, context, payload) { return this.sync!(config, context, payload); },

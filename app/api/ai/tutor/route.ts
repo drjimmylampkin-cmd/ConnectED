@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ok, handleError } from '@/lib/api/response';
 import { guardRoute } from '@/lib/api/route-guard';
 import { runTutorEngine, tutorRequestSchema } from '@/lib/ai/tutor-engine';
+import { assertAIPolicy } from '@/lib/ai/policy';
 
 export const runtime = 'nodejs';
 
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!guarded.ok) return guarded.response;
 
     const body = tutorRequestSchema.parse(await request.json());
+    assertAIPolicy(guarded.ctx.session, body.mode);
 
     const result = await runTutorEngine({
       schoolId: guarded.ctx.schoolId,
