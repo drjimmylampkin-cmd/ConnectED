@@ -34,28 +34,10 @@ const VARS: EnvVar[] = [
     hint: 'Must be at least 32 characters. Generate with: openssl rand -hex 32',
   },
   {
-    name: 'JWT_ALGORITHM',
-    required: false,
-    validate: (v) => v === 'HS256' || v === 'RS256',
-    hint: 'Optional. Supported values: HS256 or RS256.',
-  },
-  {
     name: 'JWT_KEY_ID',
     required: false,
     validate: nonEmpty,
-    hint: 'Optional key identifier used as JWT kid.',
-  },
-  {
-    name: 'JWT_PRIVATE_KEY',
-    required: false,
-    validate: (v) => v.includes('BEGIN PRIVATE KEY'),
-    hint: 'Required when JWT_ALGORITHM=RS256. Use an unencrypted PKCS8 PEM private key.',
-  },
-  {
-    name: 'JWT_PUBLIC_KEY',
-    required: false,
-    validate: (v) => v.includes('BEGIN PUBLIC KEY'),
-    hint: 'Required when JWT_ALGORITHM=RS256. Use an SPKI PEM public key.',
+    hint: 'Optional key identifier reserved for future asymmetric JWT signing.',
   },
   {
     name: 'ENCRYPTION_KEY',
@@ -170,11 +152,6 @@ function validateEnv(): void {
 
   if (process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('http://') && !process.env.NEXTAUTH_URL.startsWith('http://localhost')) {
     errors.push('  Invalid: NEXTAUTH_URL — production must use https:// except localhost smoke tests.');
-  }
-
-  if (process.env.JWT_ALGORITHM === 'RS256') {
-    if (!process.env.JWT_PRIVATE_KEY) errors.push('  Missing: JWT_PRIVATE_KEY — required when JWT_ALGORITHM=RS256.');
-    if (!process.env.JWT_PUBLIC_KEY) errors.push('  Missing: JWT_PUBLIC_KEY — required when JWT_ALGORITHM=RS256.');
   }
 
   if (
