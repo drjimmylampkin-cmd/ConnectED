@@ -196,17 +196,20 @@ export async function reconcileOneRosterSnapshot(
     }
   });
 
-  await db.integrationSyncRun.create({
-    data: {
-      schoolId,
-      integrationId: context.integrationId ?? null,
-      type: 'oneroster',
-      status: 'completed',
-      startedAt: now,
-      finishedAt: new Date(),
-      summary,
-    },
-  });
+  if (context.integrationId) {
+    await db.integrationSyncRun.create({
+      data: {
+        schoolId,
+        integrationId: context.integrationId,
+        type: 'oneroster',
+        operation: 'reconcile',
+        status: 'completed',
+        result: summary,
+        startedAt: now,
+        finishedAt: new Date(),
+      },
+    });
+  }
 
   return {
     ok: true,

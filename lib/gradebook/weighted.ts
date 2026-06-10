@@ -1,3 +1,7 @@
+/**
+ * Weight is per-category: all items in the same category share the weight
+ * from the first item. Supply consistent weights within each category.
+ */
 export type GradeItem = {
   score: number;
   pointsPossible: number;

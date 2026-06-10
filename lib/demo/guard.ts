@@ -12,7 +12,7 @@ export class DemoRouteUnavailableError extends Error {
 type EnvLike = Record<string, string | undefined>;
 
 export function isDemoModeEnabled(env: EnvLike = process.env as EnvLike): boolean {
-  return env.NEXT_PUBLIC_DEMO_MODE === 'true' || env.CONNECTED_DEMO_MODE === 'true';
+  return env.NEXT_PUBLIC_DEMO_MODE === 'true';
 }
 
 export function isProductionRuntime(env: EnvLike = process.env as EnvLike): boolean {

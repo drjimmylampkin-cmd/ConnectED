@@ -74,7 +74,6 @@ export async function notifyCourseParticipants(input: {
   type: string;
   title: string;
   body?: string;
-  data?: Record<string, unknown>;
 }) {
   const enrollments = await db.enrollment.findMany({
     where: { courseId: input.courseId, course: { schoolId: input.schoolId }, status: 'active' },
@@ -99,7 +98,6 @@ export async function notifyCourseParticipants(input: {
       type: input.type,
       title: input.title,
       body: input.body,
-      data: input.data ?? {},
     })),
     skipDuplicates: true,
   });

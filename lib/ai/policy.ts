@@ -57,7 +57,7 @@ export function evaluateAIPolicy(session: SessionPayload, mode: AIMode): AIPolic
     };
   }
 
-  if (hasAnyRole(session, ['student'])) {
+  if (hasAnyRole(session, ['student']) && !hasAnyRole(session, ['teacher', 'counselor', 'school_admin', 'super_admin'])) {
     return {
       allowed: mode === 'tutor' || mode === 'study_plan',
       reason: mode === 'tutor' || mode === 'study_plan' ? undefined : 'Students cannot invoke high-impact AI modes.',

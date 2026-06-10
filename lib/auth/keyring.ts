@@ -33,12 +33,33 @@ export function getActiveSigningKey(): SigningKey {
   return { kid: process.env.JWT_KEY_ID ?? 'hs256-local', alg: 'HS256', secret };
 }
 
+function isSigningKey(obj: unknown): obj is SigningKey {
+  if (!obj || typeof obj !== 'object') return false;
+  const record = obj as Record<string, unknown>;
+  return typeof record.kid === 'string' && (record.alg === 'HS256' || record.alg === 'RS256');
+}
+
 export function getVerificationKeys(): SigningKey[] {
   const active = getActiveSigningKey();
   const previousRaw = process.env.JWT_PREVIOUS_KEYS_JSON;
 
   if (!previousRaw) return [active];
 
-  const previous = JSON.parse(previousRaw) as SigningKey[];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(previousRaw);
+  } catch {
+    throw new Error('JWT_PREVIOUS_KEYS_JSON is not valid JSON');
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error('JWT_PREVIOUS_KEYS_JSON must be a JSON array');
+  }
+
+  const previous = parsed.filter(isSigningKey);
+  if (previous.length !== parsed.length) {
+    throw new Error('JWT_PREVIOUS_KEYS_JSON contains entries missing required kid/alg fields');
+  }
+
   return [active, ...previous];
 }
