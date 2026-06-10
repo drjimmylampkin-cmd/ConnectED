@@ -21,6 +21,8 @@
     "build-storybook": "storybook build",
     "prepare": "husky",
     "secret-scan": "rg --hidden --glob '!node_modules/**' --glob '!package-lock.json' --glob '!*.log' --pcre2 '(AKIA[0-9A-Z]{16}|sk-ant-[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY-----)' . && echo 'Potential secret detected — remove before committing' && exit 1 || exit 0",
+    "security:audit": "npm audit --omit=dev --audit-level=high",
+    "ci:production": "npm run secret-scan && npm run security:audit && npm run type-check && npm test && npm run test:integration && npm run build",
     "test:smoke": "playwright test tests/smoke/playwright-smoke.spec.js",
     "storybook:a11y": "storybook build --test"
   },
