@@ -5,6 +5,7 @@ import { guardRoute } from '@/lib/api/route-guard';
 import { computeStudentRisk } from '@/lib/intelligence/risk-engine';
 import { assertAIConfigured, generateValidatedJson } from '@/lib/ai/provider';
 import { riskSummarySchema } from '@/lib/ai/json-schema';
+import { assertAIPolicy, aiPolicyMetadata } from '@/lib/ai/policy';
 import { assertNoProductionDemoAI } from '@/lib/ai/safety';
 import { createAIRun, completeAIRun, failAIRun } from '@/lib/ai/run-log';
 
@@ -27,6 +28,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!guarded.ok) return guarded.response;
+    const policy = assertAIPolicy(guarded.ctx.session, 'risk_summary');
 
     const body = bodySchema.parse(await request.json());
 
@@ -45,7 +47,7 @@ export async function POST(request: NextRequest) {
       userId: guarded.ctx.session.sub,
       mode: 'risk_summary',
       promptVersion: 'risk-summary-v1',
-      input: { studentId: body.studentId, risk },
+      input: { studentId: body.studentId, risk, policy: aiPolicyMetadata(policy) },
     });
 
     try {
@@ -60,6 +62,7 @@ export async function POST(request: NextRequest) {
             schoolId: guarded.ctx.schoolId,
             userId: guarded.ctx.session.sub,
             studentId: body.studentId,
+            ...aiPolicyMetadata(policy),
           },
         },
         riskSummarySchema,
@@ -77,6 +80,7 @@ export async function POST(request: NextRequest) {
           model: response.model,
           degraded: response.degraded,
           mode: 'risk_summary',
+          ...aiPolicyMetadata(policy),
         },
       });
 
@@ -85,6 +89,8 @@ export async function POST(request: NextRequest) {
         explanation: response.output,
         provider: response.provider,
         model: response.model,
+        degraded: response.degraded,
+        requiresHumanReview: policy.requiresHumanReview,
       });
     } catch (error) {
       await failAIRun({ id: run.id, error });
