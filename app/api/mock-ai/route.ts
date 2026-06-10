@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, AuthError } from '@/lib/auth/session';
 import { err } from '@/lib/api/response';
-
-const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+import { guardDemoOnlyRoute } from '@/lib/demo/guard';
 
 function rejectInProd(): NextResponse | null {
-  if (!isDemoMode) {
-    return NextResponse.json({ error: 'Demo AI route is unavailable unless NEXT_PUBLIC_DEMO_MODE=true' }, { status: 404 });
-  }
-  return null;
+  return guardDemoOnlyRoute();
 }
 
 export async function GET(request: NextRequest) {
@@ -119,14 +115,15 @@ export async function GET(request: NextRequest) {
 
     'asl': {
       asl: {
-        videoUrl: 'https://example.com/asl/mock-placeholder.mp4',
-        thumbnailUrl: 'https://example.com/asl/mock-thumb.jpg',
+        videoUrl: null,
+        thumbnailUrl: null,
         text: 'Welcome to today\'s mathematics class on quadratic equations.',
-        confidence: 0.85,
-        duration: 12,
-        signCount: 8,
-        model: 'connected-asl-v1',
-        note: 'This is a placeholder. In production, this would link to pre-recorded ASL interpretation videos.',
+        confidence: 0,
+        duration: 0,
+        signCount: 0,
+        model: 'connected-asl-demo-v1',
+        unavailable: true,
+        note: 'ASL demo media is intentionally unavailable outside approved demo mode. Configure a real accessibility-media provider before enabling this in production.',
       },
     },
   };
