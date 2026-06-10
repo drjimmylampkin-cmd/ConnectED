@@ -17,6 +17,9 @@ interface EnvVar {
   hint:     string;
 }
 
+const booleanValue = (v: string) => v === 'true' || v === 'false';
+const nonEmpty = (v: string) => v.trim().length > 0;
+
 const VARS: EnvVar[] = [
   {
     name: 'DATABASE_URL',
@@ -29,6 +32,30 @@ const VARS: EnvVar[] = [
     required: true,
     validate: (v) => v.length >= 32,
     hint: 'Must be at least 32 characters. Generate with: openssl rand -hex 32',
+  },
+  {
+    name: 'JWT_ALGORITHM',
+    required: false,
+    validate: (v) => v === 'HS256' || v === 'RS256',
+    hint: 'Optional. Supported values: HS256 or RS256.',
+  },
+  {
+    name: 'JWT_KEY_ID',
+    required: false,
+    validate: nonEmpty,
+    hint: 'Optional key identifier used as JWT kid.',
+  },
+  {
+    name: 'JWT_PRIVATE_KEY',
+    required: false,
+    validate: (v) => v.includes('BEGIN PRIVATE KEY'),
+    hint: 'Required when JWT_ALGORITHM=RS256. Use an unencrypted PKCS8 PEM private key.',
+  },
+  {
+    name: 'JWT_PUBLIC_KEY',
+    required: false,
+    validate: (v) => v.includes('BEGIN PUBLIC KEY'),
+    hint: 'Required when JWT_ALGORITHM=RS256. Use an SPKI PEM public key.',
   },
   {
     name: 'ENCRYPTION_KEY',
@@ -46,30 +73,42 @@ const VARS: EnvVar[] = [
     name: 'REDIS_URL',
     required: false,
     validate: (v) => v.startsWith('redis://') || v.startsWith('rediss://'),
-    hint: 'Optional. Required for rate-limiting. Format: redis[s]://[:password@]host[:port]',
+    hint: 'Optional outside production. Required in production. Format: redis[s]://[:password@]host[:port]',
   },
   {
     name: 'NEXT_PUBLIC_DEMO_MODE',
     required: false,
-    validate: (v) => v === 'true' || v === 'false',
+    validate: booleanValue,
     hint: 'Must be true or false. Production must not enable demo mode unless DEMO_MODE_BREAK_GLASS=true.',
+  },
+  {
+    name: 'CONNECTED_DEMO_MODE',
+    required: false,
+    validate: booleanValue,
+    hint: 'Server-side demo toggle. Must be true or false. Keep false in production.',
+  },
+  {
+    name: 'DEMO_MODE_BREAK_GLASS',
+    required: false,
+    validate: booleanValue,
+    hint: 'Must be true or false. Only use true for explicitly approved production demonstrations.',
   },
   {
     name: 'AI_FEATURES_ENABLED',
     required: false,
-    validate: (v) => v === 'true' || v === 'false',
+    validate: booleanValue,
     hint: 'Must be true or false.',
   },
   {
     name: 'ANTHROPIC_MODEL',
     required: false,
-    validate: (v) => v.length > 0,
+    validate: nonEmpty,
     hint: 'Optional Anthropic model name.',
   },
   {
     name: 'OPENAI_MODEL',
     required: false,
-    validate: (v) => v.length > 0,
+    validate: nonEmpty,
     hint: 'Optional OpenAI model name.',
   },
 ];
@@ -120,16 +159,22 @@ function validateEnv(): void {
     }
   }
 
-  if (
-    process.env.NODE_ENV === 'production' &&
-    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
-    process.env.DEMO_MODE_BREAK_GLASS !== 'true'
-  ) {
-    errors.push('  Invalid: NEXT_PUBLIC_DEMO_MODE — cannot be true in production without DEMO_MODE_BREAK_GLASS=true.');
+  const demoModeEnabled = process.env.NEXT_PUBLIC_DEMO_MODE === 'true' || process.env.CONNECTED_DEMO_MODE === 'true';
+  if (process.env.NODE_ENV === 'production' && demoModeEnabled && process.env.DEMO_MODE_BREAK_GLASS !== 'true') {
+    errors.push('  Invalid: demo mode — cannot be true in production without DEMO_MODE_BREAK_GLASS=true.');
   }
 
   if (process.env.NODE_ENV === 'production' && !process.env.REDIS_URL) {
     errors.push('  Missing: REDIS_URL — required in production for rate limiting, queues, and background jobs.');
+  }
+
+  if (process.env.NODE_ENV === 'production' && process.env.NEXTAUTH_URL?.startsWith('http://') && !process.env.NEXTAUTH_URL.startsWith('http://localhost')) {
+    errors.push('  Invalid: NEXTAUTH_URL — production must use https:// except localhost smoke tests.');
+  }
+
+  if (process.env.JWT_ALGORITHM === 'RS256') {
+    if (!process.env.JWT_PRIVATE_KEY) errors.push('  Missing: JWT_PRIVATE_KEY — required when JWT_ALGORITHM=RS256.');
+    if (!process.env.JWT_PUBLIC_KEY) errors.push('  Missing: JWT_PUBLIC_KEY — required when JWT_ALGORITHM=RS256.');
   }
 
   if (
