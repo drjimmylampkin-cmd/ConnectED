@@ -74,6 +74,7 @@ export async function runTutorEngine(input: {
         retrievedSources: context.sources,
         provider: response.provider,
         model: response.model,
+        degraded: response.degraded,
       },
       messages: [
         { role: 'user', content: input.request.message, ts: new Date().toISOString() },
@@ -118,6 +119,7 @@ export async function runTutorEngine(input: {
     conversationId: conversation.id,
     provider: response.provider,
     model: response.model,
+    degraded: response.degraded,
   });
 
   return {
@@ -125,5 +127,6 @@ export async function runTutorEngine(input: {
     conversationId: conversation.id,
     provider: response.provider,
     model: response.model,
+    degraded: response.degraded,
   };
 }
