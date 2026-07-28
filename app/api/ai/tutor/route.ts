@@ -3,6 +3,7 @@ import { ok, handleError } from '@/lib/api/response';
 import { guardRoute } from '@/lib/api/route-guard';
 import { assertAIPolicy } from '@/lib/ai/policy';
 import { runTutorEngine, tutorRequestSchema } from '@/lib/ai/tutor-engine';
+import { assertAIPolicy } from '@/lib/ai/policy';
 
 export const runtime = 'nodejs';
 

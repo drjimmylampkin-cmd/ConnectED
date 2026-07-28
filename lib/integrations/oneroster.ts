@@ -1,5 +1,6 @@
 import type { IntegrationAdapter, IntegrationContext, IntegrationResult } from './types';
 import { contextHeaders, normalizeError, normalizeHttpResult, readJsonSafely, timedHealthCheck, validateRequired } from './health';
+import { reconcileOneRosterSnapshot, type OneRosterSnapshot } from './oneroster-sync';
 
 type OneRosterConfig = Record<string, unknown> & {
   baseUrl: string;
@@ -50,6 +51,20 @@ async function bearer(config: OneRosterConfig): Promise<string> {
   return data.access_token ?? '';
 }
 
+async function fetchEndpoint(config: OneRosterConfig, context: IntegrationContext, endpoint: string): Promise<{ data: unknown[]; error?: string }> {
+  const base = config.baseUrl.replace(/\/$/, '');
+  const response = await fetch(`${base}/${endpoint}`, {
+    headers: { Authorization: `Bearer ${await bearer(config)}`, ...contextHeaders(context) },
+  });
+  if (!response.ok) {
+    console.warn(`[oneroster] ${endpoint} returned HTTP ${response.status} for school ${context.schoolId}`);
+    return { data: [], error: `${endpoint} returned HTTP ${response.status}` };
+  }
+  const json = await readJsonSafely(response);
+  if (json && typeof json === 'object' && endpoint in (json as Record<string, unknown>)) {
+    return { data: (json as Record<string, unknown[]>)[endpoint] ?? [] };
+  }
+  return { data: Array.isArray(json) ? json : [] };
 function base(config: OneRosterConfig): string {
   return config.baseUrl.replace(/\/$/, '');
 }
@@ -144,6 +159,31 @@ export const oneRosterAdapter: IntegrationAdapter<OneRosterConfig> = {
   },
   async sync(config, context, payload) {
     try {
+      const [usersResult, classesResult, enrollmentsResult] = await Promise.all([
+        fetchEndpoint(config, context, 'users'),
+        fetchEndpoint(config, context, 'classes'),
+        fetchEndpoint(config, context, 'enrollments'),
+      ]);
+
+      const fetchErrors = [usersResult, classesResult, enrollmentsResult]
+        .filter((r) => r.error)
+        .map((r) => r.error!);
+
+      if (fetchErrors.length === 3) {
+        return normalizeError('oneroster', 'sync', new Error(`All endpoints failed: ${fetchErrors.join('; ')}`));
+      }
+
+      const snapshot: OneRosterSnapshot = {
+        users: usersResult.data as OneRosterSnapshot['users'],
+        classes: classesResult.data as OneRosterSnapshot['classes'],
+        enrollments: enrollmentsResult.data as OneRosterSnapshot['enrollments'],
+      };
+
+      const result = await reconcileOneRosterSnapshot(context, snapshot);
+      if (fetchErrors.length > 0) {
+        (result.data as Record<string, unknown>).fetchWarnings = fetchErrors;
+      }
+      return result;
       const collections = collectionFromPayload(payload);
       const raw: Partial<Record<OneRosterCollection, unknown[]>> = {};
       for (const collection of collections) {

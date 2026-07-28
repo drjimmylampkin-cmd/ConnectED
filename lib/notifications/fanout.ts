@@ -67,3 +67,40 @@ export async function notifyNewMessage(input: {
     actionUrl: `/messages/${input.threadId}`,
   });
 }
+
+export async function notifyCourseParticipants(input: {
+  schoolId: string;
+  courseId: string;
+  type: string;
+  title: string;
+  body?: string;
+}) {
+  const enrollments = await db.enrollment.findMany({
+    where: { courseId: input.courseId, course: { schoolId: input.schoolId }, status: 'active' },
+    select: { studentId: true },
+  });
+
+  const teachers = await db.teacherCourseMap.findMany({
+    where: { courseId: input.courseId, course: { schoolId: input.schoolId } },
+    select: { teacherId: true },
+  });
+
+  const userIds = new Set([
+    ...enrollments.map((row) => row.studentId),
+    ...teachers.map((row) => row.teacherId),
+  ]);
+
+  if (userIds.size === 0) return { created: 0 };
+
+  await db.notification.createMany({
+    data: [...userIds].map((userId) => ({
+      userId,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+    })),
+    skipDuplicates: true,
+  });
+
+  return { created: userIds.size };
+}
