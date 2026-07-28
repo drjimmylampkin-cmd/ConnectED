@@ -176,6 +176,7 @@ export async function createDomainRecord(resource: string, session: SessionPaylo
   if (!config) throw new DomainError('Unknown domain resource', 404);
   assertCan(session, config.rbacResource, 'write', config.writeScope ?? 'school');
   const parsed = config.createSchema.parse(body) as Record<string, unknown>;
+  await assertDomainWriteWithinTenant(config, session, parsed);
   if (config.key === 'grades' && typeof parsed.courseId === 'string') {
     await assertTeacherCanGradeCourse(session, parsed.courseId);
     if (hasRole(session, 'teacher')) parsed.scorerId = session.sub;
@@ -198,6 +199,7 @@ export async function updateDomainRecord(resource: string, id: string, session: 
   const before = await getDomainRecord(resource, id, session);
   const parsed = (config.updateSchema ?? config.createSchema).parse(body) as Record<string, unknown>;
   delete parsed.schoolId;
+  await assertDomainWriteWithinTenant(config, session, parsed);
   if (config.key === 'grades') {
     const courseId = typeof parsed.courseId === 'string' ? parsed.courseId : (before as { courseId?: string }).courseId;
     if (courseId) await assertTeacherCanGradeCourse(session, courseId);
