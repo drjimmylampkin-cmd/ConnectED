@@ -9,17 +9,6 @@ export class DemoRouteUnavailableError extends Error {
   }
 }
 
-type EnvLike = Record<string, string | undefined>;
-
-export function isDemoModeEnabled(env: EnvLike = process.env as EnvLike): boolean {
-  return env.NEXT_PUBLIC_DEMO_MODE === 'true';
-}
-
-export function isProductionRuntime(env: EnvLike = process.env as EnvLike): boolean {
-  return env.NODE_ENV === 'production';
-}
-
-export function assertDemoRouteAllowed(env: EnvLike = process.env as EnvLike): void {
 export function isDemoModeEnabled(env: Pick<NodeJS.ProcessEnv, 'NEXT_PUBLIC_DEMO_MODE' | 'CONNECTED_DEMO_MODE'> = process.env): boolean {
   return env.NEXT_PUBLIC_DEMO_MODE === 'true' || env.CONNECTED_DEMO_MODE === 'true';
 }
@@ -38,7 +27,6 @@ export function assertDemoRouteAllowed(env: NodeJS.ProcessEnv = process.env): vo
   }
 }
 
-export function guardDemoOnlyRoute(env: EnvLike = process.env as EnvLike): NextResponse | null {
 export function guardDemoOnlyRoute(env: NodeJS.ProcessEnv = process.env): NextResponse | null {
   try {
     assertDemoRouteAllowed(env);
