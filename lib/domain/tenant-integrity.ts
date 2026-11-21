@@ -11,12 +11,6 @@ export class TenantIntegrityError extends Error {
   }
 }
 
-function asUuid(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  return uuidRe.test(value) ? value : null;
-}
-
 type FKSpec = {
   field: string;
   delegate: string;
@@ -159,18 +153,6 @@ export async function assertDomainWriteWithinTenant(
     }
   }
 
-  for (const field of schoolScopedUserFields) {
-    const userIdValue = asUuid(data[field]);
-    if (!userIdValue) continue;
-
-    const membership = await db.schoolUser.findFirst({
-      where: { schoolId, userId: userIdValue },
-      select: { id: true },
-    });
-
-    if (!membership) {
-      throw new TenantIntegrityError(`Forbidden: ${field} user is not a member of the active school`);
-    }
   const courseId = asUuid(data.courseId);
   if (courseId) {
     await ensureFound(
@@ -276,20 +258,6 @@ export async function assertDomainWriteWithinTenant(
   // User-bearing writes are only safe when the referenced person belongs to the
   // active school. schoolUsers is the one exception: it is the relationship that
   // creates the membership, so the referenced user only has to exist.
-  const schoolScopedUserFields = [
-    'userId',
-    'studentId',
-    'teacherId',
-    'parentId',
-    'scorerId',
-    'authorId',
-    'hostId',
-    'addedBy',
-    'createdBy',
-    'reportedById',
-    'ownerId',
-  ];
-
   for (const field of schoolScopedUserFields) {
     const userId = asUuid(data[field]);
     if (!userId) continue;
