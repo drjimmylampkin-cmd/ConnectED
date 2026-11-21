@@ -44,6 +44,23 @@ describe('AI policy', () => {
     expect(() => assertAIPolicy(session({ schoolId: null }), 'tutor')).toThrow(AIPolicyError);
   });
 
+  it('preserves default-deny student access to educator AI modes', () => {
+    expect(evaluateAIPolicy(session({ roles: ['student'] }), 'essay_feedback').allowed).toBe(false);
+    expect(evaluateAIPolicy(session({ roles: ['student'] }), 'grade_suggestion').allowed).toBe(false);
+    expect(evaluateAIPolicy(session({ roles: ['student'] }), 'parent_communication').allowed).toBe(false);
+  });
+
+  it('requires human review for parent communication and grade suggestions', () => {
+    const educator = session({ roles: ['teacher'] });
+    for (const mode of ['parent_communication', 'grade_suggestion'] as const) {
+      const decision = evaluateAIPolicy(educator, mode);
+      expect(decision.allowed).toBe(true);
+      expect(decision.requiresHumanReview).toBe(true);
+      expect(decision.requireHumanReview).toBe(true);
+      expect(decision.redactStudentPii).toBe(true);
+    }
+  });
+
   it('honors the global AI_FEATURES_ENABLED=false kill switch', () => {
     process.env.AI_FEATURES_ENABLED = 'false';
     expect(evaluateAIPolicy(session({ roles: ['teacher'] }), 'tutor').allowed).toBe(false);

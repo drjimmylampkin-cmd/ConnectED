@@ -65,6 +65,8 @@ async function fetchEndpoint(config: OneRosterConfig, context: IntegrationContex
     return { data: (json as Record<string, unknown[]>)[endpoint] ?? [] };
   }
   return { data: Array.isArray(json) ? json : [] };
+}
+
 function base(config: OneRosterConfig): string {
   return config.baseUrl.replace(/\/$/, '');
 }
