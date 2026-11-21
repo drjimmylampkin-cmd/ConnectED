@@ -39,4 +39,12 @@ describe('demo route guard', () => {
     process.env.DEMO_MODE_BREAK_GLASS = 'true';
     expect(() => assertDemoRouteAllowed()).not.toThrow();
   });
+  it('does not treat break-glass alone as permission to enable demo endpoints', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.NEXT_PUBLIC_DEMO_MODE = 'false';
+    process.env.CONNECTED_DEMO_MODE = 'false';
+    process.env.DEMO_MODE_BREAK_GLASS = 'true';
+    expect(() => assertDemoRouteAllowed()).toThrow(DemoRouteUnavailableError);
+  });
+
 });
