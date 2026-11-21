@@ -9,15 +9,22 @@ export class DemoRouteUnavailableError extends Error {
   }
 }
 
-export function isDemoModeEnabled(env: Pick<NodeJS.ProcessEnv, 'NEXT_PUBLIC_DEMO_MODE' | 'CONNECTED_DEMO_MODE'> = process.env): boolean {
+type DemoEnv = {
+  NEXT_PUBLIC_DEMO_MODE?: string;
+  CONNECTED_DEMO_MODE?: string;
+  NODE_ENV?: string;
+  DEMO_MODE_BREAK_GLASS?: string;
+};
+
+export function isDemoModeEnabled(env: DemoEnv = process.env): boolean {
   return env.NEXT_PUBLIC_DEMO_MODE === 'true' || env.CONNECTED_DEMO_MODE === 'true';
 }
 
-export function isProductionRuntime(env: Pick<NodeJS.ProcessEnv, 'NODE_ENV'> = process.env): boolean {
+export function isProductionRuntime(env: DemoEnv = process.env): boolean {
   return env.NODE_ENV === 'production';
 }
 
-export function assertDemoRouteAllowed(env: NodeJS.ProcessEnv = process.env): void {
+export function assertDemoRouteAllowed(env: DemoEnv = process.env): void {
   if (!isDemoModeEnabled(env)) {
     throw new DemoRouteUnavailableError('Demo route is unavailable unless demo mode is explicitly enabled.');
   }
@@ -27,7 +34,7 @@ export function assertDemoRouteAllowed(env: NodeJS.ProcessEnv = process.env): vo
   }
 }
 
-export function guardDemoOnlyRoute(env: NodeJS.ProcessEnv = process.env): NextResponse | null {
+export function guardDemoOnlyRoute(env: DemoEnv = process.env): NextResponse | null {
   try {
     assertDemoRouteAllowed(env);
     return null;
