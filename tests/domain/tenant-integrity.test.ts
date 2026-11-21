@@ -100,4 +100,22 @@ describe('assertDomainWriteWithinTenant', () => {
       assertDomainWriteWithinTenant(domainConfigs.courses, session({ schoolId: null }), { title: 'Test' }),
     ).rejects.toBeInstanceOf(TenantIntegrityError);
   });
+  it('permits adding an existing active user to schoolUsers without a prior membership', async () => {
+    const { db } = await import('@/lib/db');
+    vi.mocked(db.schoolUser.findFirst).mockResolvedValue(null);
+    vi.mocked(db.user.findFirst).mockResolvedValue({ id: USER_ID });
+    await expect(
+      assertDomainWriteWithinTenant(domainConfigs.schoolUsers, session(), { userId: USER_ID }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects schoolUsers membership creation when the target user does not exist', async () => {
+    const { db } = await import('@/lib/db');
+    vi.mocked(db.schoolUser.findFirst).mockResolvedValue(null);
+    vi.mocked(db.user.findFirst).mockResolvedValue(null);
+    await expect(
+      assertDomainWriteWithinTenant(domainConfigs.schoolUsers, session(), { userId: USER_ID }),
+    ).rejects.toBeInstanceOf(TenantIntegrityError);
+  });
+
 });
